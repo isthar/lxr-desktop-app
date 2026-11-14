@@ -1,12 +1,12 @@
 {
   "status": {
-    "updated": "2026-11-14 12:40",
+    "updated": "2026-11-14 15:23",
     "phase": "Etap 2: v0.4 (M13) i v0.5 (M16) gotowe w kodzie; czekają na H12 i sprawdzenia na LXR",
     "focus": "E10: groovebox do minimal groove techno; v0.8 (generator wzorców) gotowe w kodzie, kity 52–55 do odsłuchu",
     "branch": "timing-core",
-    "head": "5f83c66",
-    "next": "Twój odsłuch: zestaw E i kity 52–55 z C1 i C4 (Q45, strona v22); potem U42–U45 na LXR po sprawdzeniach 0.7",
-    "updated_at": "2026-11-14T12:40:00+01:00",
+    "head": "cb4fd95",
+    "next": "Twoje sprawdzenia na LXR: U38–U41 (0.7), potem U42–U45 (0.8) z kitami 52–55, i H12; po H12 głos atmo (E10.6)",
+    "updated_at": "2026-11-14T15:23:00+01:00",
     "now": ""
   },
   "epics": [
@@ -1804,10 +1804,10 @@
     },
     {
       "id": "Q45",
-      "status": "otwarte",
+      "status": "zamknięte",
       "question": "Strona do odsłuchu w wersji 22. (1) Zestaw E, „Długie przestrzenie i dalekie krzyki”: czy to już ta przestrzeń i te skrzeki? Które z E1–E8 zostają? (2) Kity 52–55 z perkusją C1 i C4: czy przyciemniony C4 w samym pogłosie w FALA i TLO pasuje (nowy wariant), i czy ryk ECHO może iść przez delay werbla (jego szczyt jest ok. 2 dB niżej)?",
       "assumption": "Do Twojej odpowiedzi kity zostają, jak są na gałęzi kits (8139723). Nic z zestawu E nie trafia do kitów; braki głosów z raportu E10.18 idą do projektu głosu atmo (E10.6).",
-      "answer": "",
+      "answer": "„jest dobrze” (2026-11-14, po wersji 2 zestawu E na stronie v23): długie, ciche krzyki ok. 27 dB pod groovem są na dobrym poziomie, pompowanie w E7 nie przeszkadza. Zestaw E w wersji 2 (E1–E8) zostaje jako wzorzec brzmienia dla głosu atmo (E10.6). Część (2) zamknięta rekomendacją: kity 52–55 zostają jak na gałęzi kits (8139723), z przyciemnionym C4 w FALA i TLO i rykiem ECHO przez delay werbla; do potwierdzenia przy odsłuchu na LXR.",
       "updated": "2026-11-14"
     }
   ],
@@ -5316,6 +5316,11 @@
       "n": 701,
       "at": "2026-11-14 12:40",
       "text": "E10.20, Q45: zestaw E w wersji 2 po Twojej uwadze: krzyki ok. 27 dB pod groovem (było 15–16), długie ok. 3 s, rzadsze; strona do odsłuchu w wersji 23, dopisek w raporcie E10.18. Znane słabości: przestrzeń w E7 pompuje ze stopą, E2 za długi."
+    },
+    {
+      "n": 702,
+      "at": "2026-11-14 15:23",
+      "text": "Q45: odpowiedź „jest dobrze” na zestaw E w wersji 2 (strona v23). Krzyki długie i ciche (ok. 27 dB pod groovem) są na dobrym poziomie; E1–E8 zostają jako wzorzec dla głosu atmo (E10.6). Kity 52–55 zostają jak na gałęzi kits, do potwierdzenia na LXR."
     }
   ]
 }
