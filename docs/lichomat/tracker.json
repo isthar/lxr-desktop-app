@@ -1,12 +1,12 @@
 {
   "status": {
-    "updated": "2026-11-28 16:08",
+    "updated": "2026-11-28 17:17",
     "phase": "Etap 2: v0.4 (M13) i v0.5 (M16) gotowe w kodzie; czekają na H12 i sprawdzenia na LXR",
     "focus": "E10: groovebox do minimal groove techno; v0.8 (generator wzorców) gotowe w kodzie, kity 52–55 do odsłuchu",
     "branch": "timing-core",
-    "head": "278be9a",
+    "head": "55a7097",
     "next": "Twoje sprawdzenia na LXR: U38–U41 (0.7), potem U42–U45 (0.8) z kitami 52–55, i H12; po H12 głos atmo (E10.6)",
-    "updated_at": "2026-11-28T16:08:00+01:00",
+    "updated_at": "2026-11-28T17:17:00+01:00",
     "now": ""
   },
   "epics": [
@@ -5345,6 +5345,11 @@
       "n": 704,
       "at": "2026-11-28 16:08",
       "text": "E5.9, E8.15: zrzuty ekranu emulatora na main (278be9a). Nowe narzędzie lichomat-emu-shot rysuje panel aplikacji bez okna do PNG, więc nie potrzeba uprawnień do nagrywania ekranu i nic nie otwiera się na ekranie. tools/emu_shots.py robi cztery zrzuty z kitem 52 ECHO i patternem ghost: ekran startowy, szablon groove swg na hihacie, generator hat, pogłos. README pokazuje je na górze. Emulator 363/363, check.sh czysty. Modwerk wrócił po awarii konta na GitHubie; PR #2386 z linkiem do LICHOMAT na stronie LXR-02 czeka na przegląd."
+    },
+    {
+      "n": 705,
+      "at": "2026-11-28 17:17",
+      "text": "E5.9: README na main odchudzone po Twojej uwadze (552 → 95 linii, 55a7097). Zostaje krótka strona startowa: co dodaje LICHOMAT, emulator i wtyczka VST3/AU (wtyczka miała wcześniej pół zdania), instalacja na LXR w jednym akapicie, licencja. Opis wersji przeniesiony do docs/lichomat/changes.md, budowanie i instalacja do docs/building.md, trzy mniejsze zrzuty do emu/README.md. Modwerk tego nie wymagał."
     }
   ]
 }
