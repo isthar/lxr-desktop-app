@@ -1,4 +1,4 @@
-# LICHOMAT 0.1: hardware checklist (H1–H13, U1–U3, X4, optional X1–X3)
+# LICHOMAT 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7 and 0.8: hardware checklist (H1–H13, U1–U45, X4, optional X1–X3)
 
 These are the checks of spec §13.2, written out as procedures for the LXR-02. Only the owner can run
 them, on the real device; nothing here is ever marked as passed by an agent. Record every result in
@@ -10,16 +10,129 @@ against fw 1.7 is listed in section 2 of `docs/lichomat/reports/stage1-report.md
 
 ## Before you start
 
-**Back up the SD card.** Copy the whole card to the computer. LICHOMAT reads and writes the same
-files as 1.7 (no format changes), but it is unofficial firmware.
+**Back up the SD card.** Copy the whole card to the computer. LICHOMAT 0.1 reads and writes the
+same files as 1.7 (no format changes; 0.2 adds a block to the pattern files, see below), but it is
+unofficial firmware.
+
+**LICHOMAT 0.2.** For 0.2 install `LXR_V2_LICHOMAT_0.2.img` (its SHA-256 goes into the run sheet
+when CI builds it); H1 then shows `v0.2 unofficial`. Run U4–U14 on it; the 0.1 checks need not be
+repeated unless a check below says so (U7 repeats H1 and H2). U4–U9 are the device checks of the
+emulator spec (`docs/superpowers/specs/2026-10-27-emulator-design.md` §12.4) for its firmware
+changes F1–F12, which 0.2 ships; U10–U14 check the features of 0.2 (plan
+`docs/superpowers/plans/2026-10-29-v0.2-polyrhythm-groove.md`). 0.2 writes a 34-byte block with the
+track settings at the end of every pattern file (`.PAT` and `tmp.pat`); 1.7 and 0.1 ignore it.
+Back up the card before you install 0.2, too. U8 compares sounds with 0.1: record them on 0.1
+before you install 0.2.
+
+**LICHOMAT 0.3.** For 0.3 install `LXR_V2_LICHOMAT_0.3.img` (its SHA-256 goes into the run sheet
+when CI builds it); H1 then shows `v0.3 unofficial`. Run U15–U19 on it (plan
+`docs/superpowers/plans/2026-10-30-v0.3-performance-acid.md`); 0.3 keeps everything of 0.2, so the
+0.2 checks need not be repeated. 0.3 writes a 14-byte block with the mute scenes after the name in
+each project's `prj.nfo`, keeps the slide flag in bit 7 of a step's probability byte and the slide
+time in three kit bytes that 1.7 does not use; 1.7 and 0.2 ignore all three. Back up the card
+before you install 0.3, too. 0.3 holds all of 0.1 and 0.2, so one session on 0.3 can run every check;
+a proposed order, with H12 first, is in `docs/lichomat/test-session-v0.3.md` (Polish).
+
+**LICHOMAT 0.4.** The whole of 0.4 is built (plan
+`docs/superpowers/plans/2026-10-31-v0.4-atmosphere.md`, branch `v0.4`): a reverb after the FX slot with freeze, rumble (the reverb ducked by a chosen
+voice), the tempo-synced delay and the DJ filter, and a 13-byte block after the parameters of every
+kit file (`.SND` 255 → 268 B, and `tmp.snd`) that holds the new kit settings; 1.7 ignores the block,
+and a kit saved by 1.7 loses it (U25). 0.4 is not released yet: there is no
+`LXR_V2_LICHOMAT_0.4.img` to install, and its SHA-256 goes into the run sheet when CI builds the
+release commit; H1 will then show `v0.4 unofficial`. **The reverb's rate waits for H12:** half rate, or
+lean if H12 step 3's `pk` is above 63.28 (plan D41, tracker Q34). Run H12 on 0.3 first. A local
+build for each outcome is ready in `build/images/po-H12/` (tracker E7.9), so U20 can follow H12 at
+once on the file `pk` picks; CI builds the release file from the matching branch afterwards.
+Test 0.4 (U21–U26) only on the build whose rate H12 and U20 have fixed. 0.4 keeps everything of
+0.3. Back up the card before you install 0.4, too. `tools/demo_v04.sh` on branch `v0.4` renders the
+synced delay, DJ filter sweeps, the reverb, freeze, rumble and the four kit recipes in the emulator
+(`build/demo/v04-*.wav`), to compare by ear.
+
+**LICHOMAT 0.5.** The whole of 0.5 is built (plan
+`docs/superpowers/plans/2026-10-31-v0.5-sample-accurate.md`, spec
+`docs/superpowers/specs/2026-10-31-sample-accurate-triggering.md`, branch `v0.5`): each voice starts
+at the sample of its event, a constant 128 samples (2.90 ms) after it, where 0.4 started it with the
+next audio block, 64 to 128 samples after it. The new global setting `trg` chooses `smp`, the new
+timing and the default, or `blk`, the timing of 0.4. It is saved in byte 9 of `GLO.CFG`, which 1.7
+writes as 0 and never reads; no file changes its size or format. 0.5 is built on 0.4 and is not
+released yet: 0.4's remaining work (the reverb's rate after H12 and U20, and its release) is merged
+into 0.5 first. So there is no `LXR_V2_LICHOMAT_0.5.img` to install yet; its SHA-256 goes into the
+run sheet when CI builds the release commit, and H1 will then show `v0.5 unofficial`. Run U27–U32
+on that file. 0.5 keeps everything of 0.4, so the 0.4 checks need not be repeated. U27–U29 read
+onsets at sample level with the click of `docs/lichomat/kit-recipes-v0.5.md`. Back up the card
+before you install 0.5, too. `tools/demo_v05.sh` on branch `v0.5` renders 0.4's demos in both
+settings and two grooves in both (in the worktree `build/wt-v05`: `build/demo-v05/v05-*.wav`), to
+compare by ear.
+
+**LICHOMAT 0.6.** The whole of 0.6 is built (plan
+`docs/superpowers/plans/2026-11-02-v0.6-microtiming-groove.md`, spec
+`docs/superpowers/specs/2026-11-02-v0.6-microtiming-groove.md`, branch `v0.6`): each step has its own
+timing `mic` in ticks, 1/96 of the track's step (1.30 ms at 120 BPM), each voice of a pattern can
+follow one of seven groove templates with an amount (`tpl amt`), and live recording keeps the played
+offset in the step's `mic` unless the new global setting `rqn` is `on`. Patterns that use `mic` or a
+template get a 244-byte block after 0.2's block in their pattern file (`.PAT` and `tmp.pat`); 1.7 and
+0.2–0.5 ignore it, and a pattern without them is 0.5's file byte for byte. `rqn` is saved in byte 19
+of `GLO.CFG`, which 1.7 writes as 0 and never reads. 0.6 is built on 0.5 and is not released yet: it
+follows 0.5's release, and what 0.5 still takes in before it (0.4's reverb rate) is merged into 0.6
+first. So there is no `LXR_V2_LICHOMAT_0.6.img` to install yet; its SHA-256 goes into the run sheet
+when CI builds the release commit, and H1 will then show `v0.6 unofficial`. Run U33–U37 on that
+file. 0.6 keeps everything of 0.5, so the 0.5 checks need not be repeated. U33–U35 read onsets at
+sample level with U27's setup. Back up the card before you install 0.6, too. `tools/demo_v06.sh` on
+branch `v0.6` renders a closed hat with each template and a recorded take (in the worktree
+`build/wt-v06`: `build/demo/v06-*.wav`), to compare by ear; `docs/lichomat/groove-recipes-v0.6.md`
+(Polish) suggests which template goes on which track.
+
+**LICHOMAT 0.7.** The whole of 0.7 is built (plan
+`docs/superpowers/plans/2026-11-04-v0.7-groove-dynamics.md`, draft
+`docs/superpowers/specs/2026-11-04-v0.7-draft.md`, branch `v0.7`): each voice of a pattern can follow
+a velocity template (`vtp`, four templates measured on the reference album's hats, with a depth `vdp`
+of 0–200 %), each project holds four own templates `us1`–`us4`, captured from a track as it plays
+(`sav`; timing and velocity together, played through `tpl` and `vtp`), and the clear page sets a
+track's microtiming back to the grid (`clear [micro]?`). **A velocity changes a voice's loudness only
+with that voice's `vol` (velocity → volume) switch on** (see "Where things are on the LXR"); MIDI out
+and the velocity modulation get it either way. A pattern with a velocity template gets a 20-byte third
+block in its pattern file (`.PAT` and `tmp.pat`), and a project with own templates the file
+`USERTPL.LCH` in its folder; 1.7 and 0.2–0.6 ignore both. A pattern whose tracks all have `vtp` `off`
+and `vdp` 100 is 0.6's file byte for byte, and a project saved by 1.7 or 0.2–0.6 loses `USERTPL.LCH`.
+0.7 is built on 0.6 and is not released yet: it follows 0.6's release. So there is no
+`LXR_V2_LICHOMAT_0.7.img` to install yet; its SHA-256 goes into the run sheet when CI builds the
+release commit, and H1 will then show `v0.7 unofficial`. Run U38–U41 on that file, in a session after
+0.6's (U39 and U40 start from U35's setup, U41 from U37's). 0.7 keeps everything of 0.6, so the 0.6
+checks need not be repeated.
+U38 and U39 read levels and onsets at sample level with U27's setup. Back up the card before you
+install 0.7, too. `tools/demo_v07.sh` on branch `v0.7` renders a closed hat with each velocity
+template and a depth sweep (in the worktree `build/wt-v07`: `build/demo/v07-*.wav`), to compare by
+ear.
+
+**LICHOMAT 0.8.** The whole of 0.8 is built (plan
+`docs/superpowers/plans/2026-11-11-v0.8-groove-generator.md`, spec
+`docs/superpowers/specs/2026-11-11-groove-generator-design.md`, branch `v0.8`): a pattern generator on
+the track page that writes ordinary steps into the selected voice's track of the shown pattern: hat
+ghosts (`hat`), ghost kicks (`sub`), percussion figures (`prc`), rare hits (`rar`) and a copy of another
+track's rhythm (`prp`). It has ten settings, `typ sty den lev var not sed und src shf`, kept in RAM per
+track and never saved. **0.8 changes no file format:** what the generator wrote is steps, saved in the
+pattern file as any steps, and 0.2–0.7 play it the same; fw 1.7 plays its conditional steps (`2:2`,
+`1:2`, `4:4`, `1:4`) on every pass. Setting a parameter to the value it already has does nothing, so
+hand edits stay; the generator cannot be controlled over MIDI or NRPN. When a generator writes a step
+below velocity 127 it switches the voice's `vol` (velocity → volume) on, so save the kit too. 0.8 is
+built on 0.7 and is not released yet: it follows 0.7's release. So there is no
+`LXR_V2_LICHOMAT_0.8.img` to install yet; its SHA-256 goes into the run sheet when CI builds the
+release commit, and H1 will then show `v0.8 unofficial`. Run U42–U45 on that file, in a session after
+0.7's. 0.8 keeps everything of 0.7, so the 0.7 checks need not be repeated. **U42–U45 need no DAW and
+no computer** except to copy the update file to the SD card: every step is done on the LXR and read on
+its LEDs, its display and by ear. Back up the card before you install 0.8, too. `python3
+tools/gen/gen.py hat` (and `sub`, `prc`, `rar`, `prp`; `--help` lists the settings) prints what a
+setting should write, as a grid of 4 bars, if you want to compare; no step needs it.
 
 **What you need**
 
 - The LXR-02, its SD card and a card reader.
-- The two update files of the [run sheet](#run-sheet): `LXR_V2_LICHOMAT_0.1.img` (LICHOMAT) and
-  `LXR_V2_V1.7.img` (official 1.7, for H13 and for comparisons).
+- The update files of the [run sheet](#run-sheet): `LXR_V2_LICHOMAT_0.1.img`,
+  `LXR_V2_LICHOMAT_0.2.img` and `LXR_V2_LICHOMAT_0.3.img` (LICHOMAT; 0.4, 0.5, 0.6, 0.7 and 0.8 once CI
+  builds their release commits), and `LXR_V2_V1.7.img` (official 1.7, for H13, U12, U14, U16, U18,
+  U25, U32, U36, U45 and for comparisons).
 - A computer with a DAW that can record the LXR's audio output and send and receive MIDI over USB
-  (and over DIN through a MIDI interface).
+  (and over DIN through a MIDI interface). U42–U45 do not need it.
 - A MIDI monitor that shows time stamps, for example MIDI Monitor on macOS. Watch the LXR's MIDI
   out on DIN, through the MIDI interface: H5, H6, H8, H9, H10 and H11 are written for it. X4 checks
   the LXR's USB MIDI out.
@@ -54,8 +167,8 @@ misbehaves badly, go back to 1.7 with H13 and report what happened.
 - Global menu: hold SHIFT and press step button 12. Each further SHIFT + step 12 moves on, in this
   order: the first sub-page (`bpm` BPM, `shu` shuffle, `ch` MIDI channel, `ssv` screensaver), its
   second screen (`mtx` MIDI transmit filter, `mrx` receive filter, `mrt` routing, `flw` follow), the
-  second sub-page (`kcm` kit autoload, `Aut` or `off`; `cki` clock in PPQ; `cko` clock out PPQ),
-  **the new CPU page**, and back to the first sub-page. Coming from the second screen of another
+  second sub-page (`kcm` kit autoload, `Aut` or `off`; `cki` clock in PPQ; `cko` clock out PPQ;
+  from 0.5 `trg`, see below), **the new CPU page**, and back to the first sub-page. Coming from the second screen of another
   page, the menu opens on the MIDI filter screen, so the CPU page is one press sooner.
 - MIDI filters: `mtx` and `mrx` show the messages they pass: `N` notes, `R` realtime (clock, Start,
   Stop, Continue; received, also Song Position Pointer and MTC), `C` control changes, `P` Program
@@ -66,6 +179,15 @@ misbehaves badly, go back to 1.7 with H13 and report what happened.
 - Step timing: in step mode select a step; its page shows velocity, note and probability, and its
   second screen flam (ratchet: `off`, `x2`, `x3`, `x4`, `x6`, `x8`) and shift (`-7`…`+7`, in 1/8
   of a step).
+- Microtiming (0.6, `mic`): the step page's second screen reads `flm shf mic`; knob 3 sets `mic`, the
+  step's own offset in ticks of 1/96 of the track's step, `-84`…`+84`, 0 on the grid. The knob and
+  the encoder step it one tick per move. In edit mode the top row reads `Step` and `Micro`, and the
+  bottom row shows the ticks and, to their left, the offset in ms at the current BPM and the track's
+  tempo (+18 at 120 BPM: `23.4ms`). `shf` is now the coarse view of `mic`: one `shf` unit is 12 ticks,
+  a `shf` edit keeps the fine part (and stops `mic` at ±84), and a `mic` edit sets `shf` to the
+  nearest unit (+19 shows `shf` +2). A step from 0.5 with `shf` +2 shows `mic` +24. Turning the
+  encoder past `mic` reaches the p-lock sub-page, as it passed `shf` before. Like the step's other
+  values, `mic` belongs to the shown pattern and is saved with it.
 - A voice's MIDI channel and note (the note override) are on the second screen of its MIX sub-page
   (select button 8).
 - Shuffle belongs to the pattern: selecting a pattern loads the shuffle saved with it, and a value
@@ -76,6 +198,109 @@ misbehaves badly, go back to 1.7 with H13 and report what happened.
   (H7 step 2 makes one with 64 steps). Unless a check says otherwise, all tracks are 16 steps long:
   SHIFT + step 14 twice shows `Last Step All`; with the first bar shown (both page LEDs off), step 16
   sets every track to 16 steps.
+- The track page (0.2): select a voice, hold SHIFT and press the second mode button. This opens the
+  Euklid page (the pattern generator), `LEN stp rot mrp>`. Turn the encoder four slots to the
+  right, past `mrp`, to its second screen, `tmp hmt hmv dly`: `tmp` the track tempo (`1/4`, `1/3`,
+  `1/2`, `2/3`, `3/4`, ` x1`, `4/3`, `3/2`, ` x2`, ` x3`, ` x4`), `hmt` the humanize time (0–8
+  ms), `hmv` the humanize volume (0–25 %), `dly` the track delay (−15 … +30 ms). The four knobs or
+  the encoder push edit them. They belong to the selected voice (a voice button on the page selects
+  another) in the shown pattern and are saved with it; like the pattern's other edits, a pattern
+  change discards them unless you save the pattern first. A new pattern has ` x1` and 0 everywhere.
+  From 0.6 the encoder turned on past `dly` reaches a third screen, `tpl amt` (knobs 1 and 2): `tpl`
+  the groove template, `off swg lay lyb rlx 2bt psh drg` (edit mode shows the long names `even
+  swing`, `lay back`, `lay bar`, `relax bar`, `two beat`, `push off`, `drag off`), and `amt` its
+  amount, `0`…`200` %. A new pattern and a pattern from 0.5 have `off` and 100. The template moves
+  the sixteen 16ths of each bar; the quarters stay on the grid in every template.
+  From 0.7 `tpl` goes on past `drg` to the own templates `us1`–`us4` (edit mode: `user 1` …
+  `user 4`), and the encoder turned on past `amt` (or SHIFT + the second mode button pressed four
+  times) reaches a fourth screen, `vtp vdp sav` (knobs 1–3): `vtp` the velocity template, `off of8 ful
+  dep qtr us1 us2 us3 us4` (edit mode: `offbeat 8th`, `full 16th`, `deep ghost`, `quarters`, `user 1`
+  … `user 4`), `vdp` its depth, `0`…`200` %, and `sav`, `---` or `us1`…`us4`, which captures the track
+  into an own template. A new pattern and a pattern from 0.6 have `vtp` `off` and `vdp` 100. To
+  capture, turn the encoder to `sav`, press it (edit mode), turn it to a slot (the bottom row reads
+  `push: save` and the slot) and press it again: steps 1–16 of the selected voice in the shown pattern,
+  as they play (with the track's `tpl` and `vtp`), go into that slot, the card gets `USERTPL.LCH` in
+  its working folder `/tmp`, and `sav` reads `---` again. A click on a dark screen (the screensaver)
+  only wakes the screen. The own templates belong to the project: a project save stores them, a
+  project load brings its own back, a new project starts with them empty.
+- The pattern generator (0.8): three more screens on the track page, after `vtp vdp sav` (`sav`'s scroll
+  marker is `*` now, since a screen follows). Turn the encoder on past `sav`, or press SHIFT + the second
+  mode button: from another page the first press opens the page on `len stp rot mrp`, and the fifth,
+  sixth and seventh show `typ sty den lev` (knobs 1–4), `var not sed und` (knobs 1–4) and `src shf`
+  (knobs 1–2); the eighth press is back on the first screen, which the page opens on again after you
+  leave it. The settings belong to the selected voice (a voice button on the page selects another).
+  `typ`: `---` (the generator is off for this track), `hat`, `sub`, `prc`, `rar`, `prp`; in edit mode the
+  bottom row names it: `hat ghosts`, `ghost kick`, `percussion`, `rare hits`, `propagate`. `sty` 0–8,
+  `den` 0–16, `lev` −30…0 dB, `var` −4…+4, `not` −24…+24 semitones, `sed` 0–99, `src` the source track
+  1–7, `shf` −8…+8 steps; `var`, `not` and `shf` show their sign (` +1`, `  0`, ` -3`). Choosing a `typ`
+  loads its type's values into `sty den lev var not` (`sed`, `src` and `shf` stay): `hat` 1 7 −15 +1 0,
+  `sub` 1 3 −8 0 0, `prc` 1 3 −13 +1 0, `rar` 1 2 0 0 0, `prp` 1 4 −15 0 0. As long as `typ` is not `---`
+  every change of a parameter writes the track again, at once: 64 steps (4 bars) in the shown pattern,
+  with the steps, their velocities and conditions of the settings; p-locks, flam, shift and fine of the
+  steps it writes are cleared, the steps it does not write are off. Setting a parameter to the value it
+  already has (a knob or the encoder at the end of its range) does nothing: no regeneration, so hand edits
+  stay. The settings are kept per track, not per pattern, in RAM only: they are not saved, a power-off
+  sets every `typ` to `---`, and after a pattern change the screens still show the track's last settings.
+  `und` puts the track back as it was at the last save or load of the pattern: only from edit mode
+  (turn the encoder onto `und`, push, turn one click so that the bottom row reads `push: undo`, push), and
+  only on the pattern that plays (else the bottom row reads `not playing`); afterwards `und` is `---`,
+  edit mode ends, `typ` stays and so does a `vol` the generator switched on. The generator cannot be
+  controlled over MIDI or NRPN. A step written below velocity 127 switches the voice's `vol` on (both
+  hats share one switch); the kit is not saved by itself.
+- Velocity → volume (`vol`, a kit setting of 1.7): select button 3 opens a voice's modulation
+  sub-page, and `dst amt vol` is its second screen for voices 1–4 and its first screen for voice 5
+  and the hats. With `vol` `on` a step's velocity sets the voice's loudness; with `off` the voice
+  plays every hit at the same level, and the velocity reaches only the velocity modulation (`dst`,
+  `amt`) and MIDI out. Velocity templates (0.7) need it on to be heard. Not to be confused with `vol`,
+  the voice's volume, on the MIX sub-page (select button 8).
+- Clearing a track's microtiming (0.7): hold SHIFT and press COPY, the clear page (it opens on
+  `clear [kit]?`, or on the target used last); turn the encoder to the last target, `clear [micro]?`
+  (after `clear [autom. 2]`), press the encoder, then release SHIFT (releasing SHIFT first cancels).
+  Every step (all 64) of the selected voice in the shown pattern gets `shf` 0 and `mic` 0; its flams
+  and templates stay.
+- Trig conditions (0.2): on the step page `prb` goes on past 100: 101–115 show `1:2 2:2 1:3 2:3
+  3:3 1:4 2:4 3:4 4:4 Fil !Fl 1st !1s Pre !Pr`.
+- Rotation (0.2): SHIFT + step 1 moves every step of the selected voice in the shown pattern one
+  step earlier, SHIFT + step 2 one step later, within the track's length.
+- The performance mode (0.3): press the second mode button without SHIFT (the first mode button
+  goes back to voice mode). There the voice buttons mute and unmute the voices, steps 1–7 held roll
+  voices 1–7, **step 8 held is the fill mode**, **steps 9–16 recall mute scenes 1–8**, and holding
+  COPY while pressing step 9–16 stores the current mutes as scene 1–8. The display shows the
+  performance page: `rol` (the roll rate) on its first screen, `scn` on its second screen, after
+  `shu`.
+- Roll rates (0.3, `rol`), from slow to fast: `One` (one hit per press), `1/1` (a hit per bar),
+  `1/2`, `1/3`, `1/4`, `1/6`, `1/8`, `12`, `16`, `24`, `32`; `1/3`, `1/6`, `12` and `24` are
+  triplets. A roll runs on its track's own step, so with `tmp` set it follows that tempo.
+- `scn` (0.3, a global setting): `bar`, a recalled scene applies at the next bar of the master
+  track (every 16 master steps), or `stp`, at the next master step. When stopped a scene applies
+  at once.
+- Slide (0.3): the step page has `sld` (`off`/`on`) after `prb`, before its second screen. Drum 1–3
+  (voices 1–3) have `slt`, the slide time (0–127, × 4 ms), on the second screen of their oscillator
+  page (select button 1). `slt` belongs to the kit.
+- The FX page (0.4): SHIFT + step 15 opens it on the sub-page of the FX type, as in 1.7 (knob 1
+  `typ`; with `del`, the delay, knob 4 is the delay type, `Del` or `Pp`, and the second screen is
+  `tim rng ton fbk`). Each further SHIFT + step 15 moves on: the reverb sub-page, `lvl siz dec ton`
+  and on its second screen `pre mod frz syn`; then `dck ddp djf djr`; then back to the FX type's
+  sub-page. A select button leaves the FX page for voice mode.
+- Delay sync (0.4, `syn`, a kit setting): `off`, `16t`, `16`, `8t`, `16d`, `8`, `4t`, `8d`, `4`,
+  `4d` (t triplet, d dotted). With `off` the delay plays its own time (`tim`, `rng`); with a note
+  value `tim` and `rng` have no effect. A time longer than the delay line is halved until it fits
+  (the line holds 741 ms, 370 ms for `Pp`).
+- The DJ filter (0.4): `djf` and `djr` (its resonance) are knobs 3 and 4 of the performance page's
+  second screen, after `shu scn`, and also on the FX page's `dck ddp djf djr`. `djf` 0–62 is a
+  low-pass that closes towards 0, 63–65 is flat, 66–127 a high-pass that opens towards 127. It
+  filters stereo outputs 1 and 2, after the FX bus. NRPN 96 sets `djf` and NRPN 97 `djr`. A kit load
+  keeps `djf` where it is (a kit save stores it as 64); `djr` belongs to the kit.
+- Trigger timing (0.5, `trg`, a global setting): knob 4 of the global menu's second sub-page, after
+  `kcm cki cko`. `smp` (the default) starts each voice at the sample of its event, a constant 128
+  samples (2.90 ms) after it; `blk` starts it at the beginning of the next audio block, as 0.4 did.
+  It is saved with the global settings (the save page's global type, as in 1.7), in byte 9 of
+  `GLO.CFG`. A switch while playing takes effect at the next hit.
+- Record quantize (0.6, `rqn`, a global setting): SHIFT + REC opens the recording page, `trk rqn` (`trk` is 1.7's automation track).
+  `rqn` `off` (the default) records each note with its played offset into the step's `mic`, measured
+  from where the step plays (the grid with the swing, the template and `dly`); `on` records onto the
+  grid and leaves the step's timing as it was, as 0.5 did. It is saved with the global settings, in
+  byte 19 of `GLO.CFG`, which 1.7 writes as 0 and never reads.
 
 **Measuring times in a recording.** Record the LXR's main output at 48 kHz (H7 step 6 at 44.1
 kHz). Find a hit's onset by zooming in on the waveform (or with the DAW's transient detection), and
@@ -83,6 +308,9 @@ measure from a reference hit.
 One audio block of the LXR is 64 samples at 44.14 kHz, 1.45 ms: in fw 1.7 and in LICHOMAT a voice
 starts at the beginning of the block after its event is due, so ±1.5 ms around the expected time is
 on time. At 120 BPM a step (a 16th) is 125 ms, and 1/96 of a step (a tick) is 1.30 ms.
+From 0.5 on, with `trg smp`, a voice starts a constant 128 samples (2.90 ms) after its event, within
+one sample; with `trg blk` as before. U27–U29 therefore read onsets at sample level (see their
+setup).
 
 ## H1: start-up screen
 
@@ -482,7 +710,10 @@ velocity, and the steps recorded.
    encoder both ways and each of the four knobs, and press the encoder.
 2. Read the values stopped, with the kit you use most.
 3. Heavy case: a kit with all 7 voices busy (distortion and filters on), the delay effect on, all 7
-   tracks playing 16ths with several `x8` ratchets, BPM 140. Read the values for 30 s.
+   tracks playing 16ths with several `x8` ratchets, BPM 140. Read the values for 30 s. A ready project
+   for it is `build/images/h12/PROJ62` (`H12 CPU`, tracker E8.9; `build/images/README.txt`, point 6):
+   the DLC kit Faders and pattern 0, and BPM 140 in the project's own global settings (those of the
+   init card: load your own project afterwards to get yours back).
 4. The same with the delay off.
 5. Change the pattern while it plays, with kit autoload on.
 
@@ -687,6 +918,1076 @@ and at which switch; for 6, whether the hat played again after `frq` went back, 
 whether Drum 1 kept its tone at `slp` 127 and at `slp` 0 with `dec` 127; for 8 (or SKIPPED), what
 Drum 1 played with the values 6 and 127.
 
+## U4–U9: the firmware changes of the emulator work (F1–F12)
+
+Not in the spec's list: the device checks of the emulator spec's §12.4 for its firmware changes
+F1–F12 (§7 there describes each), which 0.2 ships (R6). They are copied here as they are. Run them
+on 0.2; U8 needs your recordings of 0.1 (see "Before you start").
+
+F5–F8, F6b, F10 and F11 have none: their images are byte-identical or equivalent, or, for F11, the
+value whose read moves is discarded (§7).
+
+| ID | Check |
+|---|---|
+| U4 | A kit with LFO and velocity modulation targets loads and modulates as in v0.1. CC 1 (the mod wheel) from a keyboard sounds as in v0.1 (F1) |
+| U5 | Boot without a card, then turn the morph knob: no noise and no crash (F2) |
+| U6 | The clear-automation pages show 'clear [autom. 1]' and 'clear [autom. 2]' as in v0.1 (F3) |
+| U7 | H1 and H2 again (F4) |
+| U8 | Listening check against v0.1 (F9). Voice 1 with a saw wavetable oscillator at its highest coarse pitch (note 127), pitch modulation amount 127, pitch EG decay 64 or more and pitch slope 64; then the same with the triangle; then a rect wavetable oscillator at coarse notes 97, 109 and 121 (about 2.2, 4.4 and 8.9 kHz, rows 7, 8 and 9) without pitch modulation. 16 hits of each sound as in v0.1; then a PWM oscillator with a nonzero PWM amount, at a low and a very high pitch (B13, B14) |
+| U9 | In the pattern generator (hold SHIFT and press the second mode button), press voice button 3 and give voice 3 a length, steps and rotation unlike voice 1's. Hold SHIFT and press step button 16, select another pattern with a step button, then open the pattern generator again: it shows voice 3's length, steps and rotation, and turning the length knob changes voice 3's steps, as in v0.1 (F12) |
+
+**Record:** for each, PASS or FAIL and anything that differed from v0.1; for U8, which sound
+differed and how.
+
+## U10: track tempo
+
+0.2's tempo per track (`tmp` on the track page). Use a project you can spare, or a new one in an
+`Empty` slot (as in U2 step 5); the check writes patterns A and B (the patterns of step buttons 1
+and 2) and the song.
+
+1. Internal sync, BPM 120, shuffle 0, voice mode, all tracks 16 steps long. Pattern A: voice 1
+   (kick) on steps 1, 5, 9 and 13; voice 2 on steps 1, 5, 9 and 13; voice 4 (snare) on step 1
+   only; voice 6 (closed hat) on all 16 steps.
+2. On the track page set `tmp` to `3/4` for voice 2 and for voice 4, and to ` x2` for voice 6. Save
+   A.
+3. Pattern B: voice 1 on steps 1, 5, 9 and 13, voice 4 on step 1 only with `tmp` `3/4`, nothing
+   else. Save B.
+4. Select A and press START. Record the main output for 12 s while A loops, with the MIDI monitor on
+   DIN out (with `mtx` passing R). Press voice button 2 and watch the step LEDs for a bar, then voice
+   button 1. Watch the start/stop LED.
+5. While A plays, select B; when B plays, select A again. Record.
+6. Press STOP. Make a song of four entries A, B, A, B (song page: SHIFT + step 10, then the step
+   buttons 1, 2, 1, 2, as in U3 step 3) and play it in song mode (hold SHIFT and press START). Record.
+
+**Expected:**
+- 4: voice 2's hits are 666.7 ms apart (±1.5 ms): three against voice 1's four in a bar, together
+  with voice 1 every 2 s. Voice 6 plays 1/32 notes, 62.5 ms apart. Voice 4 plays every 2.667 s (its
+  16 steps of 166.7 ms), with voice 1's hit only every 8 s. With voice 2 selected the step LEDs
+  chase at its own pace, 166.7 ms a step (with voice 1, 125 ms). MIDI clock out stays at 120 BPM:
+  F8 every 20.8 ms. The start/stop LED blinks on the master quarters, every 500 ms.
+- 5 and 6: at each pattern change every track starts again at its step 1: voice 4 plays with voice
+  1's first kick of the bar after each change (in 5; then it runs free again while the pattern
+  loops), and in the song, where each entry is one bar, with the first kick of every bar, every 2 s.
+
+**Record:** the smallest and largest interval of 8 hits of voice 2 and of voice 6; voice 4's
+intervals while A loops and across the pattern changes; the smallest and largest F8 interval;
+whether the step LEDs followed voice 2's own steps.
+
+## U11: humanize and delay
+
+0.2's `hmt`, `hmv` and `dly` (the track page). Use a pattern you can spare, every voice at ` x1`
+and 0 (a new pattern has these), all tracks 16 steps long. Every voice sends on its own MIDI
+channel, voice n on channel n, as in H8. A hit due before the start is not played (as in 0.1), so
+measure from the second bar on.
+
+1. Internal sync, BPM 120, shuffle 0. Voice 1 (kick) on steps 1, 5, 9 and 13; voice 6 (closed hat)
+   on all 16 steps. Voice 6: `hmt` 8. Press START and record 3 bars.
+2. Voice 6: `hmt` 0, `hmv` 25. Watch the velocities of voice 6's Note Ons (channel 6) in the MIDI
+   monitor for 2 bars, and listen.
+3. Voice 6: `hmv` 0, `dly` +4. Record 2 bars.
+4. Voice 6: `dly` 0. Voice 4 (snare) on steps 5 and 13, `dly` −15. Record 2 bars.
+5. BPM 255. Voice 4 on steps 1, 5, 9 and 13, each with shift `-7` (step page, second screen),
+   `tmp` ` x4`, `dly` −15. Count voice 4's Note Ons (channel 4) in the MIDI monitor over 4 bars,
+   from the second bar on.
+
+**Expected:**
+- 1: voice 6's hits move around their places on the 125 ms grid by up to about ±9 ms (±8 ms in
+  whole ticks of 1.30 ms, plus the audio block), differently in each bar; voice 1 stays straight.
+- 2: the hats vary in level, with velocities from 95 to 127 (127 − 25 %, at most 127); their timing
+  stays straight.
+- 3: each hit of voice 6 comes 3.9 ms (±1.5 ms) after its place, so on step 1 after voice 1's hit:
+  +4 ms is 3 whole ticks.
+- 4: voice 4 plays 15.6 ms (±1.5 ms) before voice 1's hits on steps 5 and 13 (12 ticks).
+- 5: 64 Note Ons in the 4 bars, 58.8 ms apart, none lost: at ×4 a step is 14.7 ms, and the whole
+  offset stops at 7/8 of it (12.9 ms early), the earliest shift `-7` alone reaches, so `dly` −15
+  adds nothing there.
+
+**Record:** for 1, the largest offset seen in 16 hits of voice 6; for 2, the smallest and largest
+velocity; for 3 and 4, the measured offsets; for 5, the count and the spacing.
+
+## U12: trig conditions
+
+0.2's conditions in the step probability (`prb` past 100 on the step page). Use a pattern you can
+spare, all tracks 16 steps long; each bar is one loop of the tracks. Count the bars from START (bar
+1).
+
+1. Internal sync, BPM 120. Voice 6 (closed hat) on step 1 (it marks each bar); voice 1 (kick) on
+   steps 1 and 3. Voice 1's step 1: `prb` `1:2`; its step 3: `prb` `!Pr`. Save the pattern. Press
+   START and listen for 8 bars.
+2. Voice 1's step 1: `3:4`. Listen for 8 bars.
+3. Step 1: `1st`. Save the pattern. Press STOP and START, 3 bars. Then, while it plays, select an
+   empty pattern, and when that one plays select this one again: 3 bars.
+4. Step 1: `Fil`, 4 bars; then `!Fl`, 4 bars.
+5. Step 1 `1:2` again, step 3 `!Pr`; save the pattern. Install `LXR_V2_V1.7.img` (H13 step 1),
+   select the pattern and play it for 4 bars without touching `prb` (1.7's editor sets it to 100
+   or less). Then install `LXR_V2_LICHOMAT_0.2.img` again, select the pattern, look at `prb` of
+   steps 1 and 3, and play 4 bars.
+
+**Expected:**
+- 1: step 1 plays in bars 1, 3, 5 and 7; step 3 plays in the bars where step 1 is silent (2, 4, 6,
+  8).
+- 2: step 1 in bars 3 and 7 only; step 3 in the other bars.
+- 3: step 1 only in the first bar after START and in the first bar after the pattern change; step 3
+  in every bar but those.
+- 4: with `Fil` step 1 never plays (0.2 has no fill mode; 0.3's is U15) and step 3 plays in every
+  bar; with `!Fl` step 1 plays in every bar and step 3 in none.
+- 5: under 1.7 steps 1 and 3 play in every bar (1.7 plays probabilities above 100 like 100). Back on
+  0.2, `prb` shows `1:2` and `!Pr`, and the steps alternate as in 1.
+
+**Record:** for 1–4, the bars in which steps 1 and 3 played; for 5, what played under 1.7 and what
+`prb` showed back on 0.2.
+
+## U13: rotation
+
+0.2's SHIFT + step 1 and SHIFT + step 2. Use a pattern you can spare.
+
+1. Internal sync, BPM 120, all tracks 16 steps long. Voice 1 (kick) on steps 1, 5, 9 and 13, with a
+   ratchet `x3` on step 1 (step page, second screen) and a parameter lock on step 5 that changes its
+   sound clearly (e.g. a much higher pitch). Press voice button 1 and START.
+2. Hold SHIFT, press step 2, release both. Watch the step LEDs and listen for 2 bars.
+3. Hold SHIFT and press step 1 twice. Watch and listen.
+4. Make track 1 five steps long (SHIFT + step 14: `Last Step Trk: 1`, then step 5, as in U1 step 6).
+   Hold SHIFT and press step 2 twice. Then make it 16 steps long again (SHIFT + step 14, step 16).
+
+**Expected:**
+- 2: voice 1 is on steps 2, 6, 10 and 14 (LEDs and sound), the ratchet on step 2, the lock on step
+  6.
+- 3: steps 16, 4, 8 and 12: the ratchet wrapped round to step 16, the lock is on step 4.
+- 4: within the length of 5, step 4 moves to 5 and then wraps round to 1, and steps 8, 12 and 16,
+  beyond the length, stay where they are. At 16 steps again: steps 1 (with the lock), 8, 12 and 16
+  (with the ratchet).
+- In 1.7 and 0.1 SHIFT + step 1 and SHIFT + step 2 do nothing.
+
+**Record:** the lit steps after 2, 3 and 4, and where the ratchet and the lock sounded.
+
+## U14: files
+
+0.2's block of track settings in the pattern files, and 1.7 with it. Use a project you can spare
+(slot P) and the card with your projects saved by 1.7 (H2).
+
+1. In project P, a pattern F: voice 1 (kick) on steps 1, 5, 9 and 13; voice 2 on steps 1, 5, 9 and
+   13 with `tmp` `3/4` and `hmv` 9. Save the pattern. Switch off and on, select F and open voice 2's
+   track page; play it.
+2. Save the project (SAVE, `Project`, slot P). Load another project, then P again; select F and look
+   at voice 2's track page.
+3. Set voice 2's `hmt` to 5 without saving the pattern. Press START and STOP, and wait 5 s (the LXR
+   writes the autosave `tmp.pat` about 2 s after a stop). Switch off and on, and look at voice 2's
+   track page.
+4. Load a project saved by 1.7, select a few of its patterns and look at the track page of every
+   voice (voice buttons 1–7 on the page).
+5. Install `LXR_V2_V1.7.img` (H13 step 1), load P, select F and play it; save F there. Install
+   `LXR_V2_LICHOMAT_0.2.img` again, load P, select F and look at voice 2's track page.
+
+**Expected:**
+- 1 and 2: voice 2 shows `tmp` `3/4` and `hmv` 9, and plays three against four as in U10.
+- 3: voice 2 shows `hmt` 5 as well.
+- 4: every voice shows ` x1`, `hmt` 0, `hmv` 0 and `dly` 0, and the patterns play as before.
+- 5: under 1.7, F loads without an error and voice 2 plays at ×1 with voice 1, without humanize.
+  Back on 0.2 voice 2 shows ` x1` and 0 everywhere: 1.7's save does not keep the block.
+
+**Record:** what the track page showed after each load in 1–5, and how F played under 1.7.
+
+## U15: fill
+
+0.3's fill mode, step 8 held in the performance mode. Use a pattern you can spare, all tracks 16
+steps long.
+
+1. Internal sync, BPM 120, shuffle 0, voice mode. Voice 6 (closed hat) on steps 1, 5, 9 and 13 (it
+   marks the beats). Voice 1 (kick) on steps 1 and 9; step 1 `prb` `Fil`, step 9 `prb` `!Fl`. Press
+   START and listen for 2 bars.
+2. Press the second mode button (the performance mode). Hold step 8 for about 2 bars, then release
+   it; listen for 2 more bars. Do it twice, once pressing step 8 just after a kick on step 9 and once
+   just before the bar's first step.
+3. Hold step 8, then hold SHIFT, release step 8, then release SHIFT. Listen for a bar. Do the same
+   with LOAD instead of SHIFT.
+4. Press the first mode button (voice mode), select voice 1 and press step 8, then press it again.
+
+**Expected:**
+- 1: step 1 never plays and step 9 plays in every bar.
+- 2: while step 8 is held its LED is lit, step 1 plays and step 9 is silent; after the release step
+  1 is silent and step 9 plays again. The change comes with the first step that has not started
+  yet: a press just before the bar's first step already makes that step 1 play. (A step shifted
+  earlier, with a negative shift or `dly`, is decided one step before its place.)
+- 3: both times the release of step 8 ends the fill, although SHIFT or LOAD is still held.
+- 4: in voice mode step 8 turns voice 1's step 8 on and off as before; there is no fill.
+
+**Record:** for 2, how many steps after the press and after the release the sound changed, and
+whether step 8's LED followed the fill; for 3, whether the fill ended.
+
+## U16: mute scenes
+
+0.3's scenes on steps 9–16 of the performance mode. Use a project you can spare (slot P), with
+its patterns 16 steps long.
+
+1. Internal sync, BPM 120, voice mode. In a pattern of P: voice 1 (kick) on steps 1, 5, 9 and 13;
+   voice 4 (snare) on steps 5 and 13; voice 6 (closed hat) on all 16 steps. Save the pattern.
+2. Press the second mode button (the performance mode). On the performance page's second screen
+   set `scn` to `bar`.
+3. Store three scenes: press voice button 6 (voice 6 muted), hold COPY, press step 9, release COPY;
+   press voice button 6 again. Press voice buttons 1 and 4, hold COPY, press step 10, release COPY;
+   press voice buttons 1 and 4 again. Hold COPY, press step 11 (nothing muted), release COPY.
+4. Press START. In the middle of a bar press step 9; two bars later, in the middle of a bar, step
+   10; then step 11. Record and watch the step and voice LEDs.
+5. Set `scn` to `stp` and do 4 again.
+6. Press STOP. Press step 9, then step 11. Press step 12 (an empty scene).
+7. Save the project (SAVE, `Project`, slot P). Switch off and on, and load P if the LXR does not
+   load it at start-up. In the performance mode press START, then step 10.
+8. Install `LXR_V2_V1.7.img` (H13 step 1), load P and play it; save the project there (slot P).
+   Install `LXR_V2_LICHOMAT_0.3.img` again, load P, enter the performance mode and press step 9.
+
+**Expected:**
+- 4: each recall applies at the first step of the next bar, not at the press: the step LED of the
+  recalled scene blinks until then, then the voice LEDs show the scene. Scene 1: the hats stop;
+  scene 2: kick and snare stop, the hats come back; scene 3: all three play.
+- 5: each recall applies at the next step, within 125 ms.
+- 6: when stopped each recall applies at once (the voice LEDs change with the press); step 12
+  changes nothing.
+- 7: the scenes are back after the restart: step 10 mutes kick and snare at the next bar.
+- 8: under 1.7, P loads without an error and plays as before. Back on 0.3 after 1.7's save, step 9
+  changes nothing: 1.7's project save does not keep the scenes.
+
+**Record:** for 4 and 5, when each change was heard (bar or step) and whether the LEDs blinked and
+then showed the scene; for 6–8, what happened.
+
+## U17: rolls
+
+0.3's roll rates. Use a pattern you can spare, all tracks 16 steps long.
+
+1. Internal sync, BPM 120, shuffle 0, voice mode. Voice 1 (kick) on steps 1, 5, 9 and 13 (the
+   reference). Press the second mode button (the performance mode) and set `rol` to `32`.
+2. Press START. Hold step 6 (voice 6, the closed hat) for about a bar and record.
+3. The same with `rol` at `24`, `12` and `16`.
+4. Voice 6's track page (voice mode, select voice 6, SHIFT + the second mode button, the second
+   screen): `tmp` `3/4`. Back in the performance mode, `rol` `12`: hold step 6 and record.
+5. `rol` `One`: press step 6 briefly three times.
+
+**Expected:**
+- 2 and 3: at `32` the hat hits are 62.5 ms apart, at `24` 83.3 ms, at `12` 166.7 ms and at `16`
+  125 ms (±1.5 ms in a recording); a roll's hits line up with the kick on the beats.
+- 4: at `3/4` the `12` roll hits are 222.2 ms apart (three in every four of the track's steps).
+- 5: one hit per press.
+
+**Record:** the smallest and largest interval of 8 roll hits at each rate in 2–4, and the hits per
+press in 5.
+
+## U18: slide
+
+0.3's slide on Drum 1–3. Use a pattern and a kit you can spare, all tracks 16 steps long.
+
+1. Internal sync, BPM 120, voice mode. Voice 1 (Drum 1) with a long, clearly pitched sound (a long
+   amplitude decay, little pitch envelope). Voice 1's MIDI note (MIX sub-page, second screen) at 0,
+   so that MIDI out sends the step notes. Voice 1 on steps 1, 5, 9 and 13 with step notes (`not` on
+   the step page): step 1 a low note, step 5 an octave higher, step 9 the low note, step 13 a fifth
+   above it.
+2. Steps 5 and 13: `sld` `on`. Voice 1's oscillator page, second screen: `slt` 15. Press START and
+   record 2 bars, with the MIDI monitor on DIN out.
+3. `slt` 127, record 2 bars; `slt` 0, record 2 bars. Then `slt` 15 again.
+4. Step 5: velocity (`vel`) 60. Record a bar with `sld` on step 5, then a bar with it `off`.
+5. Voice 4 (snare) on step 1 with `sld` `on`, then `off`: listen.
+6. Save the pattern and the kit. Install `LXR_V2_V1.7.img` (H13 step 1), load the kit and select
+   the pattern; play it with the MIDI monitor on. Save the kit there (the same slot). Install
+   `LXR_V2_LICHOMAT_0.3.img` again, load the kit and look at voice 1's `slt`.
+
+**Expected:**
+- 2: step 5 starts at step 1's pitch and glides up to its own note in about 60 ms; step 13 glides
+  from step 9's note up to its own; steps 1 and 9 start at their own notes. Every hit restarts the
+  envelopes as before. MIDI out sends each step's own note, one Note On per hit, as before.
+- 3: at `slt` 127 the glide takes about 0.5 s (508 ms), the whole time to the next hit; at 0 there
+  is no glide.
+- 4: step 5 has the same level with `sld` on and off; only the pitch glides.
+- 5: no difference: voices 4–7 ignore `sld`.
+- 6: under 1.7 the pattern plays without glides, every step at its own note, and MIDI out sends the
+  same notes as on 0.3. (In 1.7 a slide step with a probability plays at 100 %; this check gives
+  none.) Back on 0.3 voice 1 shows `slt` 15: the kit keeps it through 1.7's load and save.
+
+**Record:** the measured glide times in 2 and 3, whether the level changed in 4, and what 1.7
+played and sent in 6.
+
+## U19: version and kits
+
+1. Switch the LXR on with 0.3 installed and look at the start-up screen. Check the update file's
+   name on the card.
+2. Load each factory kit and each kit of your own, one after the other, and write down `slt` of
+   voices 1, 2 and 3 (their oscillator page, second screen).
+
+**Expected:**
+- 1: `LICHOMAT` and `v0.3 unofficial`; the file is `LXR_V2_LICHOMAT_0.3.img`.
+- 2: values from 0 to 127. A kit saved before 0.3 may hold values from older firmware there
+  (these bytes once held the voices' MIDI notes); they act only on slide steps, which only 0.3
+  makes.
+
+**Record:** the start-up screen, and `slt` of voices 1–3 for each kit.
+
+## U20: CPU with the reverb
+
+0.4's CPU load with the reverb on (plan v0.4 D41, amended by tracker Q34). Run H12 on 0.3 first. Its
+step 3 `pk` (the highest of the 30 s, the heavy pattern with the delay on) is P, and P picks the
+reverb's rate:
+
+- **half rate if P ≤ 63.28;**
+- **else half rate and lean** (no early reflections, and the wet right channel is the left).
+
+The limit is 85 % less the reverb's estimated cost at half rate (18.03 %) and the DJ filter's
+(3.69 %), `docs/lichomat/reports/v0.4-reverb-cost.md`. D41 also allowed the full rate for P ≤ 46.24
+(its cost 35.07 %); since Q34 (2026-11-04) the reverb stays at half rate there too: at full rate the
+tank's bass tail leans left (6–7 dB on a kick) and every kit and recipe is tuned at half rate. The
+full-rate build exists (branch `v0.4-full`) in case the owner prefers it by ear.
+
+A build for each outcome is ready, with the reverb's DC offset fix (E7.7): `build/images/po-H12/`
+(tracker E7.9; `build/images/README.txt`). Install the one P picks and run U20 on it at once; no
+other build is needed. Use H12 step 3's kit, pattern and BPM (140), on 0.4.
+
+1. Open the FX page (SHIFT + step 15), then SHIFT + step 15 again for the reverb sub-page (first
+   screen `lvl siz dec ton`, second screen `pre mod frz syn`): `lvl` 100, `siz` 127, `dec` 127.
+   Keep the delay on in the slot as in H12. Press START, open the CPU page (SHIFT + step 12, as in
+   H12 step 1) and read the values for 30 s.
+2. The same with the DJ filter at 30: the performance mode (the second mode button), second screen,
+   `djf` (knob 3) 30; then the CPU page again for 30 s.
+3. The same with freeze on: in the performance mode SHIFT + step 3 (step 3's LED lights while SHIFT
+   is held); then the CPU page again for 30 s.
+4. Freeze off (SHIFT + step 3 again), `djf` 64, and `lvl` 0 on the reverb sub-page. Read the CPU
+   page for 30 s.
+
+**Expected:** `pk` below 95 and `ovf` 0 in steps 1–3, and no dropouts or clicks. In step 4 the
+values match H12 step 3 within 2 points: at `lvl` 0 the reverb is not computed, nor the DJ filter at
+64. If `pk` reaches 95 in steps 1–3, the next mode down (half rate → lean) is a fix-up before the
+release: install the lean file from `build/images/po-H12/` and run U20 again on it.
+
+**Record:** `CPU` and `pk` for each step, `Qmax` and `ovf`, the BPM, H12 step 3's `pk` (P), and the
+rate of the build (the folder of `build/images/po-H12/` it came from, with its SHA-256).
+
+## U21: reverb and freeze
+
+0.4's reverb and freeze (plan v0.4 D36, D37). Use a pattern and a kit you can spare. Leave `syn`
+`off`.
+
+1. Internal sync, BPM 125, voice mode. Voice 4 (snare) on steps 5 and 13; voice 4's MIX sub-page
+   (select button 8), second screen, `out` `FX`. On the FX page knob 1 (`typ`) `off`, `out` `St1`.
+   On the reverb sub-page: `lvl` 100, `siz` 100, `dec` 90, `ton` 64, `pre` 10, `mod` 40. Press START
+   and listen for 2 bars. Then turn `ton` slowly to 0, to 127 and back to 64, and `siz` and `pre`
+   over their range.
+2. While a tail rings, in the performance mode SHIFT + step 3. Keep SHIFT held for a moment and look
+   at step 3's LED. Press STOP, then wait 60 s. Press START for 2 bars, then STOP.
+3. SHIFT + step 3 again.
+4. On the reverb sub-page, second screen: `frz` (knob 3) `on`, wait 10 s, then `off`.
+5. From a controller or SendMIDI (as in U24 step 4: `ch` 1, `mrx` `all`): NRPN 99 = 127, wait 10 s,
+   then NRPN 99 = 0. Then NRPN 98 = 40 and 100 (the level), and NRPN 116 = 20 and 110 (the decay),
+   about 2 bars apart. A controller sends CC 99 = 0, CC 98 = the number, then CC 6 = the value,
+   without CC 38.
+6. Freeze on (SHIFT + step 3). Load another kit, look at `frz` on the reverb sub-page, then thaw.
+
+**Expected:**
+- 1: each hit leaves a stereo tail that dies away over about 6 s at `dec` 90. `ton` 0 is dark (a
+  low-pass of about 1.5 kHz), 64 flat, 127 thin (a gentle high-pass of about 400 Hz); turning it
+  gives no click, and the level stays about the same.
+- 2: the tail holds with slow movement, with no growth, noise or clicks, for the whole 60 s (it
+  loses about 0.3 dB a minute, too little to hear). Hits played while frozen are heard dry and do
+  not enter the tail. With SHIFT held, step 3's LED is on while frozen.
+- 3: the tail decays as set in 1; with SHIFT held, step 3's LED is off.
+- 4: `frz` freezes and thaws as SHIFT + step 3 does, and SHIFT + step 3's LED follows it.
+- 5: NRPN 99 = 127 freezes, 0 thaws; NRPN 98 sets `lvl` and NRPN 116 sets `dec`, and the display
+  follows each.
+- 6: `frz` stays `on` through the load (a live control, plan v0.4 D33). If that kit's `lvl` is 0,
+  the tail goes silent: level 0 turns the reverb off.
+
+**Record:** what was heard in 1–4, the LED in 2–4, the controller or command used in 5, and `frz`
+after the load in 6.
+
+## U22: rumble
+
+0.4's rumble, the reverb ducked by a chosen voice (plan v0.4 D40). Use a pattern and a kit you can
+spare.
+
+1. Internal sync, BPM 125, voice mode. Voice 1 (kick) on steps 1, 5, 9 and 13, the other voices
+   off; voice 1's MIX sub-page, second screen, `out` `FX`. On the FX page `typ` `off` (no delay).
+   On the reverb sub-page: `lvl` 120, `siz` 110, `dec` 80, `ton` 20. SHIFT + step 15 once more for
+   the next sub-page: `dck` (knob 1) `dr1`, `ddp` (knob 2) 110. Press START for 4 bars.
+2. `ddp` 0 for 2 bars, then 127 for 2 bars, then 110.
+3. BPM 140 for 4 bars.
+4. `dck` `snr` (the snare is not playing) for 2 bars, then `off`.
+
+**Expected:**
+- 1 and 3: the tail swells between the kicks and ducks under each kick; no click where it ducks.
+- 2: at `ddp` 0 a steady wash without ducking; at 127 the deepest ducking.
+- 4: with `snr` (silent) and with `off` the tail does not duck.
+
+**Record:** by ear, at 125 and at 140 BPM; compare with `build/demo/v04-7-rumble-stopa.wav`.
+
+## U23: synced delay
+
+0.4's tempo-synced delay (plan v0.4 D38). Use a pattern and a kit you can spare, all tracks 16
+steps long. Leave the reverb's `lvl` at 0.
+
+1. Internal sync, BPM 125, shuffle 0, voice mode. Voice 4 (snare) on step 1 only. Voice 4: MIX
+   sub-page (select button 8), second screen, `out` `FX`. Open the FX page: SHIFT + step 15. Knob 1
+   (`typ`) `del`, `out` `St1`, `d/w` about 50, knob 4 (`typ`, the delay type) `Del`; on the second
+   screen `ton` about 100 and `fbk` about 60. SHIFT + step 15 once more (the reverb sub-page),
+   second screen: `syn` (knob 4) `8d`. Press START and record 2 bars.
+2. `syn` `off` for a bar, then `8d` again. SHIFT + step 15 twice (back to the delay's sub-page),
+   second screen: turn `tim` and `rng` slowly over their range while it plays, for 2 bars.
+3. External clock: BPM set to `MID`, the master's clock into DIN MIDI in as in H6 step 1. Master at
+   125 BPM; start it and record. While it runs, change the master's tempo in steps of 1 BPM from 125
+   to 130 and back to 125, about 2 bars per step.
+4. Internal sync, BPM 120, `syn` `4d` (a 1/4 dotted, 750 ms, does not fit the line). Record 2 bars.
+5. Knob 4 of the delay's sub-page `Pp` (ping-pong), BPM 130, `syn` `4` (461.5 ms, does not fit the
+   ping-pong line). Record 2 bars.
+
+**Expected:**
+- 1: the echoes come 360 ms apart (a 1/8 dotted at 125 BPM, three steps; ±1.5 ms in a recording),
+  the first 360 ms after the hit, so they fall on steps 4, 7, 10 and 13.
+- 2: with `off` the echo time follows `tim` and `rng`; with `8d` it is 360 ms again, and turning
+  `tim` and `rng` changes nothing. Switching `syn` gives no click.
+- 3: the echoes stay three steps behind their hit at every tempo (360 ms at 125 BPM, 346.2 ms at
+  130 BPM). They follow each tempo step with no zipper noise, no clicks and no wobble, while the
+  clock settles and while it runs steady.
+- 4: the time is halved to a 1/8 dotted: 375 ms apart.
+- 5: the time is halved to a 1/8: the echoes are on a 230.8 ms grid.
+
+**Record:** the smallest and largest interval of 8 echoes in 1, 4 and 5 (by a recording, or by ear
+against the steps), what 2 did, and what was heard during the tempo steps in 3.
+
+## U24: DJ filter
+
+0.4's DJ filter on stereo outputs 1 and 2 (plan v0.4 D39). Use a pattern you can spare, all tracks
+16 steps long. Record both outputs (or listen to each in turn).
+
+1. Internal sync, BPM 125, voice mode. Voice 1 (kick) on steps 1, 5, 9 and 13, voice 4 (snare) on
+   steps 5 and 13, voice 6 (closed hat) on all 16 steps. Voice 6: MIX sub-page (select button 8),
+   second screen, `out` `St2`; the others stay on `St1`. Press START.
+2. The performance mode (the second mode button), second screen: `djf` (knob 3), `djr` (knob 4).
+   With `djr` 0, turn `djf` slowly from 64 to 0, back to 64, on to 127 and back to 64, about 4 bars
+   each way. Then the same with `djr` 100.
+3. `djr` 0. Turn `djf` quickly, in about half a second, from about 20 to about 110 and back, 10
+   times.
+4. NRPN 96 from SendMIDI or a controller. In the global menu note `ch` and set it to 1, `mrx`
+   `all`. Send `sendmidi dev "Sonic Potions USB MIDI" ch 1 cc 99 0 cc 98 96 cc 6 20`, then, about
+   2 bars apart, `sendmidi dev "Sonic Potions USB MIDI" ch 1 cc 6 64`, `cc 6 110` and `cc 6 64` the
+   same way. A controller sends a 7-bit NRPN: CC 99 = 0, CC 98 = 96, then CC 6 = the value, without
+   CC 38 (the LXR takes CC 38 as Drum 1's filter frequency). Set `ch` back.
+5. `djf` 30. Load another kit, then the first one again.
+
+Not in this build: the LFOs, velocity and p-locks cannot reach `djf` (it is not in their target
+lists), so this check has no LFO step.
+
+**Expected:**
+- 2: left of the centre a low-pass that closes towards 0 (at 0 only the lowest bass is left), right
+  of it a high-pass that opens towards 127 (at 127 almost nothing is left); 63, 64 and 65 sound as
+  the unfiltered pattern. No click when `djf` enters or leaves 63–65. With `djr` 100 a resonant peak
+  follows the cutoff. Output 2 (the hats) is filtered exactly like output 1.
+- 3: no clicks; a jump from one side to the other passes through flat (about 3 ms).
+- 4: each NRPN value acts as the knob would: 20 a low-pass, 64 flat, 110 a high-pass.
+- 5: `djf` stays at 30 through both loads (a live control); `djr` takes each kit's value.
+
+**Record:** by ear: the sound of each output in 2–4, any click, whether the display's `djf`
+followed the NRPN in 4, and the controller or command used.
+
+## U25: compatibility with fw 1.7
+
+0.4's kit block and `GLO.CFG` against 1.7 (plan v0.4 D33–D35). Use a project and a kit slot you can
+spare, and copy the project's folder (`PROJnn`) to the computer first.
+
+1. On 0.4: voice 4 to the FX bus and on a few steps; on the FX page `typ` `del`, `tim` about 60,
+   `fbk` about 60; on the reverb sub-page `lvl` 80, `siz` 50, `dec` 20, `ton` 30, `pre` 80, `mod` 0
+   and `syn` `8d`; on the next sub-page `dck` `dr1` and `ddp` 50; on the performance page `djr` 90
+   and `djf` 30. Save the kit (its slot) and the project. On the computer note the sizes of the
+   kit's `.SND` file and of `GLO.CFG` in `PROJnn`.
+2. Install `LXR_V2_V1.7.img` (H13 step 1). Load the kit and play the pattern.
+3. Save the kit there (the same slot). Note the `.SND` file's size.
+4. Install the 0.4 file again. Load the kit, play the pattern, and look at the reverb sub-page,
+   `dck ddp`, and `djr`.
+
+**Expected:**
+- 1: the `.SND` file is 268 B, `GLO.CFG` 30 B (as with 0.3 and 1.7).
+- 2: 1.7 starts without `glo.cfg error`, loads the kit and plays it with its own effect: the delay
+  at its free time (`tim`), not synced, with no reverb and no DJ filter.
+- 3: the `.SND` file is 255 B: 1.7 dropped the block.
+- 4: the kit has the defaults again, because the block is gone: `lvl` 0, `siz` 100, `dec` 64, `ton`
+  64, `pre` 10, `mod` 40, `syn` `off`, `dck` `off`, `ddp` 100, `djr` 0. The delay plays its free
+  time. `djf` stays where the knob is.
+
+**Record:** the file sizes (`.SND` after the 0.4 save and after the 1.7 save, `GLO.CFG`), what 1.7
+played, and the values shown back on 0.4.
+
+## U26: version and kit recipes
+
+1. Switch the LXR on with 0.4 installed and look at the start-up screen. Check the update file's
+   name on the card.
+2. Build each of the four recipes of `docs/lichomat/kit-recipes-v0.4.md` (branch `timing-core`)
+   from the text alone, play it and save it in a kit slot you can spare. Compare each with its
+   render: `build/demo/v04-8-przepis-noise-wash.wav`, `v04-9-przepis-fm-drone.wav`,
+   `v04-10-przepis-rumble-kick.wav` and `v04-11-przepis-dub-stab.wav`.
+
+**Expected:**
+- 1: `LICHOMAT` and `v0.4 unofficial`; the file is `LXR_V2_LICHOMAT_0.4.img`.
+- 2: each recipe can be built with the names the display shows, and sounds like its render. The
+  renders step the recipes' LFOs every 80 ms (the emulator's renderer cannot set an LFO target), so
+  on the device the sweeps are smoother.
+
+**Record:** the start-up screen, and a short note per recipe: how it sounded, and any name or value
+in the text that did not match the device.
+
+## U27–U32: sample-accurate triggering (0.5)
+
+0.5 starts each voice at the sample of its event (spec
+`docs/superpowers/specs/2026-10-31-sample-accurate-triggering.md` §10.1, tracker E6.10). Run these
+checks on `LXR_V2_LICHOMAT_0.5.img`. U27–U29 need the same setup:
+
+- the LXR's main output (output 1, stereo) recorded into a DAW at 44.1 or 48 kHz;
+- for the MIDI checks (U28, U29), the DAW's MIDI on the same interface as the recording;
+- the **click** on Drum 1 (voice 1), and for U27 step 2 its copy on Drum 2, built from
+  `docs/lichomat/kit-recipes-v0.5.md`: oscillator `Sin`, `atk` 0, `dec` 0 (the shortest decay),
+  the transient `Clk` at `vol` 127, the filter `off`, `vol` 127, `pan` −63, `out` `St1`, every
+  other voice on `St2`. The click lasts about 2.9 ms. Save it in a kit slot you can spare.
+
+Read the offsets at sample level in the DAW: zoom in until single samples show, and take the first
+sample of each onset that rises clearly above the noise. With `trg smp` an onset is within one
+sample of its place, a constant 128 samples (2.90 ms) after its event; with `trg blk` it is 64 to
+128 samples after, a different amount at each hit, as in 0.4. `trg` is knob 4 of the global menu's
+second sub-page (hold SHIFT and press step 12 until `kcm cki cko trg` shows).
+
+## U27: sequencer onsets
+
+0.5's onsets from the sequencer (spec S3, S4). Use a pattern you can spare, all tracks 16 steps long,
+with the click kit.
+
+1. Internal sync, BPM 120, shuffle 0. Voice 1 (the click) on all 16 steps, every other voice off.
+   Set `trg` `smp`. Press START and record 2 bars. Then set `trg` `blk` and record 2 bars.
+2. Voice 2 (the click's copy: `pan` +64, `out` `St1`, so it is the right channel of output 1) on
+   steps 1, 5, 9 and 13, with `dly` +1 on the track page (select voice 2, SHIFT + the second mode
+   button, the second screen `tmp hmt hmv dly`): one tick, 1.30 ms at 120 BPM (the core rounds the
+   track delay to whole ticks). Voice 1 stays as in step 1. Record 2 bars with `smp`, then 2 bars
+   with `blk`, and listen.
+
+**Expected:**
+- 1: with `smp`, the 15 intervals between 16 consecutive onsets are 125.0 ms within 2 samples, at
+  either recording rate. With `blk` the intervals vary by up to about 64 samples (1.45 ms).
+- 2: with `smp`, each of voice 2's hits comes 56–58 samples (at 44.1 kHz; 61–63 at 48 kHz, that is
+  1.27–1.31 ms) after voice 1's, and the flam sounds the same on every hit. With `blk` the gap jumps
+  between about 0 and 64 samples, and the flam flutters.
+
+**Record:** the largest and the smallest of the 15 intervals in step 1, for `smp` and for `blk`;
+the eight gaps of step 2 (two bars of four), for both.
+
+## U28: MIDI in
+
+0.5 starts a voice for a MIDI Note On at the arrival of its last byte (DIN) or of its USB transfer
+(spec S9). The click kit, the LXR stopped, every voice on its own MIDI channel (voice n on channel n,
+as in H8; `ch` on the voice's MIX sub-page, second screen). Voice 1's `nte` (the same screen) set to
+`any`, or the clip's notes at the note it shows: a voice with a note set plays only that note.
+
+1. The DAW plays a clip of 16 notes on voice 1's channel to the LXR's DIN MIDI in, through the MIDI
+   interface, with uneven gaps of 30–200 ms. Record the LXR with `trg smp`, then play the clip again
+   with `trg blk`.
+2. The same over USB (the DAW's MIDI to the LXR's USB port, `Sonic Potions USB MIDI`).
+
+**Expected:** with `smp`, every onset comes the same time after its note in the DAW: the spread of
+(onset − note) is within the interface's own MIDI jitter, about 0.3 ms for DIN and about 1 ms for
+USB (USB carries notes in 1 ms frames; every note of a transfer shares its time). With `blk` the
+spread is about 1.45 ms larger.
+
+**Record:** the spread for each of the four runs, and the mean offset (onset − note) with `smp`. The
+DAW's MIDI offset can be set to that mean.
+
+## U29: clock slave
+
+0.5 as a MIDI clock slave (spec §4.5: a constant 2.90 ms behind the incoming clock). The click kit,
+voice 1 on all 16 steps, every other voice off, BPM set to `MID`, `mrx` with R (for example `all`).
+
+1. The DAW sends MIDI clock at 128 BPM to the LXR's DIN MIDI in, through the MIDI interface, and
+   nothing to its USB port. If the DAW sends the clocks of one audio buffer together, set its buffer
+   to 64 samples (see H6). Start from the DAW and record 4 bars with `trg smp`, then 4 bars with
+   `trg blk`.
+2. The same over USB: the clock to the LXR's USB port only.
+
+**Expected:** with `smp`, from bar 2 on, the onsets lie on the DAW's 16th grid with a constant offset
+and a spread at the level of U28's. With `blk` the spread is about 1.45 ms larger.
+
+**Record:** the spread and the offset for each of the four runs, and the DAW's buffer size.
+
+## U30: CPU with E6.10
+
+0.5's CPU cost (spec §6, S19, S20). A note that does not start on a block boundary runs a control
+step inside every block while it sounds, so both the mean and the peak rise. Use H12 step 3's kit,
+pattern and BPM 140, with the reverb at the rate the 0.4 release chose (U20) and the delay in the
+slot.
+
+1. `trg` `blk`. Press START, open the CPU page (SHIFT + step 12, the page after `kcm cki cko trg`)
+   and read the values for 30 s.
+2. `trg` `smp`, the CPU page for 30 s.
+3. Again with `smp`, after turning on LFO retrigger on voices 1–6, each LFO retriggered by its own
+   voice: on voice n's LFO page (select button 7) `rtg` `vn` (`v1` for voice 1, … `v6` for voice 6).
+   The CPU page for 30 s.
+
+**Expected:** `pk` in step 2 at most about 3.7 points above step 1, and in step 3 at most about 4.7
+above it. `pk` below 95 and `ovf` 0 in every step, with no dropouts or clicks. `CPU` (the mean) in
+step 2 up to about 1.2 points above step 1. If `pk` goes past these limits or reaches 95, the fix-up
+is a build that caps the splits at 3 (`-DVSCHED_SPLIT_CAP=3`, spec S20), and U30 runs again on it.
+In that build a block in which more than three voices start a hit off the block boundary starts
+those hits at the block, as 0.4 does; the voices that are only sounding go on unchanged. Your own
+fallback is `trg blk`.
+
+**Record:** `CPU` and `pk` for each step, `Qmax` and `ovf`, the BPM, and the reverb's rate of the
+build (the release notes name it).
+
+## U31: sound
+
+0.5 must sound as 0.4, only on time. Listen with `trg smp`, then with `trg blk`, to:
+
+1. a kick with the snap transient (`wav` `Snp` on the transient page, select button 5) at a high
+   transient pitch (`frq` on the same page);
+2. a Drum 1 acid line with slide steps (`sld` on the step page, `slt` on the oscillator page's second
+   screen);
+3. an LFO retriggered by its voice (`rtg`), as a pitch envelope;
+4. the open and the closed hat on the same step, and on neighbouring steps;
+5. p-locks on every step of a track;
+6. humanize 8 ms on the hats (`hmt` on the track page).
+
+Then switch `trg` while it plays, several times.
+
+**Expected:** the same timbre in both modes: the snap and the attack unchanged, no clicks at
+retriggers, the open hat choked by the closed one as in 0.4. Switching makes no glitch, with one
+known exception: for about 1.5 blocks after a switch from `smp` to `blk`, a hit posted in `smp` can
+retrigger a voice after a newer `blk` hit of the same voice, once, at the switch. One known
+difference: an LFO retriggered by its voice whose target is applied when the LFO sends its value,
+such as the drum filter cutoff, moves by up to 62 samples (1.4 ms) against the onset from hit to hit
+(spec §4.5); a target the voice reads at its control step, such as the pitch EG's amount, does not.
+
+**Record:** anything that differs between `smp` and `blk`, with the item number.
+
+## U32: setting, files, card access
+
+0.5's setting in `GLO.CFG` and its timing around card access (spec S18, §8).
+
+1. Set `trg` `blk` and save the global settings as in 1.7 (the save page's global type). Power off
+   and on, and look at `trg`.
+2. Install `LXR_V2_V1.7.img` (H13's way back) and start it with the card, without saving the global
+   settings there; then install the 0.5 file again, start it and look at `trg`. Set `smp` and save
+   the global settings again.
+3. While a pattern plays, save the pattern, the kit and the project. Then change the pattern while
+   it plays, with kit autoload on (`kcm` `Aut`).
+
+**Expected:**
+- 1: `trg` shows `blk` after the restart.
+- 2: 1.7 starts without `glo.cfg error` and loads everything; 0.5 loads everything again, and `trg`
+  shows `blk`, as 0.5 saved it. (Had 1.7 saved the global settings, `trg` would show `smp`: 1.7
+  writes 0 into that byte.)
+- 3: no dropout or stuck note, and the timing before and after the saves as in U27. During a kit
+  load a hit may start at the block, as in 0.4 (the voice scheduler counts such a hit as late,
+  spec §5.3); the hits after it are on time again.
+
+**Record:** pass or fail per step, and what `trg` showed in 1 and 2.
+
+## U33–U37: microtiming and groove templates (0.6)
+
+0.6 gives each step its own timing in ticks, each track a groove template, and keeps the played
+offset when it records (spec `docs/superpowers/specs/2026-11-02-v0.6-microtiming-groove.md` §11.1,
+tracker E6.2, E6.4, E6.5). Run these checks on `LXR_V2_LICHOMAT_0.6.img`, with `trg smp` unless a
+step says otherwise. The setup is U27's: the LXR's main output (output 1, stereo) recorded into a DAW
+at 44.1 or 48 kHz. U33 uses the click of `docs/lichomat/kit-recipes-v0.5.md` on Drum 1 (voice 1); U34
+and U35 name their voices. At 120 BPM one tick is 1.302 ms (57.4 samples at 44.1 kHz, 62.5 at 48 kHz);
+at 142 BPM it is 1.100 ms (48.5 samples at 44.1 kHz, 52.8 at 48 kHz). Read the onsets at sample
+level, as in U27. A step's offset is
+its onset minus its grid time; the grid time is the onset of a step that is not moved, plus the 16ths
+between them (125.0 ms at 120 BPM, 105.6 ms at 142). `mic`, `tpl amt` and `rqn` are described under
+"Where things are on the LXR".
+
+## U33: microtiming
+
+0.6's step microtiming `mic` (spec M1–M3, M14, M16). Use a pattern you can spare, all tracks 16 steps
+long, with the click kit.
+
+1. BPM 120, `trg smp`, shuffle 0, Drum 1 (the click) on all 16 steps, every other voice off. Set
+   `mic` on steps 2, 4, 6, 8, 10, 12, 14 and 16 to +1, −1, +6, −6, +18, −18, +47 and −47. Press
+   START and record 2 bars.
+2. On step 6, turn `shf` from +1 to +2 and back. `mic` reads +18, then +6.
+3. Set `trg blk` and record 2 bars.
+
+**Expected:**
+- 1: each of those steps sits at its tick count × 1.302 ms from its grid time (step 2 at +1.30 ms,
+  step 12 at −23.4 ms, step 14 at +61.2 ms), within 2 samples; the odd steps sit on the grid.
+- 2: as written.
+- 3: the same offsets within 64 samples.
+- In edit mode the bottom row shows the ms value (+18 = `23.4ms`).
+
+**Record:** the eight offsets in 1 and 3.
+
+## U34: templates
+
+0.6's groove templates (spec M4–M6, §4.2). Any kit with a kick on voice 1 and a closed hat on voice 6
+will do.
+
+1. BPM 142, `trg smp`, shuffle 0. The kick on steps 1, 5, 9 and 13 (`tpl` `off`), the closed hat on
+   all 16 steps with `tpl` `lay`, `amt` 100 (the track page's third screen of voice 6). Record 2
+   bars.
+2. `amt` 50, then 150; record 2 bars each.
+3. Listen to every template on the hats with your own groove, with the kick straight.
+
+**Expected:**
+- 1: the hat's "e" (steps 2, 6, 10, 14) is 19.8 ms late and its "a" (steps 4, 8, 12, 16) 5.5 ms (18
+  and 5 ticks); the other steps sit on the kick's grid. All within 2 samples.
+- 2: at 50 %, 9.9 and 3.3 ms (9 and 3 ticks); at 150 %, 29.7 and 8.8 ms (27 and 8 ticks).
+- 3: no clicks, no missing hats, and the kick unchanged.
+
+**Record:** the offsets in 1 and 2, and which templates and amounts suit your tracks. They feed
+`docs/lichomat/groove-recipes-v0.6.md` and maybe a later change of the template table (spec §4.2).
+
+## U35: recording
+
+0.6 records a note with its played offset (spec M19–M23, §7). The note's time is its arrival at the
+LXR, and its offset is measured from where its step plays: the grid with the swing, the template and
+`dly`.
+
+1. BPM 142. For the DAW's grid to be the LXR's, run the LXR as a MIDI clock slave of the DAW over DIN,
+   as in U29 (BPM `MID`, `mrx` with N and R, for example `all`). Voice 3 with a short sound (the
+   click's values of the recipe on Drum 3 read best), on its own MIDI channel with `nte` `any` (as in
+   U28), `mrt` off, its track empty, `tpl` `off`, `dly` 0 and shuffle 0. The DAW
+   sends a clip of 16th notes on voice 3's channel over DIN, with steps 2, 6, 10 and 14 12 ms late,
+   steps 4, 8, 12 and 16 6 ms early, and the rest on the grid. With `rqn off`, turn REC on, record
+   one bar into the empty track and turn REC off. Then mute the clip, play the take back and record
+   the audio.
+2. The same with `rqn on`, into the empty track again: first remove the steps recorded in 1 (voice
+   button 3, then each lit step button). Recording overdubs, and with `rqn on` it leaves a step's
+   timing as it was.
+3. The same with `rqn off` and `tpl` `lay` at 100 % on that track.
+4. Play the hats by hand for a few bars with `rqn off`, and listen. The panel records through the
+   performance mode's one-shot roll, as in H10: the roll rate `One`, and step button 6 plays voice 6
+   (the closed hat) once per press.
+
+**Expected:**
+- 1: `mic` reads +11 on the late steps and −5 on the early ones (12.10 ms and −5.50 ms), each ±1 tick:
+  at 142 BPM 12 ms is 10.9 ticks and 6 ms is 5.45, close to the rounding boundary, and a DIN Note On takes
+  about 1 ms to arrive. The playback reproduces the clip within 0.7 ms plus the interface's MIDI jitter.
+- 2: the steps on the grid, with `mic` 0.
+- 3: `mic` −7 and −10, each ±1 tick (the played offset less `lay`'s 18 and 5 ticks), and the playback still
+  matches the clip.
+- 4: the take sounds as played.
+
+**Record:** the `mic` values and the playback offsets of 1–3, and an impression of 4.
+
+## U36: files and fw 1.7
+
+0.6's pattern files (spec M11–M13, §5.4).
+
+1. Save a pattern with `mic` values, a template and `amt` 70. Switch off and on: they are back.
+   Repeat with a project save and load, and with the autosave `tmp.pat`.
+2. Install fw 1.7 (H13). The pattern loads and plays each step at its nearest 1/8 step; `shf` shows
+   the coarse values. Save it there and go back to 0.6: coarse only, template `off` (and `amt` 100).
+3. Install 0.5 (`LXR_V2_LICHOMAT_0.5.img`). The 0.6 pattern of step 1 loads with its tempo,
+   humanize and delay, and plays coarse.
+4. A pattern without microtiming saved in 0.6 has the same size as in 0.5 (3,697 B on the card). With
+   `mic` or a template it is 3,941 B.
+
+**Expected:** as written. **Record:** pass or fail per step.
+
+## U37: CPU
+
+0.6's CPU cost (spec §8, M25). H12 step 3's kit, pattern and BPM 140, with the reverb at the rate the
+0.4 release chose (U20) and `trg smp`. Read the CPU page for 30 s:
+
+1. as in U30 step 2;
+2. with a template on tracks 2–7 and `mic` set on every step (a value other than 0 on every step
+   that plays). Do not save the pattern afterwards, or save it in a slot you can spare.
+
+**Expected:** `pk` in 2 is at most 1.5 points above 1, below 95, with `ovf` 0 and no dropouts. (The
+static count of the new code gives about 1.45 points for the worst block, all seven tracks stepping
+at one boundary; the code the LXR runs is shorter.)
+
+**Record:** `CPU` and `pk` for both.
+
+## U38–U41: groove dynamics (0.7)
+
+0.7 gives each track a velocity template and each project four own templates captured from a track,
+and clears a track's microtiming (plan `docs/superpowers/plans/2026-11-04-v0.7-groove-dynamics.md`
+V7-1–V7-24, tracker E6.26–E6.36). Run these checks on `LXR_V2_LICHOMAT_0.7.img`, with `trg smp`. The
+setup is U27's: the LXR's main output (output 1, stereo) recorded into a DAW at 44.1 or 48 kHz, and
+for U38 also the LXR's MIDI out on DIN. U38 uses the click of `docs/lichomat/kit-recipes-v0.5.md` on
+Drum 1 (voice 1); U39 and U40 build on U35's setup. A velocity template lowers each of the sixteen
+16ths of a bar by its value in dB times the depth `vdp` (0 % none, 200 % twice the dB), from the step's
+own volume; the velocity is `127 × 10^(dB/20)` for a step at 127, rounded, at least 1. `vtp vdp sav`,
+`us1`–`us4`, `clear [micro]?` and the `vol` switch are described under "Where things are on the
+LXR".
+
+## U38: velocity templates
+
+0.7's velocity templates (plan v0.7 V7-2, V7-4). A step's velocity changes a voice's loudness only when
+the voice's `vol` (velocity → volume, the voice's modulation sub-page, screen `dst amt vol`) is on;
+MIDI out and the velocity modulation get it either way. Setup as U33: the click on Drum 1, the main
+output and the LXR's MIDI out recorded into the DAW.
+
+1. BPM 120, `trg smp`, shuffle 0. Drum 1 (the click) with `vol` on, velocity modulation `amt` 0, and on
+   its MIX sub-page (select button 8) the volume `vol` at 64 and `drv` 0, on all 16 steps at volume
+   127, every other voice off. (At the volume 127 of the recipe the click's loudest hit reaches the
+   clip, 32,750 of 32,767 in the emulator, and would read the soft hits too loud; at 64 it peaks at
+   about half.) On its track page's fourth screen set `vtp` `of8`, `vdp` 100. Press START and record 2
+   bars of audio and MIDI.
+2. `vdp` 50, then 200; record 2 bars each.
+3. The closed hat (voice 6) with your own sound on all 16 steps, `vol` on (on output 1, MIX `out` `St1`;
+   voice 7, the open hat, off: on the shared hat voice it replaces the closed hat): listen to `of8`, `ful`,
+   `dep` and `qtr` at 100 %, then turn `vdp` from 0 to 200 while it plays.
+4. Switch voice 6's `vol` off: the template no longer changes the hats' loudness.
+5. Save the pattern. Install 0.6: it loads and plays at the steps' own volume (no velocity template). Go
+   back to 0.7.
+
+**Expected:**
+- 1: each hit's peak, against step 3's, is the `of8` row within 0.5 dB: steps 1, 5, 9, 13 −10 dB, step 2
+  −15, 3 0, 4 −14, 6 −14, 7 0, 8 −13, 10 −16, 11 0, 12 −14, 14 −15, 15 0, 16 −13. The MIDI Note On
+  velocities are 40, 23, 127, 25, 40, 25, 127, 28, 40, 20, 127, 25, 40, 23, 127, 28.
+- 2: at 50 %: 71, 54, 127, 57, 71, 57, 127, 60, 71, 51, 127, 57, 71, 54, 127, 60 (−5, −7.5 … dB); at 200 %:
+  13, 4, 127, 5, 13, 5, 127, 6, 13, 3, 127, 5, 13, 4, 127, 6. Each level within 0.5 dB of
+  20·log10(velocity / 127). (At 200 % the table's −32 dB of step 10 is velocity 3, −32.5 dB: the
+  integer velocity counts.)
+- 1, 2: the soft hits may read up to about 0.15 dB below these values: fw 1.7's drive stage is a slight
+  expander even at `drv` 0. The emulator measured each hit at most 0.12 dB (100 %), 0.08 dB (50 %) and
+  0.15 dB (200 %) from `20·log10(velocity / 127)`, and at most 0.24 dB (100 %) and 0.11 dB (50 %) from
+  the table.
+- 3: no clicks, no missing hats; the sweep changes smoothly, a step at a time. A hat with its distortion
+  up squeezes the soft hits: the emulator's init hat reads them up to 3 dB louder than the table.
+- 4, 5: as written.
+
+**Record:** the levels and velocities of one bar in 1 and 2, and which template and depth suit your hats.
+
+## U39: own templates from a recording
+
+0.7's own templates (V7-6–V7-12, decision Q36: the capture takes what plays).
+
+1. As U35 step 1 (BPM 142, the LXR a MIDI clock slave of the DAW, voice 3 with the click and `vol` on, its
+   track empty, `tpl` and `vtp` `off`, `rqn off`), but the clip's late steps 2, 6, 10, 14 at velocity 60,
+   its early steps 4, 8, 12, 16 at velocity 90 and the rest at 127. Record one bar.
+2. On voice 3's track page, fourth screen, with the pattern playing: turn the encoder to `sav`, press it,
+   turn it to `us1` (the bottom row reads `push: save` and `us1`) and press it again. `sav` reads `---`.
+   Listen while you press: the capture writes the card while the pattern plays.
+3. Mute voice 3 (the performance mode: the second mode button, then voice button 3; the first mode button
+   goes back), so that its take does not sound on top of voice 4. Voice 4 (a short sound with little or no
+   noise, `vol` on, on output 1: MIX second screen `out` `St1`) on all 16 steps at volume 127, `tpl` `us1`
+   at 100 % and `vtp` `us1` at 100 %. Record 2 bars, and watch voice 4's Note Ons on the LXR's MIDI out in
+   the MIDI monitor.
+4. Save the pattern, switch off and on: voice 4 plays the same. Save the project, load another and this
+   one again: the same.
+5. Install 0.6: the pattern loads; voice 4 plays on the grid at 127 (`tpl` reads `off`). Go back to 0.7.
+
+**Expected:**
+- 1: `mic` as U35 1 (+11 on the late steps, −5 on the early ones, each ±1 tick).
+- 2: the capture while the pattern plays: no gap or stutter in the sound, and no new `ovf` on the CPU
+  page.
+- 3: voice 4 plays the clip's timing (late steps 12.10 ms, early −5.50 ms, ±1 tick) and its levels, each
+  within 0.5 dB: the late steps −7 dB, the early −3 dB, the rest 0 dB; its Note On velocities are 57, 90
+  and 127.
+- 4, 5: as written.
+
+**Record:** the offsets, levels and MIDI velocities of 3, pass or fail of 2, 4 and 5.
+
+## U40: clearing a track's microtiming
+
+0.7's clear page (V7-14).
+
+1. After U39 step 1 (voice 3's take with `mic` +11 and −5), set voice 3's `tpl` to `lay`.
+2. Hold SHIFT, press COPY, turn the encoder until the LCD reads `clear [micro]?` (the other targets clear
+   the kit, the track, the pattern or an automation track), press the encoder. Release SHIFT.
+3. Look at voice 3's steps on the step page, then play.
+
+**Expected:** every step of voice 3 reads `mic` 0 and `shf` 0; `tpl` still `lay`, `vtp` and the flams
+unchanged; the take plays on `lay`'s grid; voice 4's `tpl us1` is unchanged.
+
+**Record:** pass or fail.
+
+## U41: CPU
+
+0.7's CPU cost (V7-21, decision Q37). H12 step 3's kit, pattern and BPM 140, with the reverb at the rate
+the 0.4 release chose (U20) and `trg smp`. Read the CPU page for 30 s:
+
+1. as in U37 step 2 (a template on tracks 2–7, `mic` on every step);
+2. the same with `vtp` `of8` on all 7 tracks and `tpl` `us1` on tracks 2–7 (after loading H12's project its
+   own templates are empty: first capture track 2, which has `mic` on every step, into `us1` with `sav`).
+   Do not save the pattern afterwards, or save it in a slot you can spare.
+
+**Expected:** `pk` in 2 at most 1.5 points above 1, below 95, with `ovf` 0 and no dropouts. (The static
+count of the new code's longest path gives about 1.10 points for the worst block, all seven tracks
+stepping at one boundary; the code the LXR runs is shorter.)
+
+**Record:** `CPU` and `pk` for both.
+
+## U42–U45: the pattern generator (0.8)
+
+0.8's generator writes ordinary steps into the track of the selected voice (plan
+`docs/superpowers/plans/2026-11-11-v0.8-groove-generator.md`, spec
+`docs/superpowers/specs/2026-11-11-groove-generator-design.md` §3–§10, tracker E10.2–E10.16). Run these
+checks on `LXR_V2_LICHOMAT_0.8.img`. **They need the LXR alone**: no DAW, no computer; you read the step
+LEDs, the display and the sound. The generator's screens and rules are under "Where things are on the
+LXR".
+
+Setup for U42–U44, and for U45 where it says so:
+
+- Internal sync, BPM 128 (a bar is 1.875 s), shuffle 0, `trg smp`. A pattern you can spare, empty, every
+  track 16 steps long. Select it, and do not save it until U45.
+- Voice 1 (kick) on steps 1, 5, 9 and 13 (the first mode button, then the step buttons). It stays the
+  source of the generator's `src` 1 in every check: the generator keeps `sub` and `prc` off these four
+  steps.
+- Voice 6 (closed hat): check its `vol` (velocity → volume; select button 3, screen `dst amt vol`) and
+  switch it off, so that you see the generator switch it on. Voice 7 (the open hat) shares that switch
+  and stays empty.
+- Voice 2 needs a short, kick-like sound for U43: the new kit ECHO (slot 52 of the kits; its Drum 2 is
+  one), or any kit whose Drum 2 is tuned like a soft kick. Voices 3, 4 and 5 can keep any sound; voice 5
+  should be a long one (noise, a riser).
+- "Screen 5" is `typ sty den lev`, "screen 6" `var not sed und`, "screen 7" `src shf`. With a voice
+  selected, SHIFT + the second mode button opens the track page on `len stp rot mrp`; the fifth press is
+  screen 5. To change a value: knob 1–4 of its screen, or turn the encoder onto it, push (edit mode),
+  turn, push.
+- "Lit steps" are the step LEDs of bar 1 on the track page. Every bar of a generated track shows the
+  same steps, except where a step has a condition; the LEDs show it, the sound tells whether it plays.
+  Bars are counted from START (bar 1); against the kick there are four hits to a bar.
+
+## U42: hats from the generator
+
+The generator's live editing, the same-value rule and `und` (G2, G4, G11–G13; spec §3, §4.1, §10 addendum).
+
+1. Select voice 6 and open screen 5. It reads `TYP sty den lev` over `--- 0 0 0`. Push on `typ`, turn to
+   `hat` (the bottom row reads `hat ghosts`), push. Press START and listen for 8 bars. Turn the encoder on
+   to screen 6 and look at it.
+2. While it plays, one change at a time, each back to the value it had (screen 6 for `sed` and `var`,
+   screen 5 for `den` and `lev`):
+   - `sed` 0 → 10 → 0;
+   - `den` 7 → 3 → 7;
+   - `lev` −15 → −25 → −15;
+   - `var` +1 → +2 → −2 → +1; let each play for 8 bars.
+3. Same value, then a different one. Set `den` to 16 (all steps of the bar are lit). On the step page (the
+   first mode button) press step 2 of bar 1: it goes off and the LED goes dark. Back on screen 5 (SHIFT +
+   the second mode button, five times), turn `den` one click further to the right (it is at its end).
+   Then on screen 6 turn `sed` 0 → 1 and back to 0, and turn the encoder back onto `den` (screen 5) and
+   set it to 7.
+4. Turn the encoder on to `und` (screen 6), push, turn one click (the bottom row reads `push: undo`),
+   push. Do not save the pattern before this step.
+5. Style 0 on your own accents. Voice 6 is empty after 4 and `typ` still reads `hat`: set `typ` to `---`
+   (push, turn, push). On the step page draw voice 6 on steps 3, 7, 11 and 15 of bar 1 (velocity 127; set it
+   on the step page if a new step comes lower). Back on screen 5 set `typ` to `hat` again. Then on screen 6
+   turn `sed` 0 → 3 → 0.
+
+**Expected:**
+- 1: screen 5 shows `hat 1 7 -15`, screen 6 ` +1 0 0 ---`. Lit steps 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 14 and
+  15 (12 of 16): the offbeats 3, 7, 11 and 15 are the loud hits, the rest soft ghosts (velocity 16–25).
+  Page up and page down show bars 2–4 with the same steps. Voice 6 plays 11 hits a bar in bars 1–4 and
+  12 in bars 5–8 (step 8 has the condition `2:2`), the same every 8 bars. Voice 6's `vol` is on now.
+- 2: the changes are written at once, without a gap or a stutter in the sound:
+  - `sed` 10: lit steps 2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 15 and 16 (steps 2, 5, 6, 8, 10, 12, 13 and 16
+    are the ghosts, step 5 plays only in bars 5–8); back at 0 the first layout is back, step for step.
+  - `den` 3: lit steps 3, 6, 7, 10, 11, 12, 14 and 15 (8 of them): the ghosts 6, 10 and 12 are three of
+    the seven ghosts of `den` 7, and the conditional ghost is now step 14 (bars 5–8 only); 7 hits a bar
+    in bars 1–4, 8 in bars 5–8. Back at 7 the ghosts return at their places.
+  - `lev` −25: the same lit steps, the ghosts much quieter (velocity 5–8), the loud hits unchanged; back
+    at −15 as before.
+  - `var` +2: step 9 is lit too (13 lit steps), a second conditional ghost: bars 5–8 and 13–16 have 13
+    hits, bars 1–4 and 9–12 have 11. `var` −2: steps 4 and 5 play only in bars 1–4 and 9–12: 11 hits in
+    those, 9 in bars 5–8 and 13–16. `var` +1: as in 1.
+- 3: with `den` 16 all 16 steps are lit; step 2 off by hand stays off after the extra click on `den`
+  (no regeneration, and the LED stays dark). `sed` 1 writes the track again: step 2 is lit again and the
+  ghosts have other velocities. After `sed` 0 and `den` 7 the layout of 1 is back.
+- 4: voice 6 has no steps (the step LEDs are dark, voice 6 is silent), `und` reads `---`, edit mode is
+  over, `typ` still reads `hat`, and voice 6's `vol` is still on.
+- 5: after `typ` `hat` screen 5 reads `hat 0 7 -15`: style 0, not 1, because the track has your accents.
+  Lit steps 2–8, 11, 12, 14, 15 and 16: your steps 3, 7, 11 and 15 stay at 127, the others are ghosts
+  (velocity 16–28), and step 5 plays only in bars 5–8 (`2:2`). `sed` 3: lit steps 2, 3, 4, 6, 7, 9, 10, 11,
+  12, 14, 15 and 16, your four still the only loud ones. Back at `sed` 0 exactly the layout of the first
+  `hat`, step for step (the generator does not take its own steps for your accents).
+
+**Record:** pass or fail of 1–5; the `sty den lev` you like; whether −15 dB is too loud or too soft.
+
+## U43: ghost kicks, percussion, propagation
+
+The other four types (spec §4.3, §4.5, §10), with the kick of U42's setup on voice 1.
+
+1. Voice 6: `sty` 1 (screen 5; `sed` is 0 after U42): it writes the hats of U42 step 1 again.
+   Voice 2 (a short kick-like sound): `typ` `sub` (the bottom row reads `ghost kick`; screen 5 reads
+   `sub 1 3 -8`). Press START. Look at the lit steps and listen for 4 bars.
+2. Then `sty` 2, 3, 4, 5, 6, 7 and 8 in turn, 2 bars each; in 8 also `den` 5, back to 3.
+3. `sty` 1 again, `var` +2 for 16 bars, then `var` −1 for 16 bars, then `var` 0.
+4. Voice 3: `typ` `prc` (`prc 1 3 -13`), 8 bars; then `var` −1 for 8 bars, and `var` +1.
+5. Voice 4: `typ` `prp` (`prp 1 4 -15`, `src` 1: screen 7 reads `1 0`), 4 bars; then `src` 6 and `shf` +5
+   (screen 7), 8 bars.
+
+**Expected:**
+- 1: lit steps 4, 7, 12 and 15 in every bar, never 1, 5, 9 or 13; steps 4 and 12 are soft ghost kicks
+  (velocity 51, −8 dB), steps 7 and 15 full (127). Voice 2's `vol` is on.
+- 2, lit steps (`sed` 0; the soft hits, then the loud ones):
+
+  | `sty` | soft | loud |
+  |---|---|---|
+  | 2 | 12 | 15 |
+  | 3 | 7 | 15 |
+  | 4 | 4 | 12 |
+  | 5 | 8 | 16 |
+  | 6 | 4, 7, 8, 12 | 15, 16 |
+  | 7 | bars 1, 3: as `sty` 1; bars 2, 4: 4, 10, 12 | bars 2, 4: 7, 15, 16 |
+  | 8 (`den` 3) | 4, 7 | 8 |
+  | 8, `den` 5 | 4, 7, 8, 12 | 14 |
+
+  In 1–7 turning `den` changes nothing. In 7 bars 2 and 4 have 6 hits and bars 1 and 3 have 4.
+- 3: `var` +2: bar 4 gets soft hits on steps 14 and 16 (lit), played only in bars 8 and 16: 6 hits in
+  those bars, 4 in the others. `var` −1: step 4 of bar 4 plays in bars 4 and 12 and not in 8 and 16:
+  3 hits there. `var` 0: all 4 hits in every bar.
+- 4: lit steps 3, 4, 7, 8 and 10 in bars 1 and 3; 3, 4, 7, 8 and 16 in bars 2 and 4 (an accent moved from
+  step 10 to step 16 in the second bar); steps 4, 8, 10 and 16 are loud, steps 3 and 7 soft (the step
+  before an accent, none before the accent on 10, since step 9 is a kick step). Bar 4 also has step 15
+  (`var` +1), played in bar 8 only: 6 hits in bar 8, 5 in the others. `var` −1: step 16 in bar 4 is silent
+  in bar 8, 4 hits there. Voice 3's `vol` is on.
+- 5: first `prp 1 4 -15`: voice 4 plays the kick: lit steps 1, 5, 9 and 13, all loud. After `src` 6 and
+  `shf` +5: voice 4 plays voice 6's rhythm 5 steps later, at the hat's velocities: lit steps 1, 3, 4, 7, 8,
+  9, 10, 11, 12, 13, 15 and 16, loud on 4, 8, 12 and 16, step 13 played in bars 5–8 only; voice 4's `vol`
+  is on.
+
+**Record:** pass or fail of 1–5; which styles are worth keeping.
+
+## U44: rare hits over 16 bars
+
+The rare hits of a phrase (spec §4.4; tracker E10.2). Voice 5 should be a long sound (noise, a riser).
+Mute voices 2–4 and 6 if they hide it (the performance mode, the second mode button: the voice buttons
+mute and unmute; the first mode button goes back).
+
+1. Voice 5: `typ` `rar` (`rar 1 2 0`). Press START and count 16 bars (64 kicks, 30 s).
+2. `den` 3 for 16 bars, then `den` 4 for 16 bars (screen 5).
+3. `sty` 2, `den` 1 (screen 5): 16 bars. Press STOP and START, 16 bars again.
+
+**Expected:**
+- 1: one lit step on voice 5, step 1 of bar 4 (page to bar 4); it sounds at the start of bar 8 and at the
+  start of bar 16, and nothing else in the 16 bars.
+- 2: `den` 3: bar 8 as before, and in bar 16 a fast stutter on beat 3 on top of the hit at its start: steps
+  9–12 of bar 4 are lit too, each a ratchet ×4 (16 fast hits). `den` 4: the stutter plays in bar 8 too.
+- 3: one lit step on voice 5, step 1 of bar 1; one hit at the start of bar 1 and nothing in bars 2–16.
+  After STOP and START the count begins again: the hit comes at the start of the first bar.
+
+**Record:** pass or fail of 1–3; the bars in which voice 5 sounded.
+
+## U45: saving, other firmware, CPU
+
+The generated tracks are plain steps (spec §1, §3 "Zapis"; plan Draft deviations 3 and 4, G4, G11).
+
+1. After U42–U44 save the pattern (a slot you can spare) and the kit (the generator switched on `vol`
+   of voices 2, 3, 4 and 6). Select another pattern, then this one again. (A 4-bar track makes a pattern
+   change wait for the end of the loop.)
+2. Select a third, empty pattern. Voice 6: the screens still read `hat`; turn `sed` 0 → 1. Do not save.
+   Select the saved pattern, then this third one again.
+3. Switch the LXR off and on and load the saved pattern and the kit (or let kit autoload do it); play it.
+   Look at screen 5 of voice 6.
+4. Install `LXR_V2_LICHOMAT_0.7.img` and play the saved pattern; then `LXR_V2_V1.7.img` (H13 step 1) and
+   play it, saving nothing (its editor turns a condition into 100, U12); then 0.8 again and play it.
+5. Back on 0.8: all seven tracks play (voice 7: `typ` `hat`); BPM 140. Turn `sed` quickly back and forth
+   on voice 7 for 10 s (every click writes a track). Then open the CPU page (SHIFT + step 12, as in H12
+   step 1) and read it for 30 s.
+
+**Expected:**
+- 1: after the change and back, every generated track plays as before; the kit's `vol` of those voices
+  is on (voice page, `dst amt vol`).
+- 2: the screens of voice 6 still show the last settings, and the first `sed` change writes the hats into
+  the third pattern. After the pattern change and back that pattern's voice 6 is empty again: an
+  unsaved track is gone (as an unsaved edit is in fw 1.7). The saved pattern still plays as in 1.
+- 3: the saved pattern plays as before; screen 5 of every voice reads `---` (the settings are not saved).
+- 4: 0.7 plays the pattern the same (it has no generator screens: the encoder stops at `sav`). fw 1.7
+  plays the conditional steps on every pass: voice 6's step 8 in every bar (12 hits a bar), and voice 5's
+  hit of `rar` every 4 bars instead of every 16. 0.8 plays it as in 1 again.
+- 5: no dropout, click or stutter while turning; on the CPU page `ovf` 0, no dropouts. The CPU page cannot
+  be open while you turn (the knobs do nothing on it), so `pk` shows the second after the turning at
+  best: it is not a limit here; `Qmax` shows whether the turning queued events.
+
+**Record:** pass or fail of 1–5; `CPU`, `pk`, `Qmax` and `ovf` of 5, with the BPM.
+
 ## X4: USB MIDI out
 
 Not in the spec's list: 1.7 defects of the USB MIDI out that LICHOMAT fixes (tracker E2.8).
@@ -793,6 +2094,13 @@ Update files under test (filled in when the files were built):
 |---|---|---|---|
 | `LXR_V2_LICHOMAT_0.1.img` | `55091864fff78c641a681636f056449caa1fcb3cb68d09baa5cd3e9e6759a262` | `timing-core` at `3527cbc`, built by CI (`.github/workflows/build.yml`; later commits that change only documents build the same file) | the artifact `lichomat-firmware-3527cbc935eac5d629f08c1970336a45e4a5606f` of CI run 40435442579 (300780 B) |
 | `LXR_V2_V1.7.img` | `cdb1ca371599149083bd0b61564d6864f031b599ccdcead2047a711e0b679db4` | `a43cd4f`, the official 1.7 sources | `build/official-1.7/src/build/release/` |
+| `LXR_V2_LICHOMAT_0.2.img` | `f99cb713d7f92cbc13d54084cd9603ee71e8bfcb81fa20594a55991ecda5ad7f` | `v0.2` at `4b63f2d`, built by CI | the artifact `lichomat-firmware-4b63f2db6e15e5845599bf554598e6611377d14f` of CI run 41016102539 (kept until 2027-01-28) |
+| `LXR_V2_LICHOMAT_0.3.img` | `d630eabc990fe19a6dca1d620162f3f4af5efde970e975ccaff914574604aee9` | `v0.3` at `813aaf6`, built by CI; `a9865dc` (F14–F18 and the emulator's goldens) builds the same file, CI run 41140852554 (a later firmware change on `v0.3` replaces this row) | the artifact `lichomat-firmware-813aaf665353f9c7c2004f803cf7e08a4273049e` of CI run 41126736959 (kept until 2027-01-28) |
+| `LXR_V2_LICHOMAT_0.4.img` | filled in when CI builds the release commit | `v0.4`, the release commit, built by CI, once H12 and U20 have fixed the reverb's rate | the artifact of that CI run (filled in then) |
+| `LXR_V2_LICHOMAT_0.5.img` | filled in when CI builds the release commit | `v0.5`, the release commit, built by CI, once 0.4's release is merged in | the artifact of that CI run (filled in then) |
+| `LXR_V2_LICHOMAT_0.6.img` | filled in when CI builds the release commit | `v0.6`, the release commit, built by CI, once 0.5's release is merged in | the artifact of that CI run (filled in then) |
+| `LXR_V2_LICHOMAT_0.7.img` | filled in when CI builds the release commit | `v0.7`, the release commit, built by CI, once 0.6's release is merged in | the artifact of that CI run (filled in then) |
+| `LXR_V2_LICHOMAT_0.8.img` | filled in when CI builds the release commit | `v0.8`, the release commit, built by CI, once 0.7's release is merged in | the artifact of that CI run (filled in then) |
 
 The LICHOMAT file is the one CI builds, the file the release attaches (spec §14). Download it with
 `gh run download 40435442579 --repo isthar/lxr-desktop-app -n lichomat-firmware-3527cbc935eac5d629f08c1970336a45e4a5606f`
@@ -800,6 +2108,12 @@ or from the run's page on GitHub (Actions); GitHub keeps the artifact until 2027
 run the workflow again. A local build in `build/release/` is a different file, `0f8621a3…`: the
 macOS toolchain links newlib's members in another order. Do not use it for these checks. The earlier
 file `9a7aff2a…` (CI run 40416804934) lacks the fixes of U3: do not test it any more.
+For 0.2 and 0.3 the same holds: test the file CI builds from branch `v0.2` or `v0.3`, whose SHA-256
+is in its row above, not a local build. Download them with
+`gh run download 41016102539 --repo isthar/lxr-desktop-app -n lichomat-firmware-4b63f2db6e15e5845599bf554598e6611377d14f`
+(0.2) and
+`gh run download 41126736959 --repo isthar/lxr-desktop-app -n lichomat-firmware-813aaf665353f9c7c2004f803cf7e08a4273049e`
+(0.3).
 
 Results (PASS, FAIL or SKIPPED, with the date and the values asked for under **Record**):
 
@@ -821,6 +2135,48 @@ Results (PASS, FAIL or SKIPPED, with the date and the values asked for under **R
 | U1 | | | |
 | U2 | | | |
 | U3 | | | |
+| U4 | | | |
+| U5 | | | |
+| U6 | | | |
+| U7 | | | |
+| U8 | | | |
+| U9 | | | |
+| U10 | | | |
+| U11 | | | |
+| U12 | | | |
+| U13 | | | |
+| U14 | | | |
+| U15 | | | |
+| U16 | | | |
+| U17 | | | |
+| U18 | | | |
+| U19 | | | |
+| U20 | | | |
+| U21 | | | |
+| U22 | | | |
+| U23 | | | |
+| U24 | | | |
+| U25 | | | |
+| U26 | | | |
+| U27 | | | |
+| U28 | | | |
+| U29 | | | |
+| U30 | | | |
+| U31 | | | |
+| U32 | | | |
+| U33 | | | |
+| U34 | | | |
+| U35 | | | |
+| U36 | | | |
+| U37 | | | |
+| U38 | | | |
+| U39 | | | |
+| U40 | | | |
+| U41 | | | |
+| U42 | | | |
+| U43 | | | |
+| U44 | | | |
+| U45 | | | |
 | X1 | | | |
 | X2 | | | |
 | X3 | | | |
