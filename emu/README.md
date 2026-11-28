@@ -99,10 +99,23 @@ Two options in the Audio window, both off until you turn them on:
 
 ## Screenshots
 
-The screenshots in the repository's README come from `lichomat-emu-shot`, a test tool that the bundle
-does not hold. It is `lichomat-emu-dev` with one more command, `shot FILE.png`: it draws the app's own
-panel, with the app's fonts, from the firmware's current state, into a PNG without a window. It needs
-no screen recording permission and opens nothing on the screen.
+<table>
+<tr>
+<td width="33%"><img src="../docs/lichomat/img/emu-splash.png" alt="LICHOMAT Emu: the start-up screen, LICHOMAT v0.8 unofficial"></td>
+<td width="33%"><img src="../docs/lichomat/img/emu-groove.png" alt="LICHOMAT Emu: the hihat track's groove template, swg at 100"></td>
+<td width="33%"><img src="../docs/lichomat/img/emu-reverb.png" alt="LICHOMAT Emu: the reverb's page, level, size, decay and tone"></td>
+</tr>
+<tr>
+<td>The start-up screen.</td>
+<td>A groove template on the hihat track.</td>
+<td>The reverb behind the FX slot.</td>
+</tr>
+</table>
+
+These and the one in the repository's README come from `lichomat-emu-shot`, a test tool that the
+bundle does not hold. It is `lichomat-emu-dev` with one more command, `shot FILE.png`: it draws the
+app's own panel, with the app's fonts, from the firmware's current state, into a PNG without a
+window. It needs no screen recording permission and opens nothing on the screen.
 
     python3 tools/emu_shots.py
 
