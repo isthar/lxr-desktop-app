@@ -1,12 +1,12 @@
 {
   "status": {
-    "updated": "2026-11-28 13:51",
+    "updated": "2026-11-28 16:08",
     "phase": "Etap 2: v0.4 (M13) i v0.5 (M16) gotowe w kodzie; czekają na H12 i sprawdzenia na LXR",
     "focus": "E10: groovebox do minimal groove techno; v0.8 (generator wzorców) gotowe w kodzie, kity 52–55 do odsłuchu",
     "branch": "timing-core",
-    "head": "a3e5e83",
+    "head": "278be9a",
     "next": "Twoje sprawdzenia na LXR: U38–U41 (0.7), potem U42–U45 (0.8) z kitami 52–55, i H12; po H12 głos atmo (E10.6)",
-    "updated_at": "2026-11-28T13:51:00+01:00",
+    "updated_at": "2026-11-28T16:08:00+01:00",
     "now": ""
   },
   "epics": [
@@ -517,6 +517,13 @@
       "updated": "2026-11-04"
     },
     {
+      "id": "E5.9",
+      "epic": "E5",
+      "status": "zrobione",
+      "title": "Zrzuty ekranu emulatora: lichomat-emu-shot rysuje panel aplikacji bez okna do PNG (test R4_shot), tools/emu_shots.py robi je od nowa; cztery zrzuty z kitem 52 ECHO (ekran startowy, szablon groove, generator, pogłos) w README na main",
+      "updated": "2026-11-28"
+    },
+    {
       "id": "E6.1",
       "epic": "E6",
       "status": "zrobione",
@@ -949,6 +956,13 @@
       "status": "do zrobienia",
       "title": "Twoje sprawdzenie AU P11 (ok. 15 min, docs/lichomat/plugin-checks.md, sekcja „E9.7: Audio Unit (P11)”). (a) sam Terminal, bez DAW: instalacja przy zamkniętym Live i Logic: cd /Users/tk/Code/lxr/build/wt-plugin-v07 && plugin/tools/install_plugin.sh; na końcu „Result: 47 tests passed, 0 tests failed” i „AU VALIDATION SUCCEEDED.”. (b)–(e) w Logic (albo innym hoście AU), (f) w Live: Twój Live wygasł, więc (f) może zrobić znajomy, gdy dostanie zip AU (osobne wydanie po Twoim (a))",
       "updated": "2026-11-06"
+    },
+    {
+      "id": "E8.15",
+      "epic": "E8",
+      "status": "w toku",
+      "title": "LICHOMAT na stronie LXR-02 w Modwerku (link w sekcji research): PR #2386 w repeat98/modwerk, czeka na przegląd właściciela Modwerku",
+      "updated": "2026-11-28"
     },
     {
       "id": "E9.1",
@@ -5326,6 +5340,11 @@
       "n": 703,
       "at": "2026-11-28 13:51",
       "text": "main na GitHubie ma teraz LICHOMAT (f7cc730, a3e5e83): v0.8, kity 52–55, wtyczka VST3/AU i dokumentacja, z README na start (w rozwoju, niesprawdzone na sprzęcie). Przed pushem lokalnie przeszły: firmware z obrazem 0.8, emulator 361/361, wtyczka 156/156 (dwa testy AU przekroczyły czas pod obciążeniem i przeszły pojedynczo). Kity z paczki Hrtl są komercyjne: żadnego pliku z niej nie ma na GitHubie. CI: wiszący od 31.10 przebieg anulowany, workflowy dostały ręczne uruchamianie, ale GitHub odpowiada „Actions has been disabled for this repository”, choć ustawienia pokazują Actions włączone; to blokada po stronie GitHuba."
+    },
+    {
+      "n": 704,
+      "at": "2026-11-28 16:08",
+      "text": "E5.9, E8.15: zrzuty ekranu emulatora na main (278be9a). Nowe narzędzie lichomat-emu-shot rysuje panel aplikacji bez okna do PNG, więc nie potrzeba uprawnień do nagrywania ekranu i nic nie otwiera się na ekranie. tools/emu_shots.py robi cztery zrzuty z kitem 52 ECHO i patternem ghost: ekran startowy, szablon groove swg na hihacie, generator hat, pogłos. README pokazuje je na górze. Emulator 363/363, check.sh czysty. Modwerk wrócił po awarii konta na GitHubie; PR #2386 z linkiem do LICHOMAT na stronie LXR-02 czeka na przegląd."
     }
   ]
 }
