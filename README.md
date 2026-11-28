@@ -1,7 +1,28 @@
-# LXR V2 firmware (desktop, STM32F765VG)
+# LICHOMAT: custom firmware for the Erica Synths LXR-02
 
-Firmware for the LXR V2 desktop drum machine: an STM32F765 (Cortex-M7, 216 MHz) running the
-drum voices, FX bus, step sequencer, MIDI (DIN + USB), SD-card preset storage and the LCD/button UI.
+Unofficial custom firmware for the Erica Synths LXR-02, built on the source Erica Synths published
+under the GPL. It turns the drum machine into a groovebox for minimal groove techno: microtiming,
+groove and velocity templates, a reverb with freeze and kick ducking, performance tools and a
+pattern generator for ghost notes, percussion figures and rare background events. A desktop emulator
+and a VST3/AU plugin run the same firmware on a Mac.
+
+> **Status: in development, not yet tested on hardware.** Versions 0.1–0.8 are complete in code and
+> pass their tests in the emulator; the checks on a real LXR-02 are still to come
+> ([hardware checklist](docs/lichomat/hardware-checklist.md)). Installing it is safe to undo: the
+> LXR's SD-card updater is never changed by a firmware update, so the official firmware goes back on
+> the same way ([Updating your LXR](#updating-your-lxr)).
+
+**Start here** (the documentation is in Polish):
+
+- [Praca z LICHOMAT](docs/lichomat/praca-z-lichomat.md): a groove in five minutes and what differs
+  from firmware 1.7;
+- [Instrukcja](docs/lichomat/instrukcja.md): the full manual; release notes per version in
+  `docs/lichomat/release-notes-v0.*.md`;
+- [Kits](kits/README.md): kits 52–55 with card files and demos;
+- [Emulator](emu/README.md) and [plugin](plugin/README.md): the firmware on a Mac.
+
+The firmware runs on an STM32F765 (Cortex-M7, 216 MHz): the drum voices, FX bus, step sequencer,
+MIDI (DIN + USB), SD-card preset storage and the LCD/button UI.
 
 > **Licence and trademarks:** the firmware source code is free software under the GNU GPL version 3
 > ([LICENSE](LICENSE)). You're welcome to study, change and share it, for example to write your own
