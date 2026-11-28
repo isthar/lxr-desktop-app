@@ -2,10 +2,11 @@
 """The app's tests that run lichomat-emu-dev, the Dear ImGui pin and the bundle
 (stage 1b plan R4). Each case is a ctest id:
 
-    app_test.py --dev DEV --render RENDER --root ROOT --work WORK --fwversion VERSION [--app APP] [--sanitized 0|1] ID
+    app_test.py --dev DEV --render RENDER --root ROOT --work WORK --fwversion VERSION [--app APP] [--shot SHOT]
+                [--sanitized 0|1] ID
 
 --app is the executable for R4_gui_version and R4_gui_clash, and the bundle (LICHOMAT Emu.app)
-for R4_bundle. --sanitized 1 says that the build links a sanitizer runtime, as render_test.py's.
+for R4_bundle. --shot is lichomat-emu-shot, for R4_shot. --sanitized 1 says that the build links a sanitizer runtime, as render_test.py's.
 
 Copyright (C) 2026 Tomasz Krzywicki
 SPDX-License-Identifier: GPL-3.0-only
@@ -87,6 +88,41 @@ def R4_dev_headless(t):
     # the diagnostics (spec 6.9): the counters of spec 5.5 follow the diag line
     check(re.search(r'^counters blocks=\d+ underruns=\d+ passes=\d+ .*queueOverflow=\d+ .*usbTxDropped=\d+$', r.stdout, re.M),
           'no counters line: ' + r.stdout)
+
+
+def png_size(path):
+    """(width, height) from a PNG's IHDR, or None if the file is no PNG"""
+    with open(path, 'rb') as f:
+        head = f.read(24)
+    if len(head) < 24 or head[:8] != b'\x89PNG\r\n\x1a\n' or head[12:16] != b'IHDR':
+        return None
+    return int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big')
+
+
+def R4_shot(t):
+    """lichomat-emu-shot draws the app's panel without a window: the splash and the main page as PNGs of the size asked
+    for, at the pixel scale, and different from each other (the LCD changed); an empty panel is refused. Exit 77 (skip)
+    on a machine without a Metal device."""
+    shots = [os.path.join(t.work, n) for n in ('early.png', 'splash.png', 'page.png')]
+    r = subprocess.run([t.a.shot, '--card', t.card(), '--no-audio', '--no-midi', '--seconds', '3', '--size', '800x500',
+                        '--scale', '1.5', '--script', t.script(['0.0 shot ' + shots[0], '0.4 shot ' + shots[1],
+                                                                '2.5 shot ' + shots[2]])],
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60,
+                       env=dict(os.environ, LICHOMAT_EMU_HOME=t.home))
+    if r.returncode == 3 and 'no Metal device' in r.stderr:
+        print('SKIP: no Metal device')
+        sys.exit(77)
+    check(r.returncode == 0, 'exit %d: %s' % (r.returncode, r.stderr))
+    check(not os.path.exists(shots[0]) and 'error: shot: no snapshot yet' in r.stdout,
+          'a shot before the first snapshot was not refused: ' + r.stdout)
+    for path in shots[1:]:
+        check(re.search(r'^shot \S+ ' + re.escape(path) + '$', r.stdout, re.M), 'no shot line for %s: %s' % (path, r.stdout))
+        check(png_size(path) == (1200, 750), '%s is %r, not 1200x750 pixels' % (path, png_size(path)))
+        check(os.path.getsize(path) > 20000, '%s holds %d bytes: an empty panel' % (path, os.path.getsize(path)))
+    lcd = lcd_lines(r.stdout)
+    check(lcd and splash(lcd[0]) and any(not splash(l) for l in lcd), 'the LCD did not go from the splash to a page: %r' % lcd)
+    with open(shots[1], 'rb') as f, open(shots[2], 'rb') as g:
+        check(f.read() != g.read(), 'the splash and the page are the same image')
 
 
 def R4_dev_import(t):
@@ -332,12 +368,12 @@ def E413_lfo_voice_0(t):
 
 
 CASES = {f.__name__: f for f in [E413_lfo_voice_0, R4_dev_headless, R4_dev_import, R4_dev_crash, R4_dev_power, R4_dev_afterpid,
-                                 R4_imgui_pin, R4_gui_version, R4_gui_clash, R4_bundle]}
+                                 R4_imgui_pin, R4_gui_version, R4_gui_clash, R4_bundle, R4_shot]}
 
 
 def main():
     p = argparse.ArgumentParser()
-    for o in ('--dev', '--render', '--root', '--work', '--app', '--firmware', '--objects', '--fwversion'):
+    for o in ('--dev', '--render', '--root', '--work', '--app', '--shot', '--firmware', '--objects', '--fwversion'):
         p.add_argument(o)
     p.add_argument('--sanitized', choices=('0', '1'), default='0')
     p.add_argument('id')

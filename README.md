@@ -12,6 +12,25 @@ and a VST3/AU plugin run the same firmware on a Mac.
 > LXR's SD-card updater is never changed by a firmware update, so the official firmware goes back on
 > the same way ([Updating your LXR](#updating-your-lxr)).
 
+![LICHOMAT Emu playing kit 52 ECHO: the pattern generator's page, with the hat generator on the hihat track](docs/lichomat/img/emu-generator.png)
+
+<table>
+<tr>
+<td width="33%"><img src="docs/lichomat/img/emu-splash.png" alt="LICHOMAT Emu: the start-up screen, LICHOMAT v0.8 unofficial"></td>
+<td width="33%"><img src="docs/lichomat/img/emu-groove.png" alt="LICHOMAT Emu: the hihat track's groove template, swg at 100"></td>
+<td width="33%"><img src="docs/lichomat/img/emu-reverb.png" alt="LICHOMAT Emu: the reverb's page, level, size, decay and tone"></td>
+</tr>
+<tr>
+<td>The start-up screen says what runs.</td>
+<td>A groove template on the hihat track.</td>
+<td>The reverb behind the FX slot.</td>
+</tr>
+</table>
+
+The emulator on a Mac, playing kit 52 ECHO with its demo pattern. These are captures of the
+emulator's own panel, made by `lichomat-emu-shot` ([how](emu/README.md#screenshots)), not mock-ups or
+photos of a device.
+
 **Start here** (the documentation is in Polish):
 
 - [Praca z LICHOMAT](docs/lichomat/praca-z-lichomat.md): a groove in five minutes and what differs

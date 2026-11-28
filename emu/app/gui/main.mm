@@ -14,7 +14,6 @@
  */
 #import <AVFoundation/AVFoundation.h>
 #import <Cocoa/Cocoa.h>
-#import <CoreText/CoreText.h>
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
 
@@ -33,6 +32,7 @@
 #include "app_shell.h"
 #include "app_time.h"
 #include "emu_notices.h"
+#include "fonts.h"
 #include "imgui.h"
 #include "imgui_impl_metal.h"
 #include "imgui_impl_osx.h"
@@ -101,59 +101,6 @@ static int emu_relaunch(void *ctx)
 			});
 		}];
 	return 0;
-}
-
-/* Menlo, from the system, at run time (E23): no font is embedded in the binary */
-static bool emu_loadFont(void)
-{
-	CTFontRef font = CTFontCreateWithName(CFSTR("Menlo-Regular"), 14.0, NULL);
-	if (font == NULL)
-		return false;
-	CFURLRef url = (CFURLRef)CTFontCopyAttribute(font, kCTFontURLAttribute);
-	char path[PATH_MAX];
-	const bool ok = url != NULL && CFURLGetFileSystemRepresentation(url, true, (UInt8 *)path, sizeof path);
-	if (url != NULL)
-		CFRelease(url);
-	CFRelease(font);
-	if (!ok)
-		return false;
-	ImFontConfig cfg;
-	cfg.FontNo = 0;	/* Menlo.ttc holds the regular face first */
-	return ImGui::GetIO().Fonts->AddFontFromFileTTF(path, 15.0f, &cfg) != NULL;
-}
-
-/* How many faces a TrueType collection holds, 1 for a plain font, 0 if it cannot be read */
-static unsigned emu_faces(const char *path)
-{
-	FILE *f = fopen(path, "rb");
-	unsigned char h[12];
-	unsigned n = 0;
-	if (f != NULL && fread(h, 1u, sizeof h, f) == sizeof h)
-		n = memcmp(h, "ttcf", 4) == 0 ? ((unsigned)h[8] << 24 | (unsigned)h[9] << 16 | (unsigned)h[10] << 8 | h[11]) : 1u;
-	if (f != NULL)
-		fclose(f);
-	return n;
-}
-
-/* The display font of the wordmark (panel.cpp), the first of these that the system has (E33). Nothing is embedded: like
- * Menlo it is read from the system at run time. If none is there, the wordmark is written in the LCD's dots. */
-static void emu_loadDisplayFont(void)
-{
-	static const struct { const char *path; unsigned face; } candidates[] = {
-		{ "/System/Library/Fonts/Supplemental/DIN Condensed Bold.ttf", 0u },
-		{ "/System/Library/Fonts/Supplemental/Futura.ttc", 4u },	/* Condensed ExtraBold on macOS 26; any face if not */
-		{ "/System/Library/Fonts/Supplemental/Impact.ttf", 0u },
-	};
-	for (const auto &c : candidates)
-	{
-		const unsigned faces = emu_faces(c.path);
-		if (faces == 0u)
-			continue;
-		ImFontConfig cfg;
-		cfg.FontNo = c.face < faces ? c.face : 0u;
-		if (ImGui::GetIO().Fonts->AddFontFromFileTTF(c.path, 48.0f, &cfg) != NULL)
-			return;
-	}
 }
 
 /* seconds on a clock that runs while the app is asleep as little as possible; for the timer's backstop below */
