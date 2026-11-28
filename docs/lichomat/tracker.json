@@ -1,12 +1,12 @@
 {
   "status": {
-    "updated": "2026-11-14 15:23",
+    "updated": "2026-11-28 13:51",
     "phase": "Etap 2: v0.4 (M13) i v0.5 (M16) gotowe w kodzie; czekają na H12 i sprawdzenia na LXR",
     "focus": "E10: groovebox do minimal groove techno; v0.8 (generator wzorców) gotowe w kodzie, kity 52–55 do odsłuchu",
     "branch": "timing-core",
-    "head": "cb4fd95",
+    "head": "a3e5e83",
     "next": "Twoje sprawdzenia na LXR: U38–U41 (0.7), potem U42–U45 (0.8) z kitami 52–55, i H12; po H12 głos atmo (E10.6)",
-    "updated_at": "2026-11-14T15:23:00+01:00",
+    "updated_at": "2026-11-28T13:51:00+01:00",
     "now": ""
   },
   "epics": [
@@ -5321,6 +5321,11 @@
       "n": 702,
       "at": "2026-11-14 15:23",
       "text": "Q45: odpowiedź „jest dobrze” na zestaw E w wersji 2 (strona v23). Krzyki długie i ciche (ok. 27 dB pod groovem) są na dobrym poziomie; E1–E8 zostają jako wzorzec dla głosu atmo (E10.6). Kity 52–55 zostają jak na gałęzi kits, do potwierdzenia na LXR."
+    },
+    {
+      "n": 703,
+      "at": "2026-11-28 13:51",
+      "text": "main na GitHubie ma teraz LICHOMAT (f7cc730, a3e5e83): v0.8, kity 52–55, wtyczka VST3/AU i dokumentacja, z README na start (w rozwoju, niesprawdzone na sprzęcie). Przed pushem lokalnie przeszły: firmware z obrazem 0.8, emulator 361/361, wtyczka 156/156 (dwa testy AU przekroczyły czas pod obciążeniem i przeszły pojedynczo). Kity z paczki Hrtl są komercyjne: żadnego pliku z niej nie ma na GitHubie. CI: wiszący od 31.10 przebieg anulowany, workflowy dostały ręczne uruchamianie, ale GitHub odpowiada „Actions has been disabled for this repository”, choć ustawienia pokazują Actions włączone; to blokada po stronie GitHuba."
     }
   ]
 }
