@@ -18,7 +18,7 @@
 cmake_minimum_required(VERSION 3.25)	# the VST 3 SDK's minimum
 set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "The plugin is built for arm64 only")
 set(CMAKE_OSX_DEPLOYMENT_TARGET 13.0 CACHE STRING "macOS 13 or later, as the emulator")
-project(lichomat_plugin VERSION 0.2.0 LANGUAGES C CXX OBJCXX)
+project(lichomat_plugin VERSION 0.3.0 LANGUAGES C CXX OBJCXX)
 
 get_filename_component(LXR_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 set(PLUGIN_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -213,7 +213,7 @@ set_tests_properties(P10_plugin_helper PROPERTIES TIMEOUT 600 LABELS plugin)
 # --- the AU, LICHOMAT.component (plan E9.7 Task 4) ------------------------------------------------
 # An AU v2 instrument of Apple's AudioUnitSDK (au/au_unit.cpp) around the VST3's own processor, the
 # engine link and the card folder, compiled into it again. Its codes (A-12): type aumu, subtype Lcht,
-# manufacturer Lchm; its version the project's as an AU's integer (0.2.0 is 512). The component
+# manufacturer Lchm; its version the project's as an AU's integer (0.3.0 is 768). The component
 # exports its factory alone. C++23: the AudioUnitSDK's headers are written in it
 set(PLUG_AU_SUBTYPE Lcht)
 set(PLUG_AU_MANUFACTURER Lchm)
