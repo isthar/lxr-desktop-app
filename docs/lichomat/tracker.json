@@ -1,12 +1,12 @@
 {
   "status": {
-    "updated": "2026-11-28 17:17",
-    "phase": "Etap 2: v0.4 (M13) i v0.5 (M16) gotowe w kodzie; czekają na H12 i sprawdzenia na LXR",
-    "focus": "E10: groovebox do minimal groove techno; v0.8 (generator wzorców) gotowe w kodzie, kity 52–55 do odsłuchu",
-    "branch": "timing-core",
-    "head": "55a7097",
-    "next": "Twoje sprawdzenia na LXR: U38–U41 (0.7), potem U42–U45 (0.8) z kitami 52–55, i H12; po H12 głos atmo (E10.6)",
-    "updated_at": "2026-11-28T17:17:00+01:00",
+    "updated": "2026-12-28 15:46",
+    "phase": "Etap 2: 0.1–0.8 gotowe w kodzie; czekają na jeden wieczór na LXR (E8.16)",
+    "focus": "Wieczór na LXR bez DAW (test-session-v0.8.md); szkic wydania Emu 0.8 + wtyczka 0.3.0 (VST3 i AU) do Twojej publikacji",
+    "branch": "main",
+    "head": "fde30f5",
+    "next": "Ty: wieczór E8.16 (H12, potem 0.8 z generatorem), publikacja szkicu wydania (E8.19, najlepiej po P11 (a)), obrazek podglądu (E8.18), odblokowanie Actions (E8.5); po H12 głos atmo (E10.6)",
+    "updated_at": "2026-12-28T15:46:00+01:00",
     "now": ""
   },
   "epics": [
@@ -860,11 +860,18 @@
       "updated": "2026-11-04"
     },
     {
+      "id": "E7.11",
+      "epic": "E7",
+      "status": "zrobione",
+      "title": "E7.7 i połowa częstotliwości (Q34) na main: scalone v0.6-half (f9c273b, tylko Reverb.c, atmo.h, RV6 i G13–G15); wariant v0.8-lean (caaed33) na P > 63,28; obie bramki zielone (check.sh, fw_checks.sh, ASan + UBSan hosta; na main też wtyczka), obrazy 0.8 w build/images/po-H12/polowa (6c2f35eb) i lean (77351033)",
+      "updated": "2026-12-28"
+    },
+    {
       "id": "E8.1",
       "epic": "E8",
       "status": "do zrobienia",
-      "title": "Ty: sesja testowa według docs/lichomat/test-session-v0.6.md (zastępuje plan na 0.3): część 1 na 0.3 z CI, H12 najpierw (30 min); część 2 na 0.6 (wersja ★ ok. 2,5 h); obrazy w build/images/; potem wydanie v0.3",
-      "updated": "2026-11-03"
+      "title": "Ty: dłuższa sesja z DAW według docs/lichomat/test-session-v0.6.md (H3–H11, U10–U11, U27–U29 i reszta z MIDI), po wieczorze E8.16; plan dostosuję do 0.8",
+      "updated": "2026-12-28"
     },
     {
       "id": "E8.2",
@@ -891,8 +898,8 @@
       "id": "E8.5",
       "epic": "E8",
       "status": "zablokowane",
-      "title": "CI na GitHubie: build v0.4 w kolejce od 31.10, 00:11 UTC, bez nowych przebiegów; bez CI nie ma obrazów .img v0.4 i v0.5",
-      "updated": "2026-11-01"
+      "title": "CI na GitHubie: od 31.10 żadnego przebiegu; 28.12 ręczne uruchomienie zwraca HTTP 422 „Actions has been disabled for this repository”, choć ustawienia pokazują „enabled”. Odblokować możesz tylko Ty (Settings → Actions albo wsparcie GitHuba); do tego czasu bramki lokalnie, także ASan + UBSan hosta",
+      "updated": "2026-12-28"
     },
     {
       "id": "E8.6",
@@ -954,15 +961,43 @@
       "id": "E8.14",
       "epic": "E8",
       "status": "do zrobienia",
-      "title": "Twoje sprawdzenie AU P11 (ok. 15 min, docs/lichomat/plugin-checks.md, sekcja „E9.7: Audio Unit (P11)”). (a) sam Terminal, bez DAW: instalacja przy zamkniętym Live i Logic: cd /Users/tk/Code/lxr/build/wt-plugin-v07 && plugin/tools/install_plugin.sh; na końcu „Result: 47 tests passed, 0 tests failed” i „AU VALIDATION SUCCEEDED.”. (b)–(e) w Logic (albo innym hoście AU), (f) w Live: Twój Live wygasł, więc (f) może zrobić znajomy, gdy dostanie zip AU (osobne wydanie po Twoim (a))",
-      "updated": "2026-11-06"
+      "title": "Twoje sprawdzenie AU P11 (ok. 15 min, docs/lichomat/plugin-checks.md, sekcja „E9.7: Audio Unit (P11)”). (a) sam Terminal, bez DAW: instalacja przy zamkniętym Live i Logic: cd /Users/tk/Code/lxr/build/wt-main && plugin/tools/install_plugin.sh (main, wtyczka 0.3.0); na końcu „Result: 47 tests passed, 0 tests failed” i „AU VALIDATION SUCCEEDED.”. (b)–(e) w Logic (albo innym hoście AU), (f) w Live: może zrobić znajomy z zipem AU ze szkicu wydania E9.78",
+      "updated": "2026-12-28"
     },
     {
       "id": "E8.15",
       "epic": "E8",
-      "status": "w toku",
-      "title": "LICHOMAT na stronie LXR-02 w Modwerku (link w sekcji research): PR #2386 w repeat98/modwerk, czeka na przegląd właściciela Modwerku",
-      "updated": "2026-11-28"
+      "status": "zrobione",
+      "title": "LICHOMAT na stronie LXR-02 w Modwerku (link w sekcji research): PR #2386 w repeat98/modwerk scalony 28.11 o 16:44, bez uwag",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "E8.16",
+      "epic": "E8",
+      "status": "do zrobienia",
+      "title": "Ty: jeden wieczór na LXR bez DAW według docs/lichomat/test-session-v0.8.md (★ ok. 1 h 50 min): H12 na 0.3 z CI, potem 0.8 (polowa 6c2f35eb albo lean 77351033): H1, U20, U30, U42–U45 i odsłuch kitów 52–55; pliki, kity i sumy w build/images (README.txt, punkt 0). P napisz mi od razu po H12",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "E8.17",
+      "epic": "E8",
+      "status": "zrobione",
+      "title": "Strona repo: opis i tematy w About (28.12); dokumentacja sprawdzona z kodem, 18 poprawek (3f7bf18: README z „od czego zacząć”, wtyczka bez twierdzenia o Logic, źródła na main, pogłos Q34, trzy ekrany generatora, powrót do 1.7); obrazek podglądu docs/lichomat/img/social-preview.png z tools/social_preview.c",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "E8.18",
+      "epic": "E8",
+      "status": "do zrobienia",
+      "title": "Ty (1 min): obrazek podglądu repo: Settings → General → Social preview → Edit → Upload, plik docs/lichomat/img/social-preview.png (GitHub nie ma do tego API)",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "E8.19",
+      "epic": "E8",
+      "status": "do zrobienia",
+      "title": "Ty: opublikuj szkic wydania „LICHOMAT Emu 0.8 + plugin 0.3.0, VST3 and AU (unofficial)” (E9.78), najlepiej po P11 (a) z E8.14; po publikacji poprawię zdanie o wydaniu w README i kartę testera docs/lichomat/plugin-test.md",
+      "updated": "2026-12-28"
     },
     {
       "id": "E9.1",
@@ -1073,8 +1108,8 @@
       "id": "E9.5",
       "epic": "E9",
       "status": "do zrobienia",
-      "title": "Panel w oknie wtyczki (VST3 i AU 0.3.0): urządzenie z aplikacji LICHOMAT Emu (wyświetlacz, enkoder, gałki, suwaki, 41 przycisków z diodami) w oknie Live'a i Logic, obsługa myszą; twarz wydzielona z panel.cpp (aplikacja bez zmian), wyświetlacz i zdarzenia panelu przez pamięć wspólną v3, suwaki w stanie setu. Szkic: docs/superpowers/specs/2026-11-11-plugin-panel-design.md (moje decyzje do Twojej poprawki); gałąź plugin-panel od plugin-v07 420d4a9. Wstrzymane 11.11 na rzecz E10 (groovebox); szkic i prototyp zostają",
-      "updated": "2026-11-11"
+      "title": "Panel w oknie wtyczki (VST3 i AU 0.4.0; 0.3.0 to wydanie E9.78): urządzenie z aplikacji LICHOMAT Emu (wyświetlacz, enkoder, gałki, suwaki, 41 przycisków z diodami) w oknie Live'a i Logic, obsługa myszą; twarz wydzielona z panel.cpp (aplikacja bez zmian), wyświetlacz i zdarzenia panelu przez pamięć wspólną v3, suwaki w stanie setu. Szkic: docs/superpowers/specs/2026-11-11-plugin-panel-design.md (moje decyzje do Twojej poprawki); gałąź plugin-panel od plugin-v07 420d4a9. Wstrzymane 11.11 na rzecz E10 (groovebox); szkic i prototyp zostają",
+      "updated": "2026-12-28"
     },
     {
       "id": "E9.6",
@@ -1215,6 +1250,13 @@
       "status": "zrobione",
       "title": "Wtyczka AU zad. 7: Twoje sprawdzenie P11 w docs/lichomat/plugin-checks.md (sekcja „E9.7: Audio Unit”), HANDOFF, tracker",
       "updated": "2026-11-06"
+    },
+    {
+      "id": "E9.78",
+      "epic": "E9",
+      "status": "zrobione",
+      "title": "Szkic wydania LICHOMAT Emu 0.8 + wtyczka 0.3.0, VST3 i AU: wtyczka 0.3.0 (ea4519c), tag emu-0.8-plugin-0.3.0 (fde30f5); czysty klon, Release, R4_bundle, walidator 47/0, zipy sprawdzone po ditto i unzip, sumy po pobraniu z GitHuba zgodne; nic nie zainstalowane. AU jeszcze bez auval (P11 (a), E8.14)",
+      "updated": "2026-12-28"
     },
     {
       "id": "E9.8",
@@ -5350,6 +5392,36 @@
       "n": 705,
       "at": "2026-11-28 17:17",
       "text": "E5.9: README na main odchudzone po Twojej uwadze (552 → 95 linii, 55a7097). Zostaje krótka strona startowa: co dodaje LICHOMAT, emulator i wtyczka VST3/AU (wtyczka miała wcześniej pół zdania), instalacja na LXR w jednym akapicie, licencja. Opis wersji przeniesiony do docs/lichomat/changes.md, budowanie i instalacja do docs/building.md, trzy mniejsze zrzuty do emu/README.md. Modwerk tego nie wymagał."
+    },
+    {
+      "n": 706,
+      "at": "2026-12-28 15:46",
+      "text": "E8.15 zrobione: PR #2386 w repeat98/modwerk scalony 28.11 o 16:44, bez uwag; LICHOMAT jest na stronie LXR-02 w sekcji research. Ruch na repo w ostatnich 14 dniach: 1 wejście, 0 odesłań z Modwerku."
+    },
+    {
+      "n": 707,
+      "at": "2026-12-28 15:46",
+      "text": "E8.5: ręczne uruchomienie workflow emulator na main zwraca HTTP 422 „Actions has been disabled for this repository”, choć API ustawień pokazuje enabled: blokada po stronie GitHuba, odblokować możesz tylko Ty."
+    },
+    {
+      "n": 708,
+      "at": "2026-12-28 15:46",
+      "text": "E8.17, E8.18: opis i tematy repo w About zmienione po Twoim „popraw stronę”; dokumentacja sprawdzona z kodem przez dwóch niezależnych agentów, 18 poprawek (3f7bf18); obrazek podglądu 1280×640 w docs/lichomat/img/social-preview.png, do wgrania przez Ciebie w Settings."
+    },
+    {
+      "n": 709,
+      "at": "2026-12-28 15:46",
+      "text": "E7.11: v0.6-half scalone do main (f9c273b): poprawka offsetu DC pogłosu E7.7 była dotąd tylko na gałęziach -half i -lean, więc 0.8 i Emu 0.7 jej nie miały. Q34 trzyma połowę częstotliwości, H12 wybiera już tylko lean: ten wariant to v0.8-lean (caaed33). Bramki obu zielone, obrazy w build/images/po-H12/."
+    },
+    {
+      "n": 710,
+      "at": "2026-12-28 15:46",
+      "text": "E8.16: plan jednego wieczoru bez DAW (docs/lichomat/test-session-v0.8.md, fde30f5): H12 na 0.3 z CI, potem 0.8 z generatorem, U42–U45 i kity 52–55, ★ ok. 1 h 50 min. Weryfikator znalazł i poprawił 10 błędów pierwszej wersji (m.in. wyłączenie stopy we wzorcu 1, powrót kitu 52 przy kcm Aut, utratę zapisów U45 przy wczytaniu projektu). Pliki i kity w build/images (README.txt, punkt 0)."
+    },
+    {
+      "n": 711,
+      "at": "2026-12-28 15:46",
+      "text": "E9.78: szkic wydania LICHOMAT Emu 0.8 + wtyczka 0.3.0, VST3 i AU (tag emu-0.8-plugin-0.3.0 na fde30f5; wtyczka 0.3.0 w ea4519c, panel E9.5 przechodzi na 0.4.0). Czysty klon, walidator 47/0, ~/Library bez zmian, sumy po pobraniu z GitHuba zgodne. AU jeszcze bez auval; E8.19 to Twoja publikacja."
     }
   ]
 }
