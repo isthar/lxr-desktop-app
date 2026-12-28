@@ -1,12 +1,12 @@
 {
   "status": {
-    "updated": "2026-12-28 15:46",
+    "updated": "2026-12-28 16:39",
     "phase": "Etap 2: 0.1–0.8 gotowe w kodzie; czekają na jeden wieczór na LXR (E8.16)",
     "focus": "Wieczór na LXR bez DAW (test-session-v0.8.md); szkic wydania Emu 0.8 + wtyczka 0.3.0 (VST3 i AU) do Twojej publikacji",
     "branch": "main",
-    "head": "fde30f5",
+    "head": "80ea39d",
     "next": "Ty: wieczór E8.16 (H12, potem 0.8 z generatorem), publikacja szkicu wydania (E8.19, najlepiej po P11 (a)), obrazek podglądu (E8.18), odblokowanie Actions (E8.5); po H12 głos atmo (E10.6)",
-    "updated_at": "2026-12-28T15:46:00+01:00",
+    "updated_at": "2026-12-28T16:39:00+01:00",
     "now": ""
   },
   "epics": [
@@ -5422,6 +5422,11 @@
       "n": 711,
       "at": "2026-12-28 15:46",
       "text": "E9.78: szkic wydania LICHOMAT Emu 0.8 + wtyczka 0.3.0, VST3 i AU (tag emu-0.8-plugin-0.3.0 na fde30f5; wtyczka 0.3.0 w ea4519c, panel E9.5 przechodzi na 0.4.0). Czysty klon, walidator 47/0, ~/Library bez zmian, sumy po pobraniu z GitHuba zgodne. AU jeszcze bez auval; E8.19 to Twoja publikacja."
+    },
+    {
+      "n": 712,
+      "at": "2026-12-28 16:39",
+      "text": "E9.78: skrypt wydania w repo jako tools/build_release.sh (80ea39d), sprawdzony drugim pełnym przebiegiem na fde30f5 (walidator 47/0, ~/Library bez zmian); przy 0.7 skrypt nie trafił do repo i trzeba go było odtwarzać z logów."
     }
   ]
 }
