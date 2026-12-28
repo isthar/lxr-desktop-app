@@ -133,4 +133,5 @@ with lines such as `2.0 press 33` (play) and `3.0 shot /tmp/panel.png` in SCRIPT
 
 GPL-3.0-only, with the additional permission and terms in NOTICE.md. The source is
 https://github.com/isthar/lxr-desktop-app at the commit that About and `lichomat-render --version`
-name. Third-party code: Dear ImGui (MIT), Arm Optimized Routines (MIT), FatFs `ff.h` (ChaN's licence).
+name. Third-party code: Dear ImGui (MIT), Arm Optimized Routines (MIT OR Apache-2.0 WITH
+LLVM-exception), FatFs `ff.h` (ChaN's licence).

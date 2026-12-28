@@ -19,14 +19,14 @@ and not affiliated with, approved or supported by the maker of the device.
 - **Two formats, one plugin:** `LICHOMAT.vst3` and `LICHOMAT.component`, an Audio Unit v2
   instrument (below, "The Audio Unit"). Both are the same processor, engine, outputs, parameters
   and state; a set's state from one opens in the other.
-- **One engine process per instance.** The plugin (`LICHOMAT.vst3`) is a thin layer in the host's
-  process; `Contents/Helpers/lichomat-engine` runs the firmware. They share memory (an event ring,
-  an audio ring of the device's four channels and a table of the firmware's parameter values) and
-  two pipes: one wakes the engine each block, the other's end tells the plugin that the engine is
-  gone. An engine that dies or hangs is started again after 0.5 s, the plugin silent meanwhile;
-  after 5 deaths in a minute, or 3 stalls in 10 minutes (an engine that hung, did not start in 30 s
-  or kept an offline render waiting 10 s), it gives up (the read-only parameter "Engine" shows
-  "failed").
+- **One engine process per instance.** The plugin (`LICHOMAT.vst3` or `LICHOMAT.component`) is a
+  thin layer in the host's process; the bundle's `Contents/Helpers/lichomat-engine` runs the
+  firmware. They share memory (an event ring, an audio ring of the device's four channels and a
+  table of the firmware's parameter values) and two pipes: one wakes the engine each block, the
+  other's end tells the plugin that the engine is gone. An engine that dies or hangs is started
+  again after 0.5 s, the plugin silent meanwhile; after 5 deaths in a minute, or 3 stalls in 10
+  minutes (an engine that hung, did not start in 30 s or kept an offline render waiting 10 s), it
+  gives up (the read-only parameter "Engine" shows "failed").
 - **Sync** is MIDI clock with Song Position, made from the host's transport at the exact frames:
   Start at position 0, Song Position and Continue elsewhere, and Stop, Song Position and Continue
   at a jump (a loop's end). The firmware plays as a MIDI-clock slave. Each new engine (the first,
@@ -218,8 +218,9 @@ margin      = 128 host frames
 ## Known limits
 
 - macOS 13 or later on Apple silicon (arm64) only; VST3 and AU v2 (no AU v3, no CLAP).
-- A prototype: its checks in Ableton Live (loading, sync, latency, state, freeze and export,
-  dropouts, the two outputs and the parameters) are the owner's, and not all are done yet.
+- A prototype: it passes its tests in its own test hosts, but its checks in Ableton Live (loading,
+  sync, latency, state, freeze and export, dropouts, the two outputs and the parameters) and in
+  Logic (the Audio Unit) are still to come.
 - A jump of the transport (a loop's end, a locate while playing) reaches the firmware as Stop,
   Song Position and Continue: the sequencer restarts from the new 16th.
 - MIDI CCs and Program Changes in the host's clips do not reach the firmware: VST3 hands them to
@@ -261,15 +262,16 @@ margin      = 128 host frames
 GPL-3.0-only with the additional permission and terms in `NOTICE.md`, as the rest of LICHOMAT;
 `LICENSE` and `NOTICE.md` are also in the bundles' `Contents/Resources/`. The corresponding source
 of a build is this repository at the commit it was built from, the vendored SDKs included:
-`https://github.com/isthar/lxr-desktop-app`, branch `plugin-v07` (the plugin with LICHOMAT 0.7; branch
-`plugin` has it with 0.6). The bundle's engine names that commit:
+`https://github.com/isthar/lxr-desktop-app`: branch `main` has the plugin with LICHOMAT 0.8, and
+the tag `emu-0.7-vst3-0.2.0` is the published VST3 0.2.0, with LICHOMAT 0.7. The bundle's engine
+names that commit:
 
 ```bash
 ~/Library/Audio/Plug-Ins/VST3/LICHOMAT.vst3/Contents/Helpers/lichomat-engine --version
 ```
 
-prints, after its name, `Runs LICHOMAT 0.7. Built from commit <12 hex digits>.` (the component's
-`Contents/Helpers/lichomat-engine` the same). If you received
+prints, after its name, `Runs LICHOMAT <version>. Built from commit <12 hex digits>.` (the
+component's `Contents/Helpers/lichomat-engine` the same). If you received
 the plugin without its source, ask the person who gave it to you for that commit, or build it from
 the repository yourself.
 

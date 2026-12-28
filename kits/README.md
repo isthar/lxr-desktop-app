@@ -308,8 +308,9 @@ Wariant utworów z najmocniejszym swingiem (w tabeli dwa takie utwory: „A / B�
 - **Hihat:** jak w PULS, HP 101, `velod6_open` 15, `vol_slope6` 10. Losowa panorama na hihacie
   (LFO 6) i na przednutkach (LFO 5, `pan5`, cel 184), obie z głębokością 127.
 
-**Uwaga:** ten kit zależy od pogłosu, a częstotliwość próbkowania pogłosu jest tymczasowa (połowa
-częstotliwości, do odczytu CPU z urządzenia, H12). Po zmianie trzeba go zmierzyć jeszcze raz
+**Uwaga:** ten kit zależy od pogłosu. Pogłos zostaje przy połowie częstotliwości próbkowania
+(decyzja Q34), ale odczyt CPU z urządzenia (H12, U20) może jeszcze wybrać jego wersję oszczędną, bez
+wczesnych odbić i z mokrym sygnałem mono. Wtedy trzeba ten kit zmierzyć jeszcze raz
 (`python3 tools/kit_build.py hustawka` i porównać bed).
 
 ### PROSTO: proste hihaty, bed jak bas
@@ -568,12 +569,14 @@ przez te trzy ćwierćnuty nie bierze nowych stóp (zamrożony pogłos nie przyj
 
 **Firmware.** Te kity potrzebują LICHOMAT v0.4 lub nowszego, v0.7 nie jest konieczne. Pogłos, jego
 przyciszanie (rumble: `dck`, `ddp`), zamrożenie i delay zsynchronizowany z tempem (`syn`) weszły
-w v0.4 (z nich korzysta też nowa perkusja), a od v0.4 do v0.7 nie doszedł żaden parametr kitu: v0.5–v0.7 dodały tylko ustawienia
-globalne, nagrywania, ścieżki i kroku (`trg`, `rqn`, `tpl`, `amt`, `vtp`, `vdp`, `mic`), a plik kitu ma
-wciąż 268 bajtów. Zbudowane i zmierzone są na v0.7; na v0.4 nie były mierzone (v0.5 zaczyna głos co do
+w v0.4 (z nich korzysta też nowa perkusja), a od v0.4 do v0.8 nie doszedł żaden parametr kitu:
+v0.5–v0.7 dodały tylko ustawienia globalne, nagrywania, ścieżki i kroku (`trg`, `rqn`, `tpl`, `amt`,
+`vtp`, `vdp`, `mic`), v0.8 generator wzorców, którego ustawienia się nie zapisują, a plik kitu ma wciąż
+268 bajtów. Zbudowane i zmierzone są na v0.7; na v0.4 nie były mierzone (v0.5 zaczyna głos co do
 próbki, v0.4 co blok 1,45 ms). Wzorce dem z generatora (`sub`, `hat`, `prc`, `rar`) to prototyp v0.8;
-kity ich nie potrzebują, kroki można wpisać ręcznie. Pogłos działa na razie z połową częstotliwości
-próbkowania (H12): po zmianie trzeba te kity zmierzyć jeszcze raz, jak `HUSTAWKA`.
+kity ich nie potrzebują, kroki można wpisać ręcznie. Pogłos zostaje przy połowie częstotliwości
+próbkowania (Q34); jeśli H12 i U20 wybiorą jego wersję oszczędną, trzeba te kity zmierzyć jeszcze raz,
+jak `HUSTAWKA`.
 
 **Demo.** `demo/echo.wav`, `fala.wav` i `ryk.wav` grają wzorzec `ghost` (`GHOST_PATTERN` w
 `tools/kit_build.py`, 8 taktów, 143 BPM): stopa 4/4, ghost kicki na 4, 7, 12, 15 (G 127 na 7 i 15,

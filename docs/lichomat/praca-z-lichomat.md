@@ -18,7 +18,7 @@ edycji), przekręć, naciśnij.
 Założenia: wzorzec pusty, tempo wewnętrzne (BPM 128), `shu` 0, `trg` `smp`. Wszystkie ścieżki mają 16 kroków,
 dopóki generator ich nie wydłuży.
 
-1. **Kit.** Wczytaj kit ECHO (slot 52). Pliki kitu leżą w `kits/card/PROJ00/` na gałęzi `kits`; skopiuj je
+1. **Kit.** Wczytaj kit ECHO (slot 52). Pliki kitu leżą w `kits/card/PROJ00/` (gałąź `main`); skopiuj je
    na kartę SD na komputerze (to jedyny krok z komputerem), potem wczytaj kit na LXR: LOAD, kit, potwierdź.
    Obok są FALA (riser i boom na granicach fraz), RYK (ryk tylko w pogłosie) i TLO (bed z rumble), sloty 53–55.
    Może być też dowolny kit, w którym Drum 2 jest strojony jak miękka stopa: ghost kicki zagrają na głosie 2.

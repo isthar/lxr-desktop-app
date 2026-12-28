@@ -24,7 +24,7 @@ v0.8 nie zmienia żadnego formatu pliku. Wszystkie wersje wczytują projekty, wz
 
 ### Generator wzorców: `typ sty den lev | var not sed und | src shf`
 
-- **Gdzie:** strona ścieżki, dwa nowe ekrany za `vtp vdp sav`: enkoder dalej za `sav` albo SHIFT + drugi przycisk trybu jeszcze raz. Ekran `typ sty den lev`, potem `var not sed und`, potem `src shf` (gałki 1–4). Ustawienia dotyczą wybranego głosu.
+- **Gdzie:** strona ścieżki, trzy nowe ekrany za `vtp vdp sav`: enkoder dalej za `sav` albo SHIFT + drugi przycisk trybu jeszcze raz. Ekran `typ sty den lev`, potem `var not sed und`, potem `src shf` (gałki 1–4). Ustawienia dotyczą wybranego głosu.
 - **Co robi:** wpisuje kroki do ścieżki wybranego głosu w pokazanym wzorcu. Zawsze 64 kroki (4 takty); na krokach, które pisze, czyści p-locki, flam, shift i fine, a pozostałe kroki ścieżki wyłącza.
 - **Na żywo:** dopóki `typ` nie jest `---`, każda zmiana parametru od razu przelicza ścieżkę, także w trakcie grania, bez przerwy w dźwięku. Ręczne poprawki tej ścieżki znikają przy następnej zmianie, więc **po poprawkach ustaw `typ` na `---`**. Ustawienie parametrowi wartości, którą już ma (np. gałka oparta o koniec zakresu), nic nie robi.
 - **`typ`:** `---` (wyłączony), `hat`, `sub`, `prc`, `rar`, `prp`; w trybie edycji długa nazwa (`hat ghosts`, `ghost kick`, `percussion`, `rare hits`, `propagate`). Wybór `typ` wczytuje ustawienia domyślne rodzaju do `sty den lev var not`.
@@ -41,7 +41,7 @@ v0.8 nie zmienia żadnego formatu pliku. Wszystkie wersje wczytują projekty, wz
 | `rar` rzadkie uderzenia | 1 koniec frazy (takty 8 i 16; od `den` 3 z jąkaniem), 2 początek frazy, 3 posyp z ziarna, 4 mieszany | 1, 2, 0, 0, 0 |
 | `prp` przeniesienie rytmu | 1 kopia przesunięta o `shf`, 2 dopełnienie, 3 przedtakty, 4 echo jako ghosty | 1, 4, −15, 0, 0 |
 
-- **Ghost kicki** gra osobna ścieżka z krótkim, stopopodobnym głosem (np. Drum 2), a stopa zostaje na swojej. Kity z laboratorium brzmień (sloty 52–55 na gałęzi `kits`) mają taki głos.
+- **Ghost kicki** gra osobna ścieżka z krótkim, stopopodobnym głosem (np. Drum 2), a stopa zostaje na swojej. Kity z laboratorium brzmień (sloty 52–55, w `kits/card/PROJ00/` na gałęzi `main`) mają taki głos.
 - **Fraza:** ścieżka 64-krokowa to jedno przejście warunku, więc krok w takcie 4 z `2:2` gra w takcie 8 i 16, a z `4:4` tylko w takcie 16. Licznik zeruje się przy START i zmianie wzorca.
 
 ## Zgodność

@@ -47,6 +47,12 @@ the track settings at the end of each pattern file and the mute scenes after the
 project's `prj.nfo`, after the data 1.7 reads. So 1.7 plays such a pattern with every track at ×1,
 without humanize or delay, a step with a trig condition always plays, and a slide step plays without
 the slide (at 100 % if it had a probability). Saving a project in 1.7 drops its mute scenes.
+Kits saved from 0.4 on carry the new reverb and delay settings in a block after the parameters, which
+1.7 skips: it plays such a kit without the reverb, with its own FX slot, and re-saving the kit in 1.7
+drops the block. Patterns from 0.6 on carry the fine timing and the templates in further blocks, so
+1.7 plays each step at its coarse shift. The own templates of 0.7 are in the project's
+`USERTPL.LCH`, which 1.7 never opens and deletes when it saves the project. Version by version:
+[changes](lichomat/changes.md).
 
 ## Building LICHOMAT on a Mac
 
@@ -57,7 +63,7 @@ once with `xcode-select --install` (a system-wide install, which asks for an adm
 
 ```sh
 tools/setup-toolchain.sh   # once: Arm GNU Toolchain 14.3.rel1, CMake 3.31.12 and Ninja 1.13.2 into .toolchain/
-tools/check.sh             # host tests, release build, memory summary, update file check, warning count
+tools/check.sh             # host tests, emulator tests, release build, memory summary, update file check, warning count
 ```
 
 `tools/check.sh` exits with an error if any step fails; the full log is in `build/check.log`, and the
@@ -243,10 +249,11 @@ Every component is an OBJECT library linked into `LXR_V2_STM32F765`:
 | `lxr_dsp`       | `Core/Src/Soundengine/DSPAudio`                 | Oscillators, filters, envelopes, voices, master FX    |
 | `lxr_engine`    | `Core/Src/Soundengine/*.c`                      | Codec/I2S DMA, sample block rendering, FX bus, clock in/out, CPU meter |
 | `lxr_midi`      | `Core/Src/Soundengine/MIDI`                     | MIDI UART, parsers, parameter mapping                 |
-| `lxr_sequencer` | `Core/Src/Soundengine/Sequencer`                | Timing core, sync queues, glue, Euclidean generator   |
+| `lxr_sequencer` | `Core/Src/Soundengine/Sequencer`                | Timing core, sync queues, glue, Euclidean and pattern generators |
 | `lxr_usb_app`   | `Core/Src/Soundengine/USB`                      | USB-MIDI message queue, MIDI out packets and ring     |
 
-Source files are listed explicitly in the `CMakeLists.txt` files. Add new files there.
+Source files are listed explicitly in the `CMakeLists.txt` files, those of `Core/` in
+`Core/sources.cmake`, which the emulator compiles too. Add new files there.
 
 ## Advanced: programming with a debug probe
 

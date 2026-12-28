@@ -1,13 +1,16 @@
 # LICHOMAT: custom firmware for the Erica Synths LXR-02
 
 Unofficial custom firmware for the Erica Synths LXR-02, built on the source Erica Synths published
-under the GPL. It turns the drum machine into a groovebox for minimal groove techno. The same firmware
-also runs on a Mac, as an app and as a VST3/AU plugin.
+under the GPL, and not made, approved or supported by them. It turns the drum machine into a groovebox
+for minimal groove techno. The same firmware also runs on a Mac, as an app and as a VST3/AU plugin.
 
 > **Status: in development, not yet tested on hardware.** Versions 0.1–0.8 are complete in code and
 > pass their tests in the emulator; the checks on a real LXR-02 are still to come
 > ([hardware checklist](docs/lichomat/hardware-checklist.md)). Installing it is safe to undo: the
 > LXR's SD-card updater never changes, so the official firmware goes back on the same way.
+
+**Where to start:** [on a Mac](#on-a-mac), with no device needed, or [on the LXR-02](#on-the-lxr-02);
+then [Praca z LICHOMAT](docs/lichomat/praca-z-lichomat.md), a groove in five minutes (in Polish).
 
 ![LICHOMAT Emu playing kit 52 ECHO: the pattern generator's page, with the hat generator on the hihat track](docs/lichomat/img/emu-generator.png)
 
@@ -23,7 +26,8 @@ also runs on a Mac, as an app and as a VST3/AU plugin.
 - **Playing live** (0.3): fill mode, mute scenes, rolls down to 1/32, slides on Drum 1–3.
 - **Timing** (0.1, 0.5): an exact tempo, a shuffle that moves whole steps, no dropped notes as a MIDI
   clock slave, one Note On per hit, every voice starting at its own sample.
-- **Kits**: twelve kits for groove techno, slots 52–63, with demos ([kits](kits/README.md)).
+- **Kits**: twelve kits in slots 52–63, most of them for groove techno, with demos
+  ([kits](kits/README.md), in Polish).
 
 Kits, patterns, projects and songs from firmware 1.7 load unchanged, and 1.7 still loads what
 LICHOMAT saves, without the new settings. Every change, version by version: [changes](docs/lichomat/changes.md).
@@ -33,26 +37,29 @@ LICHOMAT saves, without the new settings. Every change, version by version: [cha
 - **LICHOMAT Emu** runs the whole firmware with a virtual panel, CoreAudio and CoreMIDI: the menu,
   the sequencer, MIDI sync and the sound engine. `lichomat-render` renders the same firmware into
   WAV files. [More](emu/README.md).
-- **The plugin** (VST3 and Audio Unit, a prototype) plays LICHOMAT as an instrument in Ableton Live,
+- **The plugin** (VST3 and Audio Unit, a prototype) is LICHOMAT as an instrument for Ableton Live,
   Logic and other hosts. It follows the host's tempo and transport, plays the host's notes, has the
   device's two stereo outputs as two buses and 36 automatable parameters, and keeps its card and
   settings in the set. Each instance runs the firmware in a process of its own, so a firmware fault
-  ends that process, not the host. It has no window yet: the host shows its parameters. [More](plugin/README.md).
+  ends that process, not the host. It has no window yet: the host shows its parameters. It passes its
+  tests in its own test hosts; the checks in Live and Logic are still to come. [More](plugin/README.md).
 
 Both need macOS 13 or later on Apple silicon. A first build, LICHOMAT Emu 0.7 and the VST3 plugin
-0.2.0, is in the [releases](https://github.com/isthar/lxr-desktop-app/releases); newer versions and
-the Audio Unit are built from source for now.
+0.2.0 (both with firmware 0.7, so without the pattern generator), is in the
+[releases](https://github.com/isthar/lxr-desktop-app/releases); builds with 0.8 and the Audio Unit
+are made from source for now.
 
 ## On the LXR-02
 
-Copy `LXR_V2_LICHOMAT_<version>.img` to the top folder of the SD card and delete any other `LXR*.img`
-there. Hold the encoder while switching the LXR on, until "LXR Updater" appears; after "Update OK!" it
-starts LICHOMAT, and the start-up screen shows `LICHOMAT` and the version. The official update file
-goes back on the same way.
+Back up the SD card first. Copy `LXR_V2_LICHOMAT_<version>.img` to its top folder and delete any other
+`LXR*.img` there. Hold the encoder while switching the LXR on, until "LXR Updater" appears; after
+"Update OK!" it starts LICHOMAT, and the start-up screen shows `LICHOMAT` and the version. The official
+update file goes back on the same way.
 
 Ready-made update files will come with the checks on the device; until then, build one from source:
-on a Mac, `tools/setup-toolchain.sh` once, then `tools/check.sh`. Everything about building,
-installing, going back and troubleshooting: [building and installing](docs/building.md).
+on a Mac, `tools/setup-toolchain.sh` once, then `tools/check.sh`, which writes
+`build/release/LXR_V2_LICHOMAT_0.8.img`. Everything about building, installing, going back and
+troubleshooting: [building and installing](docs/building.md).
 
 ## Documentation
 

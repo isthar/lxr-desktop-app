@@ -28,8 +28,9 @@ one voice (`dck` picks it, `ddp` the depth). The delay can follow the tempo (`sy
 (`djf`, `djr`, also on the performance page) is a low-pass to the left of the centre, flat at 63-65
 and a high-pass to the right. The DJ filter, its resonance, the reverb level, freeze and decay are
 reached by the menu and by NRPN 96-99 and 116; LFOs and velocity cannot target them. The other reverb
-settings are menu-only. **The reverb runs at half rate for now: the rate is provisional until the
-owner's CPU readings on the device (H12, U20) fix it.**
+settings are menu-only. **The reverb runs at half rate (decision Q34); the owner's CPU readings on
+the device (H12, U20) still decide whether it keeps its early reflections and stereo wet signal or
+drops them to save CPU.**
 
 Kits saved with 0.4 carry the new settings in a block after the 247 parameter bytes (a kit file
 grows from 255 to 268 bytes). Firmware 1.7 loads them, ignores the block and plays the kit with its
@@ -123,7 +124,7 @@ only in `USERTPL.LCH`, which 1.7 and 0.2–0.6 never open: a project saved by th
 templates. Kits, songs and `glo.cfg` keep their sizes.
 
 Version 0.8 adds a pattern generator, for groove techno. It writes ordinary steps, so what it makes
-you edit, save and play like any other pattern. It has ten parameters on two new screens of the track
+you edit, save and play like any other pattern. It has ten parameters on three new screens of the track
 page, after `vtp vdp sav`: turn the encoder on from `sav` (or SHIFT + the second mode button once more
 from the fourth screen) to `typ sty den lev | var not sed und`, and on to `src shf`. `typ` picks what
 the selected voice's track gets, `---` leaves the generator off:
