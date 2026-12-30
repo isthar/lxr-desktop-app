@@ -100,6 +100,13 @@ static void atmo_setReverb(void (*set)(Reverb *, float), float v)
 	__set_PRIMASK(primask);
 }
 
+//LICHOMAT v0.12: and one that changes how much the room gathers, which the void's level allows for
+static void atmo_room(void (*set)(Reverb *, float), float v)
+{
+	atmo_setReverb(set, v);
+	perfFx_voidRoom(atmo_reverb.feedback, atmo_reverb.frozen);
+}
+
 //LICHOMAT v0.4: the peak follower of the voice that ducks the reverb (plan D40); mixer_decimateBlock()
 //calls it for each voice's block, before FxBus_process() in the same audio block
 void atmo_duckSense(uint8_t voiceNr, const int16_t *block)
@@ -130,10 +137,10 @@ float atmo_duckEnv(void)
 
 uint8_t atmo_active(void)
 {
-	return (atmo_target > 0.f) || atmo_awake;
+	return (atmo_target > 0.f) || atmo_awake || perfFx_voidActive();	//LICHOMAT v0.12: the void uses the reverb too
 }
 
-void atmo_process(int16_t *bus, uint32_t frames)
+void atmo_process(int16_t *bus, const int16_t *out1, const int16_t *out2, uint32_t frames)
 {
 	const float target = atmo_target;
 	const float duck = atmo_duckGain();	/* plan D40: 1 with the source off */
@@ -157,34 +164,15 @@ void atmo_process(int16_t *bus, uint32_t frames)
 	float wetL[OUTPUT_DMA_SIZE], wetR[OUTPUT_DMA_SIZE];
 	if(frames > OUTPUT_DMA_SIZE)
 		frames = OUTPUT_DMA_SIZE;
-	const uint8_t inVoid = perfFx_voidActive();
-	const uint8_t voidStarts = perfFx_voidStarts();
-	if(inVoid)
-	{	/* LICHOMAT v0.10: the void: the whole mix into the reverb, and its output back to the mix */
-		const float *send = perfFx_voidSend();
-		const float busG = perfFx_voidBusGain();
+	if(perfFx_voidActive())
+	{	/* LICHOMAT v0.12: the void: the voices beside the bus into the reverb, and its output under the mix
+		 * as well, after the DJ filter; what the kit takes of it into the bus stays as it is, below */
 		int16_t in[OUTPUT_DMA_SIZE * 2];
-		for(uint32_t i = 0; i < frames; i++)
-		{
-			in[2 * i] = (int16_t)__SSAT((int32_t)((float)bus[2 * i] * busG + send[i]), 16);
-			in[2 * i + 1] = (int16_t)__SSAT((int32_t)((float)bus[2 * i + 1] * busG + send[i]), 16);
-		}
+		perfFx_voidIn(in, bus, out1, out2, frames, target);
 		Reverb_processWet(&atmo_reverb, in, wetL, wetR, (uint16_t)frames);
-		/* it comes back after the send is taken, the kit's own share too: in the bus it would feed itself */
 		perfFx_voidReturn(wetL, wetR, frames, target * duck);
-		/* LICHOMAT v0.11: its first block: in the bus the kit's reverb goes out while the void's comes in */
-		if(voidStarts)
-		{
-			const float g0 = atmo_gain * duckLast * 32768.f, dg = -g0 / (float)frames;
-			for(uint32_t i = 0; i < frames; i++)
-			{
-				const float g = g0 + dg * (float)(i + 1);
-				bus[2 * i] = (int16_t)__SSAT((int32_t)bus[2 * i] + (int32_t)fminf(fmaxf(wetL[i] * g, -65536.f), 65536.f), 16);
-				bus[2 * i + 1] = (int16_t)__SSAT((int32_t)bus[2 * i + 1] + (int32_t)fminf(fmaxf(wetR[i] * g, -65536.f), 65536.f), 16);
-			}
-		}
-		atmo_gain = target;
-		return;
+		if((target <= 0.f) && (atmo_gain <= 0.f))
+			return;
 	}
 	else
 		Reverb_processWet(&atmo_reverb, bus, wetL, wetR, (uint16_t)frames);
@@ -201,7 +189,7 @@ void atmo_process(int16_t *bus, uint32_t frames)
 		bus[2 * i + 1] = (int16_t)__SSAT((int32_t)bus[2 * i + 1] + r, 16);
 	}
 	atmo_gain = target;
-	if(target <= 0.f)
+	if((target <= 0.f) && !perfFx_voidActive())
 		atmo_awake = 0;	/* the stage is off from the next block (plan D36: level 0 is not computed) */
 }
 
@@ -233,7 +221,7 @@ void atmo_setParam(uint16_t paramNr, float v)
 		break;
 	case PAR_REV_DECAY:
 		atmo_par[ATMO_REV_DECAY] = v;
-		atmo_setReverb(Reverb_setDecay, fmaxf(v, atmo_voidDecay));	/* plan D36; LICHOMAT v0.10: the void's floor */
+		atmo_room(Reverb_setDecay, fmaxf(v, atmo_voidDecay));	/* plan D36; LICHOMAT v0.10: the void's floor */
 		break;
 	case PAR_REV_SIZE:
 	case PAR_REV_TONE:
@@ -254,7 +242,7 @@ void atmo_setParam(uint16_t paramNr, float v)
 			atmo_duckDepth = atmo_u7(v) / 127.f;
 		/* plan D36: size, tone, predelay and modulation reach the reverb */
 		if(paramNr == PAR_REV_SIZE)
-			atmo_setReverb(Reverb_setSize, v);
+			atmo_room(Reverb_setSize, v);
 		else if(paramNr == PAR_REV_TONE)
 			atmo_setReverb(Reverb_setTone, v);	/* tracker Q31: 64 is fw 1.7's composition 64/127 */
 		else if(paramNr == PAR_REV_PREDELAY)
@@ -275,8 +263,8 @@ void atmo_setParam(uint16_t paramNr, float v)
 void atmo_setVoid(uint8_t value)
 {
 	perfFx_set(PERFFX_VOID, value);
-	atmo_voidDecay = value ? 0.30f + 0.49f * (float)value / 127.f : 0.f;	/* RT60 1.1 s to 8 s */
-	atmo_setReverb(Reverb_setDecay, fmaxf(atmo_par[ATMO_REV_DECAY], atmo_voidDecay));
+	atmo_voidDecay = value ? 0.33f + 0.39f * (float)value / 127.f : 0.f;	/* LICHOMAT v0.12: RT60 1.2 s to 6 s */
+	atmo_room(Reverb_setDecay, fmaxf(atmo_par[ATMO_REV_DECAY], atmo_voidDecay));
 }
 
 void atmo_toggleFreeze(void)
