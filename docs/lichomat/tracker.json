@@ -1,12 +1,12 @@
 {
   "status": {
-    "updated": "2026-12-28 16:39",
+    "updated": "2026-12-30 08:08",
     "phase": "Etap 2: 0.1–0.8 gotowe w kodzie; czekają na jeden wieczór na LXR (E8.16)",
     "focus": "Wieczór na LXR bez DAW (test-session-v0.8.md); szkic wydania Emu 0.8 + wtyczka 0.3.0 (VST3 i AU) do Twojej publikacji",
     "branch": "main",
-    "head": "80ea39d",
+    "head": "1e77bd1",
     "next": "Ty: wieczór E8.16 (H12, potem 0.8 z generatorem), publikacja szkicu wydania (E8.19, najlepiej po P11 (a)), obrazek podglądu (E8.18), odblokowanie Actions (E8.5); po H12 głos atmo (E10.6)",
-    "updated_at": "2026-12-28T16:39:00+01:00",
+    "updated_at": "2026-12-30T08:08:00+01:00",
     "now": ""
   },
   "epics": [
@@ -975,8 +975,8 @@
       "id": "E8.16",
       "epic": "E8",
       "status": "do zrobienia",
-      "title": "Ty: jeden wieczór na LXR bez DAW według docs/lichomat/test-session-v0.8.md (★ ok. 1 h 50 min): H12 na 0.3 z CI, potem 0.8 (polowa 6c2f35eb albo lean 77351033): H1, U20, U30, U42–U45 i odsłuch kitów 52–55; pliki, kity i sumy w build/images (README.txt, punkt 0). P napisz mi od razu po H12",
-      "updated": "2026-12-28"
+      "title": "Ty: jeden wieczór na LXR bez DAW według docs/lichomat/test-session-v0.8.md (★ ok. 2 h 10 min), na Twoim kicie: H12 na 0.3 z CI, potem 0.8 (polowa 6c2f35eb albo lean 77351033): H1, U20, U30, generator U42–U45, funkcje 0.2–0.3 U12, U13, U15, U16; pliki i sumy w build/images (README.txt, punkt 0). P napisz mi od razu po H12",
+      "updated": "2026-12-30"
     },
     {
       "id": "E8.17",
@@ -5427,6 +5427,11 @@
       "n": 712,
       "at": "2026-12-28 16:39",
       "text": "E9.78: skrypt wydania w repo jako tools/build_release.sh (80ea39d), sprawdzony drugim pełnym przebiegiem na fde30f5 (walidator 47/0, ~/Library bez zmian); przy 0.7 skrypt nie trafił do repo i trzeba go było odtwarzać z logów."
+    },
+    {
+      "n": 713,
+      "at": "2026-12-30 08:08",
+      "text": "E8.16: plan wieczoru przerobiony po Twojej uwadze, że chcesz testować firmware, a nie moje kity (1e77bd1): bez odsłuchu kitów 52–55; generator U42–U45 na Twoim kicie, skopiowanym do projektu H12 CPU jako kit 52; w zamian funkcje 0.2–0.3 bez DAW: U12 warunki, U13 rotacja, U15 fill, U16 sceny wyciszeń. ★ ok. 2 h 10 min."
     }
   ]
 }
