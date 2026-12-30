@@ -99,3 +99,9 @@ endif()
 # jump-threads the loop back edge through that switch and duplicates the whole
 # loop body per case (ResonantFilter.c: 2772 B -> 6720 B at -O3, 8028 B at -O2).
 set_property(SOURCE Src/Soundengine/DSPAudio/ResonantFilter.c APPEND PROPERTY COMPILE_OPTIONS -fno-thread-jumps)
+# LICHOMAT v0.12: the reverb's kernels stand in the order the core runs them best.
+# GCC's schedulers take their conversions, which are inline assembly, for free and
+# undo it, and -ffast-math moves their sums. -ffp-contract=off: the file says itself
+# what is fused, so that the reverb's loops hold what they held before (VerbKernels.c).
+set_property(SOURCE Src/Soundengine/DSPAudio/FX/VerbTools/VerbKernels.c APPEND PROPERTY COMPILE_OPTIONS
+    -fno-schedule-insns -fno-schedule-insns2 -fno-tree-ter -fno-tree-reassoc -ffp-contract=off)

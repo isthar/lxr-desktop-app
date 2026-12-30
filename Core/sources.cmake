@@ -88,6 +88,7 @@ set(LXR_SOURCES_DSP
     Src/Soundengine/DSPAudio/FX/VerbTools/AllpassDelay.c
     Src/Soundengine/DSPAudio/FX/VerbTools/sinCos.c
     Src/Soundengine/DSPAudio/FX/VerbTools/VerbDelay.c
+    Src/Soundengine/DSPAudio/FX/VerbTools/VerbKernels.c
     Src/Soundengine/DSPAudio/FX/VerbTools/VerbModDelay.c
 )
 

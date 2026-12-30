@@ -16,7 +16,9 @@
 #include "Soundengine/DSPAudio/FX/Reverb.h"
 #include "Soundengine/DSPAudio/FX/FxRamBuffer.h"
 #include "Soundengine/DSPAudio/FX/atmo.h"	//LICHOMAT v0.4: ATMO_REVERB_LEAN (plan D41)
+#include "Soundengine/DSPAudio/FX/VerbTools/VerbKernels.h"	//LICHOMAT v0.12: the block kernels
 #include <math.h>
+#include <string.h>
 
 //LICHOMAT v0.4: the modulated allpasses' position smoothing and depth in samples (plan D36)
 #define REVERB_MOD_SMOOTH_HZ	10.f
@@ -39,16 +41,6 @@
 #define REVERB_DC_HZ			5.f
 
 
-
-#if !ATMO_REVERB_LEAN	//LICHOMAT v0.4: lean has no early reflections (plan D41), so no taps
-static const float earlyTaps[] =
-{
-		12,
-		24,
-		38,
-		50
-};
-#endif
 
 void Reverb_init(Reverb *r)
 {
@@ -250,272 +242,235 @@ void Reverb_init(Reverb *r)
 
 
 
-//LICHOMAT v0.4: one tick of the reverb's core: the per-sample body of fw 1.7's Reverb_process(),
-//unchanged, plus the right output of the mirrored taps (plan D36)
-static inline void Reverb_tick(Reverb *r, float monoInput, float *wetL, float *wetR)
+//LICHOMAT v0.12: the reverb's core over n ticks, n up to REVERB_CHUNK: fw 1.7's per-sample body, with
+//the right output of the mirrored taps (plan D36), unit by unit instead of sample by sample. The two
+//loops feed each other through delay[3], which is never shorter than a chunk (1163 x 0.4), so its
+//output for the whole chunk is there before the chunk starts; so is the predelay's (44 at least).
+//The units and the loops hold bit for bit what the per-sample code gave (tests/test_verbblock.c)
+#define REVERB_CHUNK	32
+
+static inline __fp16 *Reverb_ring(const VerbDelay *d)
 {
-		monoInput = VerbDelay_process(&r->preDelay, monoInput);
+	return (__fp16 *)d->ramBuffer;
+}
 
-		float tmp;
-		float in, in2, out, out2;
-#if USE_OUT_2
-		float out2;
+static inline void Reverb_advance(VerbDelay *d, uint32_t n)
+{
+	d->readPtr = (d->readPtr + n) & VERB_MASK;
+	d->writePtr = (d->writePtr + n) & VERB_MASK;
+}
+
+static void Reverb_allpass(AllpassDelay *d, float *x, uint32_t n)
+{
+	verb_allpass(Reverb_ring(&d->delay), d->delay.readPtr, d->delay.writePtr, d->g, x, n);
+	Reverb_advance(&d->delay, n);
+}
+
+static void Reverb_delay(VerbDelay *d, float g, float *x, uint32_t n)
+{
+	verb_delay(Reverb_ring(d), d->readPtr, d->writePtr, g, x, n);
+	Reverb_advance(d, n);
+}
+
+//a modulated allpass, its smoothed length for each tick in len[]. The length moves by a small part of
+//a sample per tick, so nearly always it keeps its whole part over the chunk, and then the unit is an
+//allpass of that length. The margins are wider than the rounding of the position below
+static void Reverb_allpassMod(AllpassModDelay *d, const float *len, float *x, uint32_t n)
+{
+	__fp16 *const buf = (__fp16 *)d->delay.ramBuffer;
+	const uint32_t w = d->delay.writePtr;
+	const float g = d->g;
+	const uint32_t whole = (uint32_t)len[0];
+	const float a = len[0] - (float)whole, b = len[n - 1] - (float)whole;
+	d->delay.writePtr = (w + n) & VERB_MASK;
+	if((fminf(a, b) > 0.001f) && (fmaxf(a, b) < 0.999f))
+		verb_allpass(buf, (w - whole - 1) & VERB_MASK, w, g, x, n);
+	else if((a == 0.f) && (b == 0.f))
+		verb_allpass(buf, (w - whole) & VERB_MASK, w, g, x, n);
+	else for(uint32_t i = 0; i < n; i++)
+	{	/* AllpassModDelay_process() */
+		const uint32_t wi = (w + i) & VERB_MASK;
+		float pos = (float)wi - len[i];
+		if(pos < 0)
+			pos += MAX_DELAY_SIZE;
+		const float o = (float)buf[(uint32_t)pos & VERB_MASK];
+		const float in = x[i] + g * o;
+		buf[wi] = (__fp16)in;
+		x[i] = o + (-g * in);
+	}
+}
+
+//the length a modulated allpass goes to, as VerbModDelay_calcLength()
+static inline float Reverb_modTarget(const VerbModDelay *d)
+{
+	const float scaledSize = d->length * d->roomSz;
+	return scaledSize + d->depth * (d->modVal);
+}
+
+//an output tap: idx samples before the read pointer of its unit, which has passed the tick's sample
+//(VerbDelay_ReadTapSample() after VerbDelay_process()). The taps are read after the chunk. One further
+//back than the ring is long less a chunk has come round to the samples that the chunk writes over: it
+//is saved first
+static VerbTap Reverb_tap(const VerbDelay *d, uint32_t idx, uint32_t n, __fp16 *save)
+{
+	VerbTap t;
+	t.buf = Reverb_ring(d);
+	t.r = (d->readPtr + 1u - idx) & VERB_MASK;
+	if(((d->writePtr - t.r) & VERB_MASK) > MAX_ALLPASS_SIZE - REVERB_CHUNK)
+	{
+		verb_copy(t.buf, t.r, save, 0, n);
+		t.buf = save;
+		t.r = 0;
+	}
+	return t;
+}
+
+//a tilt EQ for the kernels. Its two gains are 0 and 1 in either order (TiltEq_setParameter(),
+//Reverb_setOnePoleEq()), so its output is the low-pass, or the input less the low-pass, times out
+static inline VerbEq Reverb_eq(const TiltEq *eq, float out)
+{
+	const VerbEq e = { eq->a0, eq->b1, out * eq->hgain, out * (eq->lgain - eq->hgain), eq->lp_out };
+	return e;
+}
+
+static void Reverb_chunk(Reverb *r, const int16_t *in, uint32_t half, float *outL, float *outR, uint32_t n)
+{
+	float a[REVERB_CHUNK], b[REVERB_CHUNK], early[REVERB_CHUNK], len0[REVERB_CHUNK], len1[REVERB_CHUNK];
+	__fp16 save[10][REVERB_CHUNK];
+	const float fb = r->feedback;
+
+	const VerbTap tapsL[5] = { Reverb_tap(&r->delay[2], 266, n, save[0]), Reverb_tap(&r->apDelay[1].delay, 1913, n, save[1]),
+		Reverb_tap(&r->delay[3], 996, n, save[2]), Reverb_tap(&r->apDelay[0].delay, 187, n, save[3]), Reverb_tap(&r->delay[1], 1066, n, save[4]) };
+#if !ATMO_REVERB_LEAN
+	const VerbTap tapsR[5] = { Reverb_tap(&r->delay[0], 266, n, save[5]), Reverb_tap(&r->apDelay[0].delay, 1913, n, save[6]),	//LICHOMAT v0.4: the mirrored taps (plan D36)
+		Reverb_tap(&r->delay[1], 996, n, save[7]), Reverb_tap(&r->apDelay[1].delay, 187, n, save[8]), Reverb_tap(&r->delay[3], 1066, n, save[9]) };
 #endif
-
-#if HIGH_RES_SINE_COS
-		 SineCosine_calc(&r->lfo);
-		 VerbModDelay_setModValue(&r->modDelay[1], SineCosine_getSine(&r->lfo));
-		 VerbModDelay_setModValue(&r->modDelay[0], SineCosine_getCosine(&r->lfo));
-#endif
-
-		 //in = 0.5 * calcOnePole(&r->lpImpulse, AllpassDelay_process(&r->inputAllpass[0],  AllpassDelay_process(&r->inputAllpass[1], AllpassDelay_process(&r->inputAllpass[2], AllpassDelay_process(&r->inputAllpass[3], (monoInput))))));
-
-		 	 //############## early reverb ####################
-
-		 float early = 0;
-		 //float vol = 1;//0.25f;
-#if !ATMO_REVERB_LEAN	//LICHOMAT v0.4: lean has no early reflections (plan D41)
-		 VerbDelay_process(&r->earlyReflectionDelay, monoInput);
-		 /*
-		 for(int j=0;j<EARLY_TAPS;j++)
-		 {
-		   early += VerbDelay_ReadTap(&r->earlyReflectionDelay, earlyTaps[j]) * vol ;
-		   vol *= 0.5f;
-		 }
-		 */
-		 early += VerbDelay_ReadTap(&r->earlyReflectionDelay, earlyTaps[0]) ;
-		 early += VerbDelay_ReadTap(&r->earlyReflectionDelay, earlyTaps[1]) * 0.5f ;
-		 early += VerbDelay_ReadTap(&r->earlyReflectionDelay, earlyTaps[2]) * 0.125f ;
-		 early += VerbDelay_ReadTap(&r->earlyReflectionDelay, earlyTaps[3]) * 0.25f ;
-#endif
-
-		 monoInput = 0.5 * TiltEq_process(&r->eq, monoInput);//calcOnePole(&r->lpImpulse, monoInput);
-		 in  = AllpassDelay_process(&r->inputAllpass[0], AllpassDelay_process(&r->inputAllpass[1], (monoInput)));
-		 in2 = AllpassDelay_process(&r->inputAllpass[2], AllpassDelay_process(&r->inputAllpass[3], (monoInput)));
-
-
-
-		 //in = 0.5*lpImpulse.process(inputAllpass[0].process(inputAllpass[1].process(inputAllpass[2].process(inputAllpass[3].process((*input1)<<16)))));
-
-
-
-
-
-
-
-		 //############## Late reverb ####################
-
-#if SPIN_SEMI
-
-		    tmp = AllpassDelay_process(&r->apDelay[0][0], (in + r->lastOut));
-#if !USE_LOWER_DENSITY
-		    tmp = AllpassDelay_process(&r->apDelay[0][1], tmp);
-#endif
-		    tmp = VerbDelay_process(&r->delay[0], tmp);
-
-		    out = tmp;
-
-
-		    //out = __QSUB16((int16_t)(VerbDelay_ReadTap(&r->delay[0], 75)*0.83f),out);
-		    //out = __QADD16((int16_t)(VerbDelay_ReadTap(&r->delay[0], 33)*0.2f),out);
-		    out = (VerbDelay_ReadTap(&r->delay[0], 75)*0.83f) - out;
-		    out = ((VerbDelay_ReadTap(&r->delay[0], 33)*0.2f) + out);
-#if USE_OUT_2
-		    out2 = tmp * 0.1;
-#endif
-
-
-		    tmp = AllpassDelay_process(&r->apDelay[1][0], tmp*r->feedback);
-#if !USE_LOWER_DENSITY
-		    tmp = AllpassDelay_process(&r->apDelay[1][1], tmp);
-#endif
-		    tmp = VerbModDelay_process(&r->modDelay[0], tmp);
-
-		     //out = __QADD16((int16_t)(tmp*0.2f),out);
-		    out = ((tmp*0.67) + out);
-
-
-
-#if USE_OUT_2
-		     out2 = ((tmp*0.2) + out2);
-#endif
-
-
-		    tmp = AllpassDelay_process(&r->apDelay[2][0], (in + tmp*r->feedback));
-#if !USE_LOWER_DENSITY
-		    tmp = AllpassDelay_process(&r->apDelay[2][1], tmp);
-#endif
-		    tmp = VerbDelay_process(&r->delay[1], tmp);
-		    out = ((tmp*0.7f)+out);;
-
-#if USE_OUT_2
-		    out2 = (tmp * 0.5) + out2;
-		    out2 = (VerbDelay_ReadTap(&r->delay[1], 33)*0.7) +out2;
-#endif
-
-
-
-		    tmp = AllpassDelay_process(&r->apDelay[3][0], tmp*r->feedback);
-#if !USE_LOWER_DENSITY
-		    tmp = AllpassDelay_process(&r->apDelay[3][1], tmp);
-#endif
-		    tmp = VerbModDelay_process(&r->modDelay[1], tmp);
-
-		    r->lastOut = calcOnePole(&r->lpFeedback, tmp*r->feedback);
-
-		    out = ((tmp*0.1f) + out);
-
-#if USE_OUT_2
-		    out2 = ((tmp) + out2);;
-		    out2 = ((VerbModDelay_interpolatedReadTap(&r->modDelay[1],17)*0.2) + out2);
-#endif
-
-
-		   // output[0][i] = interpolate(input[0][i],output[0][i],dryWet) + early * earlyMix;
-		   // output[1][i] = interpolate(input[1][i],output[1][i],dryWet) + early * earlyMix;
-		  // return  dryWet*(__QADD16(out*0.5f,out2*0.5f) ) + (1-dryWet)*input;;
-		    //return  (((revItg)(dryWet*(add(out , out2>>1) )))>>16) + (1-dryWet)*input;;
-#if USE_OUT_2
-		    out = (out + out2/2);
-#endif
-
-#if 0
-		  //  r->lastOut = calcOnePole(&r->lpFeedback, tmp*r->feedback);
-#else
-		  //  *input1 =  dryWetMixer(out,*input1,dryWet);
-
-
-		   // return  (((revItg)(dryWet*(add(out , out2) )))>>16) + (1-dryWet)*input;;
-
-	//	   return  dryWet*out + (1-dryWet)*input;
-#endif
-#else
-
-
-
-
-		    //loop 1
-		    // in1 + loop 2 out ->apMod[0]->del[0]-> * fb -> ap[0] -> del[1] * fb --> loop 2
-		    tmp = AllpassModDelay_process(&r->apModDelay[0], (in + r->lastOut2));
-		    tmp = VerbDelay_process(&r->delay[0], tmp);
-
-		    tmp *= r->feedback;
-
-		    tmp = AllpassDelay_process(&r->apDelay[0], (tmp));	//LICHOMAT v0.4: loop 1's own allpass; fw 1.7 used apDelay[1], loop 2's (plan AF1)
-		    tmp = VerbDelay_process(&r->delay[1], tmp);
-
-		     r->lastOut = calcOnePole(&r->lpFeedback, tmp*r->feedback);
-
-
-
-
-
-		    //r->lastOut = tmp * r->feedback;
-
-		    //loop 2
-		    // in2 + loop 1 out ->apMod[1]->del[2]-> * fb -> ap[1] -> del[3] * fb --> loop 1
-		    tmp = AllpassModDelay_process(&r->apModDelay[1], (in2 + r->lastOut));
-			tmp = VerbDelay_process(&r->delay[2], tmp);
-
-			tmp *= r->feedback;
-
-			tmp = AllpassDelay_process(&r->apDelay[1], (tmp));
-			tmp = VerbDelay_process(&r->delay[3], tmp);
-
-			r->lastOut2 = tmp * r->feedback;
-
-		    /*/********* left output, all wet *********
-		     accumulator = 0.6 X node48_54[266]
-		     accumulator += 0.6 x node48_54[2974]
-		     accumulator -= 0.6 X node55_59[1913]
-		     accumulator += 0.6 X node59_63[1996]
-		     accumulator -= 0.6 X node24_30[1990]
-		     accumulator -= 0.6 x node31_33[187]
-		     YL = accumulator - 0.6 X node33_39[1066]
-
-		     ********* right output, all wet *********
-		     ********* accumulator = 0.6 X node24_30[353]
-		     ********* accumulator += 0.6 X node24_30[3627]
-		     ********* accumulator -= 0.6 X node31_33[1228]
-		     ********* accumulator += 0.6 X node33_39[2673]
-		     ********* accumulator -= 0.6 X node48_54[2111]
-		     ********* accumulator -= 0.6 X node55_59[335]
-		     ********* YR = accumulator - 0.6 X node59_63[121] */
-			/*
-			delay[0], 2047);
-			delay[1], 1913);
-			delay[2], 1720);
-			delay[3], 1163);
-
-			apDelay[0], 1800);
-			apDelay[1], 2039);
-
-			apModDelay[0], 672);
-			apModDelay[1], 908);
-			*/
-
-
-
-		    //read output taps
-			out2  = VerbDelay_ReadTapSample(&r->delay[2], 266) * 0.6;
-			//out2 += VerbDelay_ReadTapSample(&r->delay[2], 2046) * 0.6;
-			out2 -= VerbDelay_ReadTapSample(&r->apDelay[1].delay, 1913) * 0.6;
-			out2 += VerbDelay_ReadTapSample(&r->delay[3], 996) * 0.6;
-			//out2 -= VerbDelay_ReadTapSample(&r->delay[0], 1990) * 0.6;
-			out2 -= VerbDelay_ReadTapSample(&r->apDelay[0].delay, 187) * 0.6;
-			out2 -= VerbDelay_ReadTapSample(&r->delay[1], 1066) * 0.6;
-
-			out= TiltEq_process(&r->eqFb,fmaf(early, r->earlyVolume, out2));
 
 #if ATMO_REVERB_LEAN
-			*wetR = out;	//LICHOMAT v0.4: lean, the wet R is the wet L (plan D41)
+	__fp16 mono[REVERB_CHUNK];
+	verb_copy(Reverb_ring(&r->preDelay), r->preDelay.readPtr, mono, 0, n);
 #else
-			float outR;
-			outR  = VerbDelay_ReadTapSample(&r->delay[0], 266) * 0.6f;	//LICHOMAT v0.4: the mirrored taps (plan D36)
-			outR -= VerbDelay_ReadTapSample(&r->apDelay[0].delay, 1913) * 0.6f;
-			outR += VerbDelay_ReadTapSample(&r->delay[1], 996) * 0.6f;
-			outR -= VerbDelay_ReadTapSample(&r->apDelay[1].delay, 187) * 0.6f;
-			outR -= VerbDelay_ReadTapSample(&r->delay[3], 1066) * 0.6f;
-			*wetR = TiltEq_process(&r->eqFbR, fmaf(early, r->earlyVolume, outR));
+	//the predelay. Its output goes to the early reflections' line as it is, in half floats
+	const __fp16 *const mono = Reverb_ring(&r->earlyReflectionDelay) + r->earlyReflectionDelay.writePtr;
+	verb_copy(Reverb_ring(&r->preDelay), r->preDelay.readPtr, Reverb_ring(&r->earlyReflectionDelay), r->earlyReflectionDelay.writePtr, n);
+#endif
+	{
+		__fp16 *const to = Reverb_ring(&r->preDelay) + r->preDelay.writePtr;
+		const float g = r->inGain * (0.5f / 32768.f);
+		if(half)
+			verb_input(in, 0.5f * g, to, n);
+		else for(uint32_t i = 0; i < n; i++)
+			to[i] = (__fp16)((float)(in[2 * i] + in[2 * i + 1]) * g);
+	}
+	Reverb_advance(&r->preDelay, n);
+
+#if ATMO_REVERB_LEAN
+	memset(early, 0, sizeof early);	//LICHOMAT v0.4: lean has no early reflections (plan D41)
+#else
+	//early reflections: 12, 24, 38 and 50 % of the line's 2000 samples
+	{
+		const VerbDelay *d = &r->earlyReflectionDelay;
+		const uint32_t p = d->readPtr + 1u;
+		const float v = r->earlyVolume;
+		const VerbTap t[4] = { { Reverb_ring(d), (p - 240) & VERB_MASK }, { Reverb_ring(d), (p - 480) & VERB_MASK },
+			{ Reverb_ring(d), (p - 760) & VERB_MASK }, { Reverb_ring(d), (p - 1000) & VERB_MASK } };
+		const float g[4] = { v, 0.5f * v, 0.125f * v, 0.25f * v };
+		verb_taps4(t, g, early, n);
+	}
+	Reverb_advance(&r->earlyReflectionDelay, n);
 #endif
 
+	//the input's EQ, and the lengths of the two modulated allpasses for each tick
+	{
+		VerbEq eq = Reverb_eq(&r->eq, 0.5f);
+		VerbModDelay *const m0 = &r->apModDelay[0].delay, *const m1 = &r->apModDelay[1].delay;
+		VerbGlide g0 = { Reverb_modTarget(m0), m0->lp.r, m0->lp.b, len0 }, g1 = { Reverb_modTarget(m1), m1->lp.r, m1->lp.b, len1 };
+		verb_entry(mono, &eq, a, b, &g0, &g1, n);
+		r->eq.lp_out = eq.lp;
+		m0->lp.b = g0.at;
+		m1->lp.b = g1.at;
+	}
+	Reverb_allpass(&r->inputAllpass[1], a, n);
+	Reverb_allpass(&r->inputAllpass[0], a, n);
+	Reverb_allpass(&r->inputAllpass[3], b, n);
+	Reverb_allpass(&r->inputAllpass[2], b, n);
+
+	//loop 1: in + loop 2 -> apMod[0] -> del[0] * fb -> ap[0] -> del[1] * fb -> damping -> loop 2.
+	//Loop 2's output comes a tick late: the first is the last one of the chunk before, with the
+	//feedback and the size of then
+	{
+		VerbDelay *const d = &r->delay[3];
+		const __fp16 *const ring = Reverb_ring(d);
+		const float first = a[0] + r->lastOut2;
+		verb_addRead(ring, (d->readPtr - 1u) & VERB_MASK, fb, a, n);
+		a[0] = first;
+		r->lastOut2 = (float)ring[(d->readPtr + n - 1u) & VERB_MASK] * fb;
+	}
+	Reverb_allpassMod(&r->apModDelay[0], len0, a, n);
+	Reverb_delay(&r->delay[0], fb, a, n);
+	Reverb_allpass(&r->apDelay[0], a, n);	//LICHOMAT v0.4: loop 1's own allpass; fw 1.7 used apDelay[1], loop 2's (plan AF1)
+	{
+		VerbDelay *const d = &r->delay[1];
+		r->lastOut = verb_delayDamp(Reverb_ring(d), d->readPtr, d->writePtr, fb, a, r->lpFeedback.r, r->lpFeedback.b, b, n);
+		r->lpFeedback.b = r->lastOut;
+		Reverb_advance(d, n);
+	}
+	//loop 2: in2 + loop 1 -> apMod[1] -> del[2] * fb -> ap[1] -> del[3] * fb -> loop 1
+	Reverb_allpassMod(&r->apModDelay[1], len1, b, n);
+	Reverb_delay(&r->delay[2], fb, b, n);
+	Reverb_allpass(&r->apDelay[1], b, n);
+	verb_write(Reverb_ring(&r->delay[3]), r->delay[3].writePtr, b, n);
+	Reverb_advance(&r->delay[3], n);
+
+	//the outputs: the taps, and the tone
+	verb_taps5(tapsL, 0.6f, early, a, n);
+#if ATMO_REVERB_LEAN
+	memcpy(b, a, sizeof b);	//LICHOMAT v0.4: lean, the wet R is the wet L (plan D41)
+#else
+	verb_taps5(tapsR, 0.6f, early, b, n);
 #endif
-			*wetL = out;
+	{
+		VerbEq eL = Reverb_eq(&r->eqFb, 1.f), eR = Reverb_eq(&r->eqFbR, 1.f);
+		if(half)
+		{
+			float prev[2] = { r->lastWetL, r->lastWetR };
+			verb_output(a, b, &eL, &eR, prev, outL, outR, n);
+			r->lastWetL = prev[0];
+			r->lastWetR = prev[1];
+		}
+		else for(uint32_t i = 0; i < n; i++)
+		{
+			eL.lp = eL.a0 * a[i] + eL.b1 * eL.lp;
+			eR.lp = eR.a0 * b[i] + eR.b1 * eR.lp;
+			outL[i] = eL.gi * a[i] + eL.gl * eL.lp;
+			outR[i] = eR.gi * b[i] + eR.gl * eR.lp;
+		}
+		r->eqFb.lp_out = eL.lp;
+		r->eqFbR.lp_out = eR.lp;
+	}
 }
 
 //LICHOMAT v0.4: the wet signal of a stereo block, L and R (plan D36). At half rate each core tick
 //takes the mean of two frames, and the outputs interpolate linearly from the previous tick (plan D42).
 void Reverb_processWet(Reverb *r, const int16_t *in, float *wetL, float *wetR, uint16_t frames)
 {
-#if !HIGH_RES_SINE_COS
-	 SineCosine_calc(&r->lfo);
-	 VerbModDelay_setModValue(&r->apModDelay[1].delay, SineCosine_getSine(&r->lfo) * r->modDepth);
-	 VerbModDelay_setModValue(&r->apModDelay[0].delay, SineCosine_getCosine(&r->lfo) * r->modDepth);
-#endif
-	const float g = r->inGain * (0.5f / 32768.f);
-	if(r->decim == 2)
+	SineCosine_calc(&r->lfo);
+	VerbModDelay_setModValue(&r->apModDelay[1].delay, SineCosine_getSine(&r->lfo) * r->modDepth);
+	VerbModDelay_setModValue(&r->apModDelay[0].delay, SineCosine_getCosine(&r->lfo) * r->modDepth);
+	const uint32_t half = (r->decim == 2);
+	for(uint32_t ticks = half ? frames / 2u : frames; ticks; )
 	{
-		float prevL = r->lastWetL;
-		float prevR = r->lastWetR;
-		for(uint16_t i = 0; i + 1 < frames; i += 2)
-		{
-			const float x = ((float)in[2*i] + (float)in[2*i+1] + (float)in[2*i+2] + (float)in[2*i+3]) * (0.5f * g);
-			float l, rr;
-			Reverb_tick(r, x, &l, &rr);
-			wetL[i] = 0.5f * (prevL + l);
-			wetR[i] = 0.5f * (prevR + rr);
-			wetL[i+1] = l;
-			wetR[i+1] = rr;
-			prevL = l;
-			prevR = rr;
-		}
-		r->lastWetL = prevL;
-		r->lastWetR = prevR;
-	}
-	else
-	{
-		for(uint16_t i = 0; i < frames; i++)
-			Reverb_tick(r, ((float)in[2*i] + (float)in[2*i+1]) * g, &wetL[i], &wetR[i]);
+		//a chunk ends where the two lines at the input do; the kernels wrap by themselves
+		uint32_t n = (ticks < REVERB_CHUNK) ? ticks : REVERB_CHUNK;
+		const uint32_t w0 = r->preDelay.writePtr, w1 = r->earlyReflectionDelay.writePtr;
+		const uint32_t left = MAX_ALLPASS_SIZE - ((w0 > w1) ? w0 : w1);
+		if(n > left)
+			n = left;
+		Reverb_chunk(r, in, half, wetL, wetR, n);
+		in += (2 * n) << half;
+		wetL += n << half;
+		wetR += n << half;
+		ticks -= n;
 	}
 }
 

@@ -329,6 +329,7 @@ set(ATMO_REVERB_SOURCES
     ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/Reverb.c
     ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/VerbTools/AllpassDelay.c
     ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/VerbTools/VerbDelay.c
+    ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/VerbTools/VerbKernels.c
     ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/VerbTools/VerbModDelay.c
     ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/VerbTools/sinCos.c)
 seqc_add_test(test_atmo      IDS RV1 RV2 RV3 RV4 RV5 DK1 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/atmo.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c ${ATMO_REVERB_SOURCES} ${ATMO_DSP_SOURCES})  # v0.4 A2  every unit of the reverb carries signal; A7 RT60 at both rates, the stage; A8 freeze; A9 rumble; Q31 the tone
@@ -341,6 +342,15 @@ if(TARGET test_atmo)
     # sinCos.c, TiltEq.c, TiltEq.h and 1PoleLp.h use M_PI, which the C library of Linux
     # defines under strict C11 only with _DEFAULT_SOURCE (as for test_dsp below)
     target_compile_definitions(test_atmo PRIVATE _DEFAULT_SOURCE)
+endif()
+# LICHOMAT v0.12: the reverb by blocks against its per-sample code
+seqc_add_test(test_verbblock IDS VB1 VB2 VB3 VB4 VB5 EXTRA ${ATMO_REVERB_SOURCES} ${ATMO_DSP_SOURCES})
+if(TARGET test_verbblock)
+    target_include_directories(test_verbblock BEFORE PRIVATE stubs)
+    target_include_directories(test_verbblock SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
+    target_compile_definitions(test_verbblock PRIVATE _DEFAULT_SOURCE)	# M_PI, as test_atmo
+    # both sides rounded after each operation, on any host: the bits are compared
+    target_compile_options(test_verbblock PRIVATE -ffp-contract=off)
 endif()
 # LICHOMAT v0.4 (plan A5, A6): the synced delay's arithmetic (fxsync.h) and the DJ filter's
 # math (djfilter.h), both headers
