@@ -57,7 +57,8 @@ TEST(M6_splash)
 	emu_testBoot(&cfg);
 	ASSERT_TRUE(seen);
 	ASSERT_EQ(strncmp(rows[0], "LICHOMAT", 8), 0);
-	ASSERT_EQ(strncmp(rows[1], "v0.11 unofficial", 16), 0);
+	static const char version[] = "v" EMU_TEST_FW_VERSION " unofficial";
+	ASSERT_EQ(strncmp(rows[1], version, sizeof version - 1), 0);
 }
 
 TEST(M6_no_card)
