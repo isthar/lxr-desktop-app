@@ -4,8 +4,9 @@ Unofficial custom firmware for the Erica Synths LXR-02, built on the source Eric
 under the GPL, and not made, approved or supported by them. It turns the drum machine into a groovebox
 for minimal groove techno. The same firmware also runs on a Mac, as an app and as a VST3/AU plugin.
 
-> **Status: in development, not yet tested on hardware.** Versions 0.1–0.8 are complete in code and
-> pass their tests in the emulator; the checks on a real LXR-02 are still to come
+> **Status: in development, smoke-tested on hardware.** Versions 0.1–0.8 are complete in code and
+> pass their tests in the emulator. Version 0.8 boots and plays a project on a real LXR-02 (first smoke
+> test, 30 December 2026); the full checks on the device are still to come
 > ([hardware checklist](docs/lichomat/hardware-checklist.md)). Installing it is safe to undo: the
 > LXR's SD-card updater never changes, so the official firmware goes back on the same way.
 
