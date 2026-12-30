@@ -828,8 +828,9 @@ void seqc_setFill(bool on);
  * (0..127). Every part is there in every bar, from the knob's first steps on, and only grows: a hit
  * comes in at 60 % of its track's normal velocity or more, never from nothing, and more knob takes
  * nothing back; at 0 the pattern plays as it is written, from the next 16th on:
- * - GHOST: quiet 16ths, one voice in each. A hat in every beat, then the snare around the backbeat,
- *   the other off 16ths, the percussion between; all of them grow louder;
+ * - GHOST: quiet 16ths, one voice in each. A hat in every beat, or the percussion where no hat has
+ *   room, then the snare around the backbeat, the other off 16ths, the percussion between; all of
+ *   them grow louder. The snare takes the hats' job only where neither a hat nor a percussion plays;
  * - ROLL: the last 16th of every beat in 32nds and, from 9, a run of the snare into every one, one
  *   16th longer every 10; from 33 the 32nds grow back from the bar's end, from 97 the run doubles
  *   too. In bar 4 of the phrase the run is 16 knob steps ahead;

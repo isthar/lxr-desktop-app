@@ -1612,10 +1612,10 @@ static void seqc_give(seqc_look_t *l, seqc_part_t *part, uint8_t t, int pc, uint
 		part[t].add = v;
 }
 //------------------------------------------------------------------------------
-/** true if one of the hats proper, voices 6 and 5, can be heard as a new hit at place p */
-static bool seqc_hatRoom(seqc_look_t *l, int p)
+/** true if one of the tracks, bit t track t, can be heard as a new hit at place p */
+static bool seqc_room(seqc_look_t *l, uint8_t tracks, int p)
 {
-	const uint8_t t = seqc_pick(l, seqc_hats, p, (uint8_t)~(SEQC_BIT(SCAT_HAT) | SEQC_BIT(4)), false);
+	const uint8_t t = seqc_pick(l, seqc_hats, p, (uint8_t)~tracks, false);
 	return t < SEQC_NUM_TRACKS && seqc_loud(l, t) >= SCAT_WHISPER;
 }
 //------------------------------------------------------------------------------
@@ -1673,11 +1673,20 @@ static void seqc_ghosts(seqc_look_t *l, seqc_part_t *part, int k)
 	snare[9] = (uint8_t)(17u + late);
 	snare[6] = (uint8_t)(25u + late);
 	snare[14] = (uint8_t)(33u + late);
+	/* but not beside its own hits: with a backbeat on the third beat it would play four 16ths in a row */
+	if (seqc_there(l, SCAT_SNARE, p - 1) || seqc_there(l, SCAT_SNARE, p + 1) || seqc_there(l, SCAT_SNARE, p + 2))
+		snare[p] = 0;
+	/* the hats' job stays with the hats and the percussion while one of them plays: a snare in every beat
+	 * would be a second backbeat */
+	const uint8_t hats = (uint8_t)(SEQC_BIT(SCAT_HAT) | SEQC_BIT(4)), hands = (uint8_t)(hats | SEQC_BIT(2));
+	const uint8_t others = (l->use & hands) ? (uint8_t)~hands : 0u;
 	uint8_t t = SEQC_NUM_TRACKS;
 	bool fill = false;
 	if (q & 1)
-	{	/* the beat's last 16th, or its second where only that has room for a hat */
-		const bool second = !seqc_hatRoom(l, beat + 3) && seqc_hatRoom(l, beat + 1);
+	{	/* the beat's last 16th, or its second where only that has room for a hat, or else for the percussion */
+		bool second = !seqc_room(l, hats, beat + 3) && seqc_room(l, hats, beat + 1);
+		if (!second && !seqc_room(l, hands, beat + 3))
+			second = seqc_room(l, SEQC_BIT(2), beat + 1);
 		const int start = (second == (q == 1)) ? 1 : other[beat / 4];
 		/* the job that starts first comes first, so that none moves while the knob turns */
 		if (snare[p] != 0 && snare[p] < start)
@@ -1687,11 +1696,12 @@ static void seqc_ghosts(seqc_look_t *l, seqc_part_t *part, int k)
 		}
 		if (t >= SEQC_NUM_TRACKS)
 		{
-			t = seqc_pick(l, seqc_hats, p, 0, false);
-			seqc_give(l, part, t, seqc_level(k, start, 75, 100), 1);
-			fill = (k >= start);
+			t = seqc_pick(l, seqc_hats, p, others, false);	/* a soft one as loud as it is written */
+			seqc_give(l, part, t, (t < SEQC_NUM_TRACKS && seqc_loud(l, t) < SCAT_WHISPER) ? seqc_level(k, start, 100, 100)
+					: seqc_level(k, start, 75, 100), 1);
+			fill = (k >= start) && (start == 1);
 		}
-		if (t >= SEQC_NUM_TRACKS && fill && (t = seqc_pick(l, seqc_hats, p, 0, true)) < SEQC_NUM_TRACKS)
+		if (t >= SEQC_NUM_TRACKS && fill && (t = seqc_pick(l, seqc_hats, p, others, true)) < SEQC_NUM_TRACKS)
 		{	/* no room at all: a soft second stroke, a 32nd after the hit */
 			part[t].hits = 2;
 			part[t].rat = seqc_percent(seqc_loud(l, t), (uint8_t)seqc_level(k, start, 75, 100));
@@ -1752,7 +1762,9 @@ static void seqc_threes(seqc_look_t *l, seqc_part_t *part, int k, uint32_t b)
 static void seqc_holes(seqc_look_t *l, seqc_part_t *part, int k)
 {
 	const int p = l->p;
-	const uint32_t back = SCAT_AT(4) | SCAT_AT(12);
+	/* the backbeat; a pattern in half time has it on the third beat */
+	const uint32_t back = (seqc_there(l, SCAT_SNARE, 4) || seqc_there(l, SCAT_SNARE, 12) || !seqc_there(l, SCAT_SNARE, 8))
+			? SCAT_AT(4) | SCAT_AT(12) : SCAT_AT(8);
 	bool keepBack = false;	/* a bar of kick and backbeat, whatever else there seldom plays, has nothing else to give */
 	for (uint8_t t = 1; t < SEQC_NUM_TRACKS && !keepBack; t++)
 		for (uint32_t w = l->w[t] & ~(SCAT_AT(1) - 1u) & ~((t == SCAT_SNARE) ? back : 0u); w != 0 && !keepBack; )

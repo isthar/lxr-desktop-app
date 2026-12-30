@@ -9,7 +9,7 @@
  * cost; SC10 to SC13 the landing with empty voices, other tempos, 12 steps, called off; SC14 every
  * knob on the patterns that starve it; SC15 the open hat rings; SC16 mutes and faders; SC17 steps
  * with a chance; SC18 a turn in the middle of a bar; SC19 who wins where; SC20 the added hit itself;
- * SC21 a song; SC22 the knobs' whole travel.
+ * SC21 a song; SC22 the knobs' whole travel; SC23 the pickups; SC24 the snare's places.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -469,7 +469,7 @@ TEST(SC7_lines_and_stop)
 	fake_process(h, t0);
 	fake_runUntil(h, t0 + fake_msToCycles(15.5 * STEP_MS), fake_msToCycles(2.0));
 	ASSERT_EQ(fake_triggers(h, KICK, trig, 256) - kicks, 4u);
-	ASSERT_EQ(fake_triggers(h, SNARE, trig, 256) - snares, 2u + 6u);	/* two, and in the last 16ths of the beats, on 6 and on 14 a ghost */
+	ASSERT_EQ(fake_triggers(h, SNARE, trig, 256) - snares, 2u + 4u);	/* two, and a ghost before each and on 6 and 14 */
 	ASSERT_EQ(h->errors, 0);
 }
 
@@ -1035,7 +1035,7 @@ TEST(SC23_pickups_follow_the_accents)
 			on(h, HAT, "x.x.x.x.x.x.x.x.");
 			if (c[i].soft < 16)
 				for (uint32_t s = c[i].soft; s < 64; s += 16)
-					fake_setStepData(h, 0, SNARE, s, 60, 100, 0);
+					fake_setStepData(h, 0, SNARE, s, 60, 63, 100);
 			playHost(h, (const uint8_t[4]){ (uint8_t)(n ? 9 + 8 * (n - 1) : 8), 0, 0, 0 }, &a);
 			for (uint32_t bar = 1; bar < 4; bar++)
 				for (uint8_t j = 0; j < 4; j++)
@@ -1052,6 +1052,54 @@ TEST(SC23_pickups_follow_the_accents)
 			if (i == 4 && n == 1)
 				ASSERT_EQ(a.n[SNARE][16] + a.n[SNARE][16 + 8], 0);
 		}
+}
+
+/* the snare is no hat: while a hat or a percussion plays, the ghosts give it its own places only, also
+ * where the closed hats are written softly and the open one rings; with the backbeat on the third
+ * beat, never four 16ths in a row; and there the holes leave it as late as any backbeat */
+TEST(SC24_the_snare_keeps_its_places)
+{
+	static const struct { const char *snare, *perc, *hat, *open; uint8_t soft; uint16_t may; } c[] = {
+		{ "....x.......x...", "..xx..xx..xx.x.x", "x...x...x...x...", "..x...x...x...x.", 40, 0x4A48 },	/* 3 6 9 11 14 */
+		{ "....x.......x...", "................", "x...x...x...x...", "..x...x...x...x.", 127, 0x4A48 },
+		{ "....x.......x...", "................", "xxxxxxxxxxxxxxxx", "................", 127, 0x4A48 },
+		{ "........x.......", "................", "x...x...x...x...", "................", 127, 0x4080 },	/* 7 14 */
+	};
+	for (size_t i = 0; i < sizeof c / sizeof c[0]; i++)
+		for (uint32_t v = 0; v < 128; v += 7)
+			for (uint8_t k = 0; k < 4; k += 3)
+			{
+				fake_host_t *h = fake_init();
+				h->logMask = FAKE_LOG_BIT(FAKE_TRIGGER) | FAKE_LOG_BIT(FAKE_STEP_BOUNDARY);
+				on(h, KICK, "x...x...x...x...");
+				on(h, SNARE, c[i].snare);
+				on(h, PERC, c[i].perc);
+				on(h, HAT, c[i].hat);
+				on(h, OPEN, c[i].open);
+				for (uint32_t s = 0; s < 64; s++)
+					fake_setStepData(h, 0, HAT, s, c[i].soft, 63, 100);
+				uint8_t amount[4] = { 0, 0, 0, 0 };
+				amount[k] = (uint8_t)v;
+				playHost(h, amount, &a);
+				for (uint32_t s = 0; s < 64; s++)
+				{
+					const bool written = c[i].snare[s % 16] == 'x';
+					if (k == SEQC_SCAT_GHOST && a.n[SNARE][s] != 0)
+						ASSERT_TRUE(written || ((c[i].may >> (s % 16)) & 1u));
+					if (k == SEQC_SCAT_GAP && written && v < 73)
+						ASSERT_EQ(a.vel[SNARE][s], 127);
+				}
+				/* and each beat has something from the first steps on */
+				if (k == SEQC_SCAT_GHOST && v != 0)
+					for (uint32_t beat = 0; beat < 16; beat++)
+					{
+						int n = 0;
+						for (uint32_t s = 4 * beat; s < 4 * beat + 4; s++)
+							n += a.n[HAT][s] + a.n[PERC][s] + a.n[SNARE][s] - (c[i].hat[s % 16] == 'x')
+									- (c[i].perc[s % 16] == 'x') - (c[i].snare[s % 16] == 'x');
+						ASSERT_TRUE(n > 0);
+					}
+			}
 }
 
 TEST_MAIN()
