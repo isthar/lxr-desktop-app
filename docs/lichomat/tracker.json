@@ -1,12 +1,12 @@
 {
   "status": {
-    "updated": "2026-12-30 08:58",
-    "phase": "Etap 2: 0.1–0.8 gotowe w kodzie; czekają na jeden wieczór na LXR (E8.16)",
-    "focus": "Wieczór na LXR bez DAW (test-session-v0.8.md); szkic wydania Emu 0.8 + wtyczka 0.3.0 (VST3 i AU) do Twojej publikacji",
+    "updated": "2026-12-30 13:34",
+    "phase": "Etap 2: 0.1–0.9 gotowe w kodzie; 0.8 startuje na LXR (smoke test 30.12)",
+    "focus": "0.9 perform na Twoim LXR: ekran PLAY, scatter, rzut w delay, cofnij (U46–U49)",
     "branch": "main",
-    "head": "1e77bd1",
-    "next": "Ty: wieczór E8.16 (H12, potem 0.8 z generatorem), publikacja szkicu wydania (E8.19, najlepiej po P11 (a)), obrazek podglądu (E8.18), odblokowanie Actions (E8.5); po H12 głos atmo (E10.6)",
-    "updated_at": "2026-12-30T08:58:00+01:00",
+    "head": "4c202c3",
+    "next": "Ty: wgraj 0.9 (polowa albo lean) i przejdź U46–U49 na swoim projekcie (E8.21); reszta E8.16; publikacja szkicu wydania (E8.19); obrazek podglądu (E8.18); odblokowanie Actions (E8.5)",
+    "updated_at": "2026-12-30T13:34:00+01:00",
     "now": ""
   },
   "epics": [
@@ -1411,6 +1411,41 @@
       "status": "zrobione",
       "title": "Laboratorium brzmień, zestaw E po Q44: długie, zmienne tła tylko w echach i pogłosie oraz skrzeki z oddali, 32 takty, z istniejących głosów",
       "updated": "2026-11-14"
+    },
+    {
+      "id": "E10.21",
+      "epic": "E10",
+      "status": "zrobione",
+      "title": "Scatter w rdzeniu sekwencera: rep rev hlf dbl gat rnd, głębokość 1–4, głowica biegnie dalej pod spodem; stopa tylko z wielkimi literami (Rep … Rnd), ścieżki z własnym tmp bez zmian; testy SC1–SC6",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "E10.22",
+      "epic": "E10",
+      "status": "zrobione",
+      "title": "Ekran PLAY w trybie wykonawczym: djf ech sct scd na gałkach 1–4, drugi ekran bpm rol mrp srt; scn na własnym ekranie za stroną CPU (piąte SHIFT + krok 12)",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "E10.23",
+      "epic": "E10",
+      "status": "zrobione",
+      "title": "Rzut w delay: wysyłka ech 0–127 (127 jak 1.7, bit w bit) i SHIFT + krok 4 trzymany w trybie wykonawczym; test DS1",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "E10.24",
+      "epic": "E10",
+      "status": "zrobione",
+      "title": "Cofnij wszystko: SHIFT + krok 8 w trybie wykonawczym, wszystkie ścieżki grającego wzorca do ostatniego zapisu, djf 64, scatter i freeze off; test V09_perform",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "E8.21",
+      "epic": "E8",
+      "status": "do zrobienia",
+      "title": "0.9 na LXR: U46–U49 (ekran PLAY, scatter, rzut, cofnięcie) na Twoim projekcie, sam LXR",
+      "updated": "2026-12-30"
     }
   ],
   "milestones": [
@@ -1545,6 +1580,12 @@
       "date": "2026-11-12",
       "title": "v0.8: generator wzorców gotowy w kodzie (E10.2, E10.3, E10.8–E10.17)",
       "summary": "Generator wzorców na stronie ścieżki (ekrany 5–7: typ sty den lev, var not sed und, src shf) pisze zwykłe kroki: ghosty hihatu, ghost kicki (po Twoim odsłuchu), figury perkusji, rzadkie uderzenia na granicach fraz i przeniesienie rytmu. Prototyp w Pythonie jest wzorcem: 284 wektory bajt w bajt, 112 000 losowych porównań bez różnic. Bez generatora v0.8 gra bit w bit jak v0.7 (41 złotych renderów bez zmian). 139 testów na hoście, 360 w emulatorze, RAM 470 332 z 471 032 B. Przegląd całej gałęzi znalazł i poprawiono: styl 0 brał własne kroki za Twoje akcenty, przeładowanie wzorca w trakcie zapisu. Do tego kity 52–55 z laboratorium brzmień. Raport: docs/lichomat/reports/M22-v0.8-groove-generator.md. Czeka: Twój odsłuch kitów, Q43, U42–U45 na LXR."
+    },
+    {
+      "id": "M23",
+      "date": "2026-12-30",
+      "title": "v0.9 perform: granie na żywo gotowe w kodzie (E10.21–E10.24)",
+      "summary": "Ekran PLAY djf ech sct scd, scatter (rep rev hlf dbl gat rnd, 1–4), rzut w delay na SHIFT + krok 4, cofnięcie wszystkiego na SHIFT + krok 8. Żaden format pliku się nie zmienia; złote rendery bez zmian. 152 testy na hoście (też ASan + UBSan), 363 w emulatorze, RAM 470 464 z 471 032 B. Obrazy polowa i lean do U46–U49."
     }
   ],
   "questions": [
@@ -5444,6 +5485,11 @@
       "n": 714,
       "at": "2026-12-30 08:58",
       "text": "E8.16 E8.20: smoke test na sprzęcie, pierwszy raz: LICHOMAT 0.8 (polowa, 6c2f35eb) wgrany na Twoje LXR-02 startuje i gra Twój projekt (H1 według Twojej relacji). Szablony groove: na Twoim wzorcu słabo słychać różnicę; do sprawdzenia na hihacie we wszystkich 16 krokach z swg 200 (U34), bez wniosku. Reszta E8.16 otwarta. Modwerk: PR #3303 zmienia zdanie wpisu LICHOMAT na „smoke-tested on the LXR-02, full hardware checks to come”; opis przechodzi lokalnie ich scripts/pr-body.mjs."
+    },
+    {
+      "n": 715,
+      "at": "2026-12-30 13:34",
+      "text": "E10.21 E10.22 E10.23 E10.24 E8.21 M23: LICHOMAT 0.9 perform na main (4c202c3) i w wariancie lean (v0.9-lean, 4429134). Tryb wykonawczy otwiera ekran PLAY djf ech sct scd: filtr DJ, wysyłka do delaya, rodzaj i głębokość scatter. Scatter: rep rev hlf dbl gat rnd, głębokość 1–4, głowica biegnie dalej pod spodem, stopa tylko z wielkimi literami. SHIFT + krok 4: rzut w delay, dopóki trzymasz krok 4. SHIFT + krok 8: wszystkie ścieżki do ostatniego zapisu, filtr płasko, scatter i freeze off. scn ma własny ekran za stroną CPU. Żaden format pliku się nie zmienia; złote rendery bez zmian. 152 testy na hoście (też ASan + UBSan), 363 w emulatorze, fw_checks i wtyczka zielone, RAM 470 464 z 471 032 B. Obrazy: build/images/po-H12/polowa i lean, LXR_V2_LICHOMAT_0.9.img (7ae74ff9, d4568127). Do sprawdzenia na LXR: U46–U49."
     }
   ]
 }
