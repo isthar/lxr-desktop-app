@@ -139,10 +139,16 @@ __attribute__((section(".itcm_text"))) float foo(float a)
 int main(void)
 {
 	/* Load functions into ITCM RAM */
-	extern const unsigned char _itcm_text_start;
-	extern const unsigned char _itcm_text_end;
-	extern const unsigned char _itcm_data;
-	memcpy((void*)&_itcm_text_start, &_itcm_data, (int) (&_itcm_text_end - &_itcm_text_start));
+	//LICHOMAT v0.12: word by word here, not with memcpy(): that one lives in ITCM itself, so nothing was there to
+	//call yet and the LXR did not start. volatile keeps GCC from making the call out of the loop again
+	extern uint32_t _itcm_text_start;
+	extern uint32_t _itcm_text_end;
+	extern const uint32_t _itcm_data;
+	const volatile uint32_t* from = &_itcm_data;
+	for(volatile uint32_t* to = &_itcm_text_start; to != &_itcm_text_end; to++)
+		*to = *from++;
+	__DSB();
+	__ISB();
 
 	float foobar = 0;
 	for(int i=0;i<1024;i++)

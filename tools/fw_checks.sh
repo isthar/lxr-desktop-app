@@ -1,5 +1,5 @@
 #!/bin/bash
-# Static checks of the stage 1 firmware integration (tasks E2.2 to E2.8, E3.3, E4.9 and E6.10),
+# Static checks of the stage 1 firmware integration (tasks E2.2 to E2.8, E3.3, E4.9 and E6.10, and the start),
 # on the release build and on the sources: symbols that must or must not be linked,
 # calls that a function must or must not make, what sits in ITCM, and source patterns.
 # They stand in for unit tests where the code needs the hardware.
@@ -376,7 +376,23 @@ check_E6_10() {
 	must_call seq_voiceSide vsched_post voiceControl_noteOnEvent voiceControl_noteOn seqc_itemTime
 }
 
-check_tasks="E2.2 E2.3 E2.4 E2.5 E2.6 E2.7 E2.8 E3.3 E4.9 E6.10"
+# ---- v0.12: nothing runs in ITCM before main() has loaded it ------------------------
+# memcpy() moved there while main() still filled ITCM with it: the first call went into empty RAM
+# and the LXR did not start. No test on a computer runs this path
+check_boot() {
+	linked HAL_Init || fail "HAL_Init is not linked"
+	local f t
+	for f in Reset_Handler SystemInit __libc_init_array main; do
+		linked "$f" || { fail "$f is not linked"; continue; }
+		# main() up to HAL_Init, which comes after the load
+		for t in $(calls_of "$f" | awk -v f="$f" 'f == "main" && /^HAL_Init$/ {exit} {print}' | sort -u); do
+			t="${t#__}"; t="${t%_veneer}"
+			grep -qxF -e "$t" -e "__$t" <<<"$ITCM" && fail "$f calls $t in ITCM before it is loaded"
+		done
+	done
+}
+
+check_tasks="E2.2 E2.3 E2.4 E2.5 E2.6 E2.7 E2.8 E3.3 E4.9 E6.10 boot"
 
 if [ $# -gt 0 ]; then check_tasks="$*"; fi
 for task in $check_tasks; do

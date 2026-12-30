@@ -73,6 +73,8 @@ if cmake --preset release -DARM_TOOLCHAIN_DIR="$ARM_TOOLCHAIN_DIR" -S "$ROOT" >>
         printf "budget: DTCM+RAM %d/%d B, DTCM %d/%d B, RAM %d/%d B %s\n", dtcm+ram, maxsum, dtcm, maxdtcm, ram, maxram, ok ? "OK" : "OVER"
         exit !ok}' | tee -a "$LOG" || status=1
   python3 "$ROOT/tools/check_image.py" "$B" 2>&1 | tee -a "$LOG" || status=1
+  # LICHOMAT v0.12: the image starts: nothing is called in ITCM before main() has loaded it
+  "$ROOT/tools/fw_checks.sh" boot 2>&1 | tee -a "$LOG" || status=1
 else
   echo "firmware build FAILED"; grep -E "error" "$LOG" | head -n 30; status=1
 fi
