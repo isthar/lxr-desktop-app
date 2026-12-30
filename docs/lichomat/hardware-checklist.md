@@ -1,4 +1,4 @@
-# LICHOMAT 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7 and 0.8: hardware checklist (H1–H13, U1–U45, X4, optional X1–X3)
+# LICHOMAT 0.1–0.9: hardware checklist (H1–H13, U1–U49, X4, optional X1–X3)
 
 These are the checks of spec §13.2, written out as procedures for the LXR-02. Only the owner can run
 them, on the real device; nothing here is ever marked as passed by an agent. Record every result in
@@ -123,6 +123,12 @@ no computer** except to copy the update file to the SD card: every step is done 
 its LEDs, its display and by ear. Back up the card before you install 0.8, too. `python3
 tools/gen/gen.py hat` (and `sub`, `prc`, `rar`, `prp`; `--help` lists the settings) prints what a
 setting should write, as a grid of 4 bars, if you want to compare; no step needs it.
+
+**LICHOMAT 0.9.** Built on 0.8, for playing live (branch `v0.9-perform`): the performance mode opens on a
+PLAY screen `djf ech sct scd` (the DJ filter, the send into the delay, the scatter's type and depth),
+SHIFT + step 4 throws into the delay while step 4 is held, and SHIFT + step 8 undoes it all. **0.9 changes
+no file format** and saves none of the four PLAY values. Run U46–U49 on `LXR_V2_LICHOMAT_0.9.img`, **on a
+project of your own**, with the LXR alone: no DAW and no computer. 0.9 keeps everything of 0.8.
 
 **What you need**
 
@@ -267,7 +273,17 @@ misbehaves badly, go back to 1.7 with H13 and report what happened.
   voices 1–7, **step 8 held is the fill mode**, **steps 9–16 recall mute scenes 1–8**, and holding
   COPY while pressing step 9–16 stores the current mutes as scene 1–8. The display shows the
   performance page: `rol` (the roll rate) on its first screen, `scn` on its second screen, after
-  `shu`.
+  `shu`. **From 0.9** the page opens on the PLAY screen `djf ech sct scd`, the second press shows `bpm
+  rol mrp srt`, `scn` is on a page of its own after the CPU page of the global menu (the fifth SHIFT +
+  step 12), `shu` only on the global menu's first page and `djr` only on the FX page.
+- PLAY (0.9): `djf` the DJ filter; `ech` 0–127, the send into the delay (only when the FX slot's `typ` is
+  `del`, and only for voices with MIX `out` `FX`; 127 is 1.7's sound, echoes already in the delay keep
+  repeating); `sct` the scatter type, `rep rev hlf dbl gat rnd` (the kick left alone) then `Rep Rev Hlf
+  Dbl Gat Rnd` (the kick too), its long name in edit mode; `scd` `off`, 1–4. Scatter plays the steps of
+  every track in another order while the playhead runs on underneath; tracks with their own `tmp` are
+  left alone. In the performance mode SHIFT + step 4 held is the throw (the send at 127, step 4's LED on,
+  until step 4 is released) and SHIFT + step 8 the undo (every track of the playing pattern back to its
+  last save or load, `djf` 64, `scd` `off`, the freeze off).
 - Roll rates (0.3, `rol`), from slow to fast: `One` (one hit per press), `1/1` (a hit per bar),
   `1/2`, `1/3`, `1/4`, `1/6`, `1/8`, `12`, `16`, `24`, `32`; `1/3`, `1/6`, `12` and `24` are
   triplets. A roll runs on its track's own step, so with `tmp` set it follows that tempo.
@@ -1988,6 +2004,57 @@ The generated tracks are plain steps (spec §1, §3 "Zapis"; plan Draft deviatio
 
 **Record:** pass or fail of 1–5; `CPU`, `pk`, `Qmax` and `ovf` of 5, with the BPM.
 
+## U46–U49: playing live (0.9)
+
+Run these on `LXR_V2_LICHOMAT_0.9.img` with **a project of your own** and its kits; the LXR alone, no DAW.
+Before U46: save the pattern you play (U49 goes back to that save). Internal sync, any BPM.
+
+## U46: the PLAY screen and the DJ filter
+
+1. Start the pattern and press the second mode button: the display shows `djf ech sct scd`, values `64 127
+   rep off`. Press it again: `bpm rol mrp srt`. Again: back to PLAY.
+2. Knob 1 (`djf`) to the left: the sound gets darker, to the right thinner, back to 64 flat; no clicks.
+3. SHIFT + step 12 five times: the fifth press shows `SCN` with `bar` (or your setting). Leave with the
+   second mode button.
+
+**Record:** pass or fail of 1–3.
+
+## U47: scatter
+
+1. On PLAY, knob 3 (`sct`) to `rep`, then knob 4 (`scd`) to 1, 2, 3, 4, a bar or two each: the groove
+   loops ever shorter pieces (8, 4, 2, 1 steps); the kick keeps its place. Push the encoder on `sct` in edit
+   mode: the lower line shows `repeat`.
+2. `scd` to `off` in the middle of a bar: the pattern goes on where it would have been, in time with the
+   kick.
+3. Each of `rev`, `hlf`, `dbl`, `gat`, `rnd` at `scd` 2 and 4, a bar each: each sounds different, nothing
+   hangs or stutters, `gat` 4 leaves only steps 1 and 9.
+4. `Rep` (upper case, after `rnd` on the list) at `scd` 4: now the kick repeats too. Then `scd` `off`.
+5. STOP and START: scatter at `off` stays off; with `scd` left at 2, it starts again from the first step.
+
+**Record:** pass or fail of 1–5; what sounds useful, what does not.
+
+## U48: echo send and the throw
+
+Setup: the FX slot (SHIFT + step 15) `typ` `del`, `d/w` about 60, `fbk` about 70; a snare or a percussion
+voice with MIX `out` `FX`.
+
+1. On PLAY, knob 2 (`ech`) from 127 to 0: new hits stop going into the delay, the echoes already in it
+   ring out; the dry voice stays audible.
+2. With `ech` 0: hold SHIFT, press and hold step 4 on one snare hit (step 4's LED on), release SHIFT, then
+   step 4: only the hits while step 4 was held echo, then the echoes fade.
+3. `d/w` 127 with `ech` 0: the voices on `out` `FX` go silent (expected; see the manual). Back to about 60.
+
+**Record:** pass or fail of 1–3; any click when the throw starts or ends.
+
+## U49: undo
+
+1. In the performance mode: rotate a voice (SHIFT + step 1 a few times), knob 1 (`djf`) to 30, `scd` 3,
+   freeze on (SHIFT + step 3).
+2. SHIFT + step 8: the pattern plays as saved, the filter is flat, scatter off, the freeze off; mutes stay.
+3. Step 8 alone still holds the fill.
+
+**Record:** pass or fail of 1–3.
+
 ## X4: USB MIDI out
 
 Not in the spec's list: 1.7 defects of the USB MIDI out that LICHOMAT fixes (tracker E2.8).
@@ -2177,6 +2244,10 @@ Results (PASS, FAIL or SKIPPED, with the date and the values asked for under **R
 | U43 | | | |
 | U44 | | | |
 | U45 | | | |
+| U46 | | | |
+| U47 | | | |
+| U48 | | | |
+| U49 | | | |
 | X1 | | | |
 | X2 | | | |
 | X3 | | | |

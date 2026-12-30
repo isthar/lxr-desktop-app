@@ -1,11 +1,12 @@
-# LICHOMAT 0.8: praca z firmware w praktyce
+# LICHOMAT 0.9: praca z firmware w praktyce
 
-LICHOMAT 0.8 zamienia LXR-02 w groovebox do minimal groove techno: długie, hipnotyczne groove'y z ghostami,
+LICHOMAT 0.9 zamienia LXR-02 w groovebox do minimal groove techno: długie, hipnotyczne groove'y z ghostami,
 cichą perkusją i rzadkimi zdarzeniami w tle. Generator wzorców pisze w kilka sekund ghosty hihatu, ghost
 kicki, figury perkusji i rzadkie uderzenia na końcach fraz; do tego dochodzą groove na poziomie ścieżki,
-mikrotiming, szablony głośności i pogłos z freeze i ducking. Wszystko robisz na samym LXR. Ten plik to
+mikrotiming, szablony głośności i pogłos z freeze i ducking, a od 0.9 ekran PLAY do grania na żywo: filtr,
+rzut w delay, scatter i cofnięcie jednym przyciskiem. Wszystko robisz na samym LXR. Ten plik to
 krótki przewodnik: pełny opis każdej funkcji jest w [instrukcji](instrukcja.md), a procedury sprawdzeń na
-urządzeniu w [liście sprawdzeń](hardware-checklist.md) (U42–U45 dla generatora).
+urządzeniu w [liście sprawdzeń](hardware-checklist.md) (U42–U45 dla generatora, U46–U49 dla grania na żywo).
 
 Skróty: „ekran 5” to `typ sty den lev`, „ekran 6” to `var not sed und`, „ekran 7” to `src shf` na stronie
 ścieżki. Stronę ścieżki otwierasz tak: wybierz głos, przytrzymaj SHIFT, naciśnij drugi przycisk trybu
@@ -77,6 +78,26 @@ dopóki generator ich nie wydłuży.
     nie zapisują się, zapisują się kroki. Po wyłączeniu i włączeniu LXR każde `typ` to `---`, a wzorzec gra
     tak samo.
 
+## Na imprezę: granie na żywo (0.9)
+
+W domu:
+
+1. Zapisz każdy wzorzec, którego użyjesz. SHIFT + krok 8 wraca do zapisu, więc to Twój punkt powrotu.
+2. Delay do rzutów: SHIFT + krok 15, `typ` `del`, `d/w` ok. 60 (nie 127, bo wtedy głosy z FX nie mają
+   suchego sygnału); na drugiej podstronie `syn` np. `8d`, `fbk` ok. 70. Werbel, rim albo perkusja: strona
+   MIX głosu (przycisk wyboru 8), drugi ekran, `out` `FX`. Zapisz kit.
+
+Na scenie, drugi przycisk trybu (ekran PLAY `djf ech sct scd`):
+
+- **Filtr:** gałka 1. W lewo dolnoprzepustowy, w prawo górnoprzepustowy, środek płasko.
+- **Echo:** gałka 2 (`ech`). Albo kręć, albo zostaw na 0 i rzucaj: SHIFT + krok 4, trzymaj krok 4 na jednym
+  uderzeniu werbla, puść, echo wybrzmiewa.
+- **Scatter:** gałka 3 wybiera rodzaj (`rep rev hlf dbl gat rnd`; wielkie litery mieszają też stopę), gałka
+  4 głębokość. Podkręć na takt albo dwa, potem `scd` na `off`: groove wraca na swoje miejsce.
+- **Za dużo?** SHIFT + krok 8: wzorzec jak zapisany, filtr płasko, scatter i freeze wyłączone.
+- Reszta jak dotąd: rolle (trzymaj krok 1–7), fill (krok 8), sceny (krok 9–16), freeze (SHIFT + krok 3).
+  Drugie naciśnięcie przycisku trybu pokazuje `bpm rol mrp srt`.
+
 ## Co inaczej niż w fw 1.7
 
 | Obszar | fw 1.7 | LICHOMAT | Od | Gdzie na LXR |
@@ -96,16 +117,20 @@ dopóki generator ich nie wydłuży.
 | Slide | brak | `sld` na Drum 1–3 jak w 303, czas `slt` | 0.3 | strona kroku `sld`; `slt` przycisk wyboru 1, drugi ekran |
 | Rolle | stara lista temp | nowa lista 11 temp, także 1/32 i triole (`rol`); rolle idą po krokach ścieżki | 0.3 | tryb wykonawczy, trzymaj krok 1–7 |
 | Fill | brak | trzymaj krok 8: kroki `Fil` grają, `!Fl` milkną | 0.3 | tryb wykonawczy, krok 8 |
-| Sceny mute | brak | 8 scen: COPY + krok 9–16 zapisuje, krok 9–16 przywołuje; `scn` `bar` albo `stp` | 0.3 | tryb wykonawczy |
+| Sceny mute | brak | 8 scen: COPY + krok 9–16 zapisuje, krok 9–16 przywołuje; `scn` `bar` albo `stp` | 0.3 | tryb wykonawczy; `scn`: SHIFT + krok 12 piąty raz |
+| Ekran PLAY | brak | `djf ech sct scd`: filtr, wysyłka do delaya, scatter na gałkach | 0.9 | drugi przycisk trybu |
+| Scatter | brak | `sct` `rep rev hlf dbl gat rnd` (wielkie litery ze stopą), `scd` 1–4; głowica biegnie dalej pod spodem | 0.9 | ekran PLAY, gałki 3–4 |
+| Rzut w delay | brak | wysyłka na 127, dopóki trzymasz krok 4 | 0.9 | tryb wykonawczy, SHIFT + krok 4 |
+| Cofnij wszystko | brak | wszystkie ścieżki do ostatniego zapisu, filtr płasko, scatter i freeze off | 0.9 | tryb wykonawczy, SHIFT + krok 8 |
 | Pogłos | brak | `lvl siz dec ton pre mod`; w połowie częstotliwości próbkowania | 0.4 | SHIFT + krok 15 drugi raz |
 | Freeze | brak | ogon trzyma się bez końca; kontrolka na żywo, nie zapisuje się w kicie | 0.4 | tryb wykonawczy, SHIFT + krok 3; `frz` |
 | Ducking pogłosu (rumble) | brak | `dck ddp`: wybrany głos przycisza pogłos | 0.4 | SHIFT + krok 15 trzeci raz |
 | Delay | czas `tim`/`rng` | `syn`: delay za tempem, też za zewnętrznym zegarem; ping-pong `Pp` także dla głosów z centrum | 0.4 (ping-pong 0.6) | SHIFT + krok 15 drugi raz, `syn` |
-| Filtr DJ | brak | `djf djr` na wyjściach stereo 1 i 2 | 0.4 | tryb wykonawczy, drugi ekran, gałki 3–4 |
+| Filtr DJ | brak | `djf djr` na wyjściach stereo 1 i 2 | 0.4 | `djf`: ekran PLAY, gałka 1; `djr`: SHIFT + krok 15 trzeci raz |
 | MIDI out | Note On i Note Off bez przesunięcia, nuty dwa razy | Note On z przesunięciem (`shf`, `mic`, `tpl`, `dly`), velocity z `vtp`, zawsze Note Off | 0.2 (`mic` `tpl` 0.6, `vtp` 0.7) | zawsze |
 | Slave, zegar | tempo bez ułamków, brak SPP, gubiony reset jacka | tempo ułamkowe, Song Position Pointer, poprawki jacków `cki cko` | 0.2 | menu globalne, podstrona 2 |
 | Strona CPU | brak | `CPU pk Qmax ovf`: obciążenie i kolejka sekwencera | 0.1 | SHIFT + krok 12 czwarty raz |
-| Pliki i zgodność | – | żaden format się nie zmienia; wszystkie wersje wczytują pliki 0.8. fw 1.7 gra kroki z warunkiem w każdej pętli (jak `prb` 100) | 0.8 | – |
+| Pliki i zgodność | – | żaden format się nie zmienia; wszystkie wersje wczytują pliki 0.9. fw 1.7 gra kroki z warunkiem w każdej pętli (jak `prb` 100) | 0.8 | – |
 
 ## Czego unikać
 
@@ -124,5 +149,9 @@ dopóki generator ich nie wydłuży.
   tam kroków z warunkiem, bo starszy edytor zamieni warunek na 100.
 - **Freeze nie zapisuje się.** To kontrolka na żywo: kit zawsze zapisuje się z `frz` `off`, a wczytanie kitu
   i morph jej nie zmieniają.
+- **`d/w` delaya na 127 i `ech` 0 to cisza.** Głosy z `out` `FX` grają wtedy tylko z delaya. Do rzutów
+  trzymaj `d/w` ok. połowy.
+- **Cofnięcie wraca do ostatniego zapisu.** Niezapisane zmiany kroków przepadają razem z bałaganem.
+- **Scatter omija ścieżki z własnym tempem** (`tmp` inne niż `x1`); one grają dalej po swojemu.
 - **Pogłos gra w połowie częstotliwości** (jak w 0.4–0.7), a shuffle z szablonami `tpl` się sumuje: z szablonami
   trzymaj `shu` na 0.

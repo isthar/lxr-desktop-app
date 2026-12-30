@@ -9,7 +9,7 @@ the repository.
 
 # LICHOMAT, version by version
 
-What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.8 first, then what 0.1–0.3 brought.
+What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.9 first, then what 0.1–0.3 brought.
 The manual in Polish ([instrukcja.md](instrukcja.md)) has the same with every page and setting.
 
 This fork is **LICHOMAT**, unofficial custom firmware for the Erica Synths LXR-02. It is not made,
@@ -164,7 +164,22 @@ the track, live in RAM and are not saved; the steps are.
 A pattern made this way is a normal 0.7 pattern: 0.2–0.7 play it as 0.8 does. Firmware 1.7 plays the
 trig conditions 1:2, 2:2, 4:4 and 1:4 that `var` and `rar` use on every pass.
 
-It keeps everything of 0.7, 0.6, 0.5 and 0.4, and of 0.3, which added tools for playing live and for acid
+Version 0.9 is for playing live. The performance mode (the second mode button) opens on a PLAY
+screen, `djf ech sct scd`: the DJ filter, the send into the delay, and the scatter's type and depth,
+one per knob; pressing the button again shows 1.7's `bpm rol mrp srt`. Scatter plays the steps in
+another order for a while as the playhead runs on underneath, so `scd` back at `off` lands where the
+pattern is: `rep` loops 8, 4, 2 or 1 steps, `rev` plays blocks backwards, `hlf` holds each step for 2
+to 8 steps, `dbl` skips ahead, `gat` thins the steps down to the quarters or halves, and `rnd` shuffles
+them. The lower-case types leave the kick (voice 1) alone, the upper-case ones (`Rep` … `Rnd`) take it
+too; tracks with a tempo of their own are left alone. `ech` (0–127) sets how much goes into the delay
+when the FX slot is the delay; the echoes already in it keep repeating, and 127 is 1.7's sound.
+SHIFT + step 4 in the performance mode throws into the delay: the send is full while step 4 is held.
+SHIFT + step 8 undoes it all: every track of the playing pattern goes back to its last save, the DJ
+filter to flat, scatter and freeze off. The scene quantize `scn` has a page of its own in the global
+menu, right after the CPU meter, and shuffle is on the global menu's first page. The PLAY values are
+not saved, and 0.9 changes no file format.
+
+It keeps everything of 0.4–0.8, and of 0.3, which added tools for playing live and for acid
 lines. In the performance mode (the second mode button) holding step 8 turns the fill mode on, steps
 9–16 recall eight mute scenes and COPY + a step stores one; the scenes are saved with the project.
 Rolls go from a whole bar to 1/32, triplets included, on each track's own tempo. Drum 1–3 can slide:
@@ -187,9 +202,9 @@ the step sequencer a new timing core and fixed the timing and MIDI problems of 1
   appears, right after the page with the clock in and clock out PPQ.
 
 Kits, patterns, projects, songs and global settings saved with 1.7 load unchanged. The start-up
-screen shows `LICHOMAT` and `v0.8 unofficial`. The main changes of 0.1 are listed in its
+screen shows `LICHOMAT` and `v0.9 unofficial`. The main changes of 0.1 are listed in its
 [release notes](release-notes-v0.1.md), and every change against 1.7 in section 2 of the
 [stage 1 report](reports/stage1-report.md). Each version has its release notes
 (in Polish): [0.2](release-notes-v0.2.md), [0.3](release-notes-v0.3.md), [0.4](release-notes-v0.4.md),
-[0.5](release-notes-v0.5.md), [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md) and
-[0.8](release-notes-v0.8.md).
+[0.5](release-notes-v0.5.md), [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md),
+[0.8](release-notes-v0.8.md) and [0.9](release-notes-v0.9.md).

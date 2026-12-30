@@ -1,14 +1,14 @@
-# LICHOMAT 0.8: instrukcja
+# LICHOMAT 0.9: instrukcja
 
 LICHOMAT to nieoficjalny firmware dla Erica Synths LXR-02, zbudowany na fw 1.7. Nie jest robiony, zatwierdzony
 ani wspierany przez Erica Synths. Dodaje nowy rdzeń timingu z poprawkami MIDI i zegara, groove na poziomie
 ścieżki, narzędzia do grania na żywo, pogłos z freeze i rumble, delay z tempem, filtr DJ, timing co do próbki,
-mikrotiming kroku, szablony głośności i generator wzorców. Wersja 0.8 zawiera wszystko z 0.1–0.7, więc
-wystarczy jedna instalacja. Części oznaczone (0.8) są tylko w 0.8; reszta działa tak samo w 0.7. Powrót do
-1.7: usuń z karty `LXR_V2_LICHOMAT_0.8.img` i zainstaluj `LXR_V2_V1.7.img` tak samo (updater się nie zmienia);
+mikrotiming kroku, szablony głośności, generator wzorców i ekran PLAY do grania na żywo (filtr, echo, scatter,
+cofnięcie). Wersja 0.9 zawiera wszystko z 0.1–0.8, więc wystarczy jedna instalacja. Części oznaczone (0.9) są
+tylko w 0.9; reszta działa tak samo w 0.8. Powrót do 1.7: usuń z karty `LXR_V2_LICHOMAT_0.9.img` i zainstaluj `LXR_V2_V1.7.img` tak samo (updater się nie zmienia);
 szczegóły w [notatkach 0.7](release-notes-v0.7.md), „Powrót do v0.6 … albo do oficjalnego firmware”. Opis
 pochodzi z notatek do wydania i z emulatora; na LXR sprawdza go [sesja testowa](test-session-v0.6.md), a
-części 0.7 i 0.8 sprawdzenia U38–U45 z [listy](hardware-checklist.md). Krótki przewodnik na start (groove w 5 minut, co inaczej niż w 1.7): [praca z LICHOMAT](praca-z-lichomat.md).
+części 0.7–0.9 sprawdzenia U38–U49 z [listy](hardware-checklist.md). Krótki przewodnik na start (groove w 5 minut, co inaczej niż w 1.7): [praca z LICHOMAT](praca-z-lichomat.md).
 
 ## Gdzie co jest
 
@@ -22,7 +22,8 @@ pierwszy przycisk trybu, potem krok.
 | Menu globalne, drugi ekran | SHIFT + krok 12 drugi raz | `mtx mrx mrt flw` | 1.7 |
 | Menu globalne, podstrona 2 | SHIFT + krok 12 trzeci raz | `kcm cki cko trg` | 1.7 (`trg` 0.5) |
 | Strona CPU | SHIFT + krok 12 czwarty raz | `CPU ..% pk ..%` / `Qmax ... ovf ...` | 0.1 |
-| Shuffle (cały wzorzec) | menu globalne, podstrona 1; też tryb wykonawczy, drugi ekran | `shu` | 0.1 (nowy rdzeń) |
+| Wejście scen mute | SHIFT + krok 12 piąty raz | `scn` | 0.3 (tutaj od 0.9) |
+| Shuffle (cały wzorzec) | menu globalne, podstrona 1 | `shu` | 0.1 (nowy rdzeń) |
 | Jacki zegara: PPQ in i out | menu globalne, podstrona 2 | `cki cko` | 1.7 (poprawki 0.1) |
 | Timing wyzwalania | menu globalne, podstrona 2, gałka 4 | `trg` (`smp`, `blk`) | 0.5 |
 | Euklid | strona ścieżki, ekran 1 | `len stp rot mrp` | 1.7 |
@@ -42,7 +43,12 @@ pierwszy przycisk trybu, potem krok.
 | Slide Drum 1–3 | strona kroku `sld`; czas: przycisk wyboru 1, drugi ekran | `sld`, `slt` | 0.3 |
 | Ratchet, shift, mikrotiming | strona kroku, ekran 2 | `flm shf mic` | `mic` 0.6 |
 | Nagrywanie z mikrotimingiem | SHIFT + REC | `trk rqn` | 0.6 |
-| Strona wykonawcza | drugi przycisk trybu | `bpm rol mrp srt` / `shu scn djf djr` | 1.7 (`scn` 0.3, `djf djr` 0.4) |
+| Ekran PLAY | drugi przycisk trybu | `djf ech sct scd` | 0.9 |
+| Strona wykonawcza, drugi ekran | drugi przycisk trybu drugi raz | `bpm rol mrp srt` | 1.7 |
+| Wysyłka do delaya | ekran PLAY, gałka 2 | `ech` | 0.9 |
+| Scatter | ekran PLAY, gałki 3 i 4 | `sct scd` | 0.9 |
+| Rzut w delay | tryb wykonawczy, SHIFT + krok 4, trzymaj krok 4 | – | 0.9 |
+| Cofnij wszystko | tryb wykonawczy, SHIFT + krok 8 | – | 0.9 |
 | Rolle, także 1/32 i triole | tryb wykonawczy, trzymaj krok 1–7; tempo `rol` | `rol` | 0.3 (nowa lista) |
 | Tryb fill | tryb wykonawczy, trzymaj krok 8 | – | 0.3 |
 | Sceny mute | tryb wykonawczy: krok 9–16 przywołuje, COPY + krok 9–16 zapisuje | `scn` | 0.3 |
@@ -51,15 +57,17 @@ pierwszy przycisk trybu, potem krok.
 | Pogłos | SHIFT + krok 15 drugi raz | `lvl siz dec ton` / `pre mod frz syn` | 0.4 |
 | Delay z tempem | podstrona pogłosu, drugi ekran, gałka 4 | `syn` | 0.4 |
 | Rumble (przyciszanie pogłosu) | SHIFT + krok 15 trzeci raz | `dck ddp djf djr` | 0.4 |
-| Filtr DJ | tryb wykonawczy, drugi ekran, gałki 3 i 4; też FX, trzecia podstrona | `djf djr` | 0.4 |
+| Filtr DJ | `djf`: ekran PLAY, gałka 1; `djf djr`: FX, trzecia podstrona | `djf djr` | 0.4 (PLAY 0.9) |
 | NRPN efektów | NRPN 96–99 i 116 | – | 0.4 |
 | MIDI out z przesunięciem | zawsze | – | 0.2, z `mic` i `tpl` 0.6, velocity z `vtp` 0.7 |
 
 Na co uważać przy nawigacji:
 
 - **Menu globalne:** każde kolejne SHIFT + krok 12 idzie dalej: podstrona 1, jej drugi ekran, podstrona 2,
-  strona CPU i z powrotem. Gdy wchodzisz z drugiego ekranu innej strony, menu otwiera się na ekranie
+  strona CPU, ekran `scn` (od 0.9) i z powrotem. Gdy wchodzisz z drugiego ekranu innej strony, menu otwiera się na ekranie
   `mtx mrx mrt flw`, więc strona CPU jest o jedno naciśnięcie bliżej.
+- **Tryb wykonawczy:** drugi przycisk trybu otwiera ekran PLAY (`djf ech sct scd`), następne naciśnięcie
+  `bpm rol mrp srt`, kolejne znowu PLAY.
 - **Strona FX:** każde SHIFT + krok 15 idzie dalej: slot, pogłos, `dck ddp djf djr`, znowu slot. Przycisk
   wyboru wraca do trybu głosu.
 - **Strona kroku:** zanim naciśniesz krok, pokazuje `shf -7` i `mic -84`. To znaczy: żaden krok nie jest
@@ -405,7 +413,7 @@ Który szablon na którą ścieżkę: [przepisy groove 0.6](groove-recipes-v0.6.
   jeszcze nie zaczął. Puszczenie kroku 8 kończy fill, nawet przy trzymanym SHIFT, LOAD albo SAVE. Poza trybem
   wykonawczym krok 8 edytuje krok jak dotąd.
 - **Sceny mute:** wycisz głosy, przytrzymaj COPY i naciśnij krok 9–16: scena 1–8 zapamiętuje wyciszenia. Krok
-  9–16 ją przywołuje. Dioda mruga, aż scena wejdzie. Pusta scena nic nie zmienia. `scn` (globalne): `bar` na
+  9–16 ją przywołuje. Dioda mruga, aż scena wejdzie. Pusta scena nic nie zmienia. `scn` (menu globalne, piąte SHIFT + krok 12): `bar` na
   następnym takcie mastera (domyślnie), `stp` na następnym kroku mastera, po zatrzymaniu od razu. Wygrywa
   ostatnie przywołanie.
 - Scena czekająca w chwili STOP wchodzi na pierwszym kroku po następnym starcie; ręczne wyciszenia ustawione
@@ -418,6 +426,40 @@ Który szablon na którą ścieżkę: [przepisy groove 0.6](groove-recipes-v0.6.
   swing kroku. Roll gra też na wyciszonych ścieżkach, jak w 1.7.
 - Uwaga: przy shuffle od ok. 95 roll `32` gubi drugie uderzenie nieparzystych kroków. Fill, sceny i slide nie
   mają MIDI CC.
+
+### Granie na żywo: ekran PLAY, scatter, rzut, cofnij (0.9)
+
+- **Ekran PLAY:** drugi przycisk trybu. Gałki 1–4: `djf` filtr DJ (opis w „Efektach”), `ech` wysyłka do
+  delaya, `sct` rodzaj scatter, `scd` jego głębokość. Te cztery wartości się nie zapisują; po włączeniu
+  `djf` 64, `ech` 127, `sct` `rep`, `scd` `off`.
+- **Scatter:** sekwencer na chwilę gra kroki w innej kolejności, a głowica biegnie dalej pod spodem. `scd`
+  `off` wraca tam, gdzie jest głowica, więc groove nie ucieka. Zmiana wchodzi po mniej więcej jednym kroku.
+  `scd` 1–4 to głębokość; `sct`:
+  - `rep` (repeat): pętla kawałka, w którym jest głowica: 8, 4, 2 albo 1 krok;
+  - `rev` (reverse): wstecz, w blokach 16, 8, 4 albo 2 kroków;
+  - `hlf` (half time): każdy krok trwa 2, 3, 4 albo 8 kroków;
+  - `dbl` (skip): skoki co 2, 3, 4 albo 6 kroków;
+  - `gat` (gate): wycina kroki: 1 co czwarty, 2 co drugi, 3 zostają ćwierćnuty (kroki 1, 5, 9, 13), 4 zostają
+    kroki 1 i 9;
+  - `rnd` (shuffle): kroki w pomieszanej kolejności, inna przy każdym `scd`.
+- Małe litery (`rep` … `rnd`) zostawiają stopę (głos 1) w spokoju. Wielkie (`Rep` … `Rnd`, dalej na liście)
+  mieszają też stopę. W trybie edycji dolna linia pokazuje pełną nazwę, np. `half time`, `gate+kick`.
+- Scatter działa na wszystkie ścieżki naraz, poza ścieżkami z własnym tempem (`tmp` inne niż `x1`). STOP
+  zostawia ustawienie, a po starcie scatter liczy od nowa.
+- **Wysyłka `ech`:** 0–127, ile dźwięku wchodzi do delaya. Echa, które już w nim są, grają dalej z `fbk`, więc
+  `ech` 0 zostawia ogon do wybrzmienia. 127 brzmi jak 1.7. Działa tylko, gdy slot efektu to `del` (SHIFT + krok
+  15, `typ`), i tylko na głosy z `out` `FX` (strona MIX głosu, przycisk wyboru 8, drugi ekran).
+- **Rzut w delay:** w trybie wykonawczym SHIFT + krok 4 i trzymaj krok 4: wysyłka idzie na 127, dioda kroku 4
+  świeci. Puszczenie kroku 4 wraca do `ech`; SHIFT można puścić wcześniej. Klasyka: `ech` 0, rzut na jednym
+  uderzeniu werbla, puść, echo wybrzmiewa.
+- Uwaga: przy `d/w` slotu 127 głosy z `out` `FX` grają tylko z delaya, bez suchego sygnału, więc przy `ech` 0
+  milkną. Do rzutów ustaw `d/w` mniej więcej w połowie (50–64).
+- **Cofnij wszystko:** w trybie wykonawczym SHIFT + krok 8. Kroki, mikrotiming i długość wszystkich ścieżek
+  grającego wzorca wracają do ostatniego zapisu albo wczytania wzorca (jak `und` generatora, ale wszystkie
+  ścieżki naraz). Do tego `djf` 64 (płasko), `scd` `off` i freeze wyłączony. Wyciszenia, sceny, `ech`,
+  ustawienia ścieżek (`tmp`, `tpl`, `vtp` …) i kit zostają. Krok 8 bez SHIFT to dalej fill.
+- Uwaga: cofnięcie wraca do ostatniego zapisu, więc zapisz wzorzec, zanim zaczniesz na nim mieszać. Rotacja
+  (SHIFT + krok 1 i 2), generator i ręczne zmiany kroków cofają się razem.
 
 ## Efekty
 
@@ -455,11 +497,13 @@ Który szablon na którą ścieżkę: [przepisy groove 0.6](groove-recipes-v0.6.
 - Uwaga: za długi czas dzieli się na pół, aż się zmieści (zwykły 741 ms, ping-pong 370 ms). Zwykły bierze `4`
   od 81 BPM i `4d` od 122 BPM. Ping-pong bierze `8d` od 122, `4t` od 109, `4` od 163 BPM. `4d` przy 120 BPM
   gra więc jak `8d` (375 ms).
+- Wysyłka `ech` i rzut w delay (0.9): w „Graniu na żywo” wyżej.
 - `Pp` przerzuca echa na przemian także dla głosów z centrum: pierwsze w prawo, drugie w lewo. Echa głosu
   spanoramowanego do końca są o 3 dB cichsze niż w 1.7, a skrajnie w prawo pierwsze echo jest po prawej.
 
 ### Filtr DJ: `djf djr` (0.4)
 
+- `djf` jest na ekranie PLAY (gałka 1, od 0.9) i na trzeciej podstronie FX razem z `djr`.
 - Jeden filtr na wyjściach stereo 1 i 2, za szyną FX. `djf` 0–62 dolnoprzepustowy (19,5 Hz–17,9 kHz), 63–65
   płasko, 66–127 górnoprzepustowy (22,4 Hz–ok. 20 kHz). `djr` 0–127 to rezonans (Q 0,5–5). Przejścia idą bez
   kliku.
@@ -511,7 +555,8 @@ Przepisy na kity: [pogłos, freeze, rumble i delay](kit-recipes-v0.4.md),
 - Nowe NRPN (7-bitowe: CC 99 = 0, CC 98 = numer, CC 6 = wartość): 96 `djf`, 97 `djr`, 98 `lvl`, 99 `frz`, 116
   `dec`.
 - Tylko w menu, bez CC i NRPN: `siz ton pre mod dck ddp syn`, `tmp hmt hmv dly`, `mic tpl amt`, `vtp vdp sav`
-  (0.7), `typ sty den lev var not sed und src shf` (generator, 0.8), fill, sceny, slide.
+  (0.7), `typ sty den lev var not sed und src shf` (generator, 0.8), `ech sct scd`, rzut i cofnięcie (0.9),
+  fill, sceny, slide.
 - NRPN tempa rolla wybiera z nowej, 11-pozycyjnej listy. Bank Select (CC 0) 64–127 jest ignorowany. LXR dalej
   przedstawia się przez USB jako `Sonic Potions USB MIDI`.
 
@@ -527,11 +572,11 @@ Przepisy na kity: [pogłos, freeze, rumble i delay](kit-recipes-v0.4.md),
 
 ### Instalacja
 
-- Przed instalacją skopiuj całą kartę SD na komputer. Skopiuj `LXR_V2_LICHOMAT_0.8.img` (albo `..._0.7.img`)
+- Przed instalacją skopiuj całą kartę SD na komputer. Skopiuj `LXR_V2_LICHOMAT_0.9.img` (albo `..._0.8.img`)
   do głównego folderu karty bez zmiany nazwy i usuń każdy inny `LXR*.img`: updater instaluje pierwszy, który
   znajdzie.
 - Wyłącz LXR, włóż kartę, trzymaj przycisk enkodera i włącz. Trzymaj do `LXR Updater`, czekaj na `Update OK!`.
-  Ekran startowy: `LICHOMAT`, `v0.8 unofficial` (albo `v0.7 unofficial`).
+  Ekran startowy: `LICHOMAT`, `v0.9 unofficial` (albo `v0.8 unofficial`).
 
 ### Co się gdzie zapisuje
 
@@ -547,7 +592,7 @@ Przepisy na kity: [pogłos, freeze, rumble i delay](kit-recipes-v0.4.md),
 - **Ustawienia globalne** (`glo.cfg`, dalej 30 bajtów): `trg`, `rqn` i `scn`, w bajtach, których 1.7 nie
   czyta. Zapis przez stronę zapisu, typ global, jak w 1.7.
 - **Nie zapisuje się:** bieżące wyciszenia, freeze (kit zawsze z `frz` `off`), `djf` (kit zawsze z 64), strona
-  CPU, ustawienia generatora (0.8): nigdzie, zapisują się kroki, które wpisał. Ustawienia ścieżki, `mic` i szablony są edycją wzorca: zmiana wzorca bez zapisu je odrzuca.
+  CPU, ustawienia generatora (0.8): nigdzie, zapisują się kroki, które wpisał. `ech`, `sct` i `scd` (0.9). Ustawienia ścieżki, `mic` i szablony są edycją wzorca: zmiana wzorca bez zapisu je odrzuca.
 - Pliki z 1.7 grają w 0.7 jak w 1.7: `x1`, humanize i `dly` 0, `mic` równe `shf` z pliku, `tpl` `off` z `amt`
   100, `vtp` `off` z `vdp` 100, pogłos wyłączony, `trg` `smp`, `rqn` `off`. Pliki z v0.2–v0.6 grają jak tam;
   projekt bez `USERTPL.LCH` ma puste własne szablony.
@@ -616,13 +661,15 @@ Co robią starsze firmware z plikami zapisanymi przez 0.7. Wszystkie wczytują j
 - 0.8 nie zmienia formatu żadnego pliku: wzorzec z krokami z generatora jest plikiem jak z 0.7 (ustawienia
   generatora nie zapisują się). Gra tak samo w 0.2–0.7; fw 1.7 gra jego kroki z warunkami (`2:2`, `1:2`, `4:4`,
   `1:4`) w każdej pętli.
+- 0.9 też nie zmienia formatu żadnego pliku: ekran PLAY, scatter, rzut i cofnięcie niczego nie zapisują.
 
 ## Linki
 
 - Notatki do wydania: [0.1](release-notes-v0.1.md) (po angielsku), [0.2](release-notes-v0.2.md),
   [0.3](release-notes-v0.3.md), [0.4](release-notes-v0.4.md), [0.5](release-notes-v0.5.md),
-  [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md).
+  [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md), [0.8](release-notes-v0.8.md),
+  [0.9](release-notes-v0.9.md).
 - Przepisy: [groove 0.6](groove-recipes-v0.6.md), [kity z pogłosem 0.4](kit-recipes-v0.4.md),
   [klik 0.5](kit-recipes-v0.5.md).
-- Plan sesji testowej: [test-session-v0.6.md](test-session-v0.6.md) (0.7: U38–U41 po niej, 0.8: U42–U45); procedury:
+- Plan sesji testowej: [test-session-v0.6.md](test-session-v0.6.md) (0.7: U38–U41 po niej, 0.8: U42–U45, 0.9: U46–U49); procedury:
   [hardware-checklist.md](hardware-checklist.md).

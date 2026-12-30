@@ -4,7 +4,7 @@ Unofficial custom firmware for the Erica Synths LXR-02, built on the source Eric
 under the GPL, and not made, approved or supported by them. It turns the drum machine into a groovebox
 for minimal groove techno. The same firmware also runs on a Mac, as an app and as a VST3/AU plugin.
 
-> **Status: in development, smoke-tested on hardware.** Versions 0.1–0.8 are complete in code and
+> **Status: in development, smoke-tested on hardware.** Versions 0.1–0.9 are complete in code and
 > pass their tests in the emulator. Version 0.8 boots and plays a project on a real LXR-02 (first smoke
 > test, 30 December 2026); the full checks on the device are still to come
 > ([hardware checklist](docs/lichomat/hardware-checklist.md)). Installing it is safe to undo: the
@@ -24,7 +24,8 @@ then [Praca z LICHOMAT](docs/lichomat/praca-z-lichomat.md), a groove in five min
 - **Groove per track** (0.2): each track's own tempo, humanize, track delay, trig conditions, rotation.
 - **Atmosphere** (0.4): a reverb with freeze and ducking by one voice, a delay synced to the tempo
   and a DJ filter.
-- **Playing live** (0.3): fill mode, mute scenes, rolls down to 1/32, slides on Drum 1–3.
+- **Playing live** (0.3, 0.9): a PLAY screen with the DJ filter, the delay send and scatter on the knobs,
+  a throw into the delay, undo on one button, fill mode, mute scenes, rolls down to 1/32, slides on Drum 1–3.
 - **Timing** (0.1, 0.5): an exact tempo, a shuffle that moves whole steps, no dropped notes as a MIDI
   clock slave, one Note On per hit, every voice starting at its own sample.
 - **Kits**: twelve kits in slots 52–63, most of them for groove techno, with demos
@@ -59,7 +60,7 @@ update file goes back on the same way.
 
 Ready-made update files will come with the checks on the device; until then, build one from source:
 on a Mac, `tools/setup-toolchain.sh` once, then `tools/check.sh`, which writes
-`build/release/LXR_V2_LICHOMAT_0.8.img`. Everything about building, installing, going back and
+`build/release/LXR_V2_LICHOMAT_0.9.img`. Everything about building, installing, going back and
 troubleshooting: [building and installing](docs/building.md).
 
 ## Documentation
