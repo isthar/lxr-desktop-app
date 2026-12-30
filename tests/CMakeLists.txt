@@ -423,6 +423,17 @@ if(TARGET test_voicesplit)
     set_source_files_properties(${VOICE_SPLIT_SOURCES}
         PROPERTIES COMPILE_OPTIONS "-w;-O3;-ffast-math;-freciprocal-math;-fno-sanitize=float-cast-overflow")
 endif()
+# LICHOMAT v0.12: the voices' and the delay's loops against fw 1.7's own lines. voiceloops_fw.c
+# includes the firmware files, as this test needs them in strict IEEE arithmetic, like the
+# emulator's, and the lists above give their files -ffast-math
+seqc_add_test(test_voiceloops IDS voice_loops EXTRA voiceloops_fw.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/wavetable.c)
+if(TARGET test_voiceloops)
+    target_include_directories(test_voiceloops BEFORE PRIVATE stubs)
+    target_include_directories(test_voiceloops SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
+    target_compile_definitions(test_voiceloops PRIVATE _DEFAULT_SOURCE)
+    set_source_files_properties(test_voiceloops.c PROPERTIES COMPILE_OPTIONS "${SEQC_STRICT_FP_OPTIONS}")
+    set_source_files_properties(voiceloops_fw.c PROPERTIES COMPILE_OPTIONS "-w;-O2;${SEQC_STRICT_FP_OPTIONS}")
+endif()
 seqc_add_test(test_mixseg    IDS mixer_segments)  # v0.5 Task 7 the mixer's segments
 if(TARGET test_mixseg)
     target_include_directories(test_mixseg BEFORE PRIVATE stubs)

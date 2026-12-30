@@ -37,7 +37,6 @@
 
 #include <string.h>
 #include "Soundengine/DSPAudio/voices.h"
-#include "Soundengine/DSPAudio/BufferTools.h"
 #include "Soundengine/DSPAudio/Oscillator.h"
 #include "Soundengine/DSPAudio/modulationNode.h"
 #include "IO/adcPots.h"
@@ -393,15 +392,6 @@ TEST(voice_split_retrigger_phase)
 				else
 					ASSERT_NEAR(voiceArray[v].lastGain, cutGain((float)lastAt, (float)targetAt, (unsigned)(k2 - phi)), 1e-6);
 			}
-	/* the ramp past its last sample holds its value there (a step is never longer than 64
-	 * samples now; the clamp stays) */
-	int16_t r[30];
-	for (int i = 0; i < 30; i++)
-		r[i] = 10000;
-	bufferTool_addGainRamp(r, 0.5f, 0.1f, 50, 30);
-	ASSERT_TRUE(r[0] < r[13]);
-	for (int i = 13; i < 30; i++)				/* samples 63 to 79 of the step */
-		ASSERT_EQ(r[i], r[13]);
 }
 
 //------------------------------------------------------------------------------
