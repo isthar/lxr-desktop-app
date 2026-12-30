@@ -41,10 +41,11 @@ static long wrongSide;
 static int lastActive;			/* the last block the reverb was computed in */
 
 typedef struct { int at; enum { VOID, CUT, DJ, MIX } what; int v; } Move;
-enum { TAIL, BEAT, KICK, RUMBLE, BUS };
+enum { TAIL, BEAT, KICK, RUMBLE, BUS, BED, HUM };
 
 /** the main output's left side over BLOCKS blocks. TAIL: 1.2 s of 300 Hz into the kit's reverb, then nothing
- * at all but its tail; BEAT: a kick, a hat and a stab; KICK: the kick on a noise that goes on; RUMBLE: the kick is in
+ * at all but its tail; BEAT: a kick, a hat and a stab; KICK: the kick on a noise that goes on; BED: and on a low
+ * note that hums on, HUM: without the kick; RUMBLE: the kick is in
  * the kit's reverb, and a hat off the beat on the output; BUS: a stab in the bus and nothing beside it */
 static void play(int16_t *to, int sound, int kitLevel, const Move *m, int moves)
 {
@@ -93,6 +94,9 @@ static void play(int16_t *to, int sound, int kitLevel, const Move *m, int moves)
 				y = 0.3 * exp(-12 * t) * sin(2 * PI * 300 * n / FS);
 			else if (sound == KICK)
 				x = 0.6 * exp(-9 * t) * sin(2 * PI * 50 * t) + 0.05 * ((rnd >> 16) / 32768.0 - 1);
+			else if (sound == BED || sound == HUM)
+				x = ((sound == BED) ? 0.5 * exp(-9 * t) * sin(2 * PI * 50 * t) : 0) + 0.3 * sin(2 * PI * 62 * n / FS)
+						+ 0.05 * ((rnd >> 16) / 32768.0 - 1);
 			else if (k >= 0 && k < 800)
 				y = 0.3 * sin(2 * PI * 300 * n / FS);
 			direct[2 * i] = direct[2 * i + 1] = (int16_t)(k < 0 ? 0 : 32767 * mix * x);
@@ -291,12 +295,12 @@ TEST(VO7_at_0_it_is_gone_and_the_reverb_rests)
 	ASSERT_TRUE(memcmp(&out[2500 * N], &plain[2500 * N], 2000 * N * sizeof *out) == 0);
 }
 
-TEST(VO8_it_breathes_with_the_kick)
+/** how far the space is down just after each kick against just before the next, dB */
+static double deep(int sound)
 {
-	/* a steady noise and a kick each half second: what is added just after the kick, and before the next */
 	double under = 0, over = 0;
-	PLAY(plain, KICK, 0, { 0, MIX, 1 });
-	PLAY(out, KICK, 0, { 10, VOID, 80 });
+	PLAY(plain, sound, 0, { 0, MIX, 1 });
+	PLAY(out, sound, 0, { 10, VOID, 80 });
 	for (int beat = 4; beat < 13; beat++) {			/* a kick each 344.8 blocks, from block 0 on less 9000 */
 		const int at = (int)((beat + 27) * 22070.0 / N) - 9000 + 1;
 		if (at < 1400 || at + 340 > BLOCKS)
@@ -309,9 +313,16 @@ TEST(VO8_it_breathes_with_the_kick)
 		under += a;
 		over += b;
 	}
-	const double deep = 10 * log10(over / under);
-	printf("the space under the kick is %.1f dB down\n", deep);
-	ASSERT_TRUE(deep > 4);
+	return 10 * log10(over / under);
+}
+
+TEST(VO8_it_breathes_with_the_kick)
+{
+	/* a steady noise and a kick each half second; the kick on a bed of bass too; the bed alone moves nothing */
+	const double kick = deep(KICK), bed = deep(BED), hum = deep(HUM);
+	printf("the space under the kick is %.1f dB down, on a bed %.1f, under the bed alone %.1f\n", kick, bed, hum);
+	ASSERT_TRUE(kick > 4 && bed > 4);
+	ASSERT_TRUE(fabs(hum) < 1);
 }
 
 /** the level under 120 Hz from 0.35 s after a kick on, where the kick itself is over: the room's bottom */

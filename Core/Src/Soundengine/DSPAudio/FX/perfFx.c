@@ -417,10 +417,13 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 	v.fir = fir;
 	v.mixMs += VOID_SLOW * (ms * (2.f / 1073741824.f) / (float)frames - v.mixMs);
 
-	/* a kick stands out of the bottom's mean; a bass that hums on does not */
+	/* a kick stands out of the bottom's mean, or, over a bed of bass that holds the mean up, most of the way from
+	 * it to the loudest; a bass that hums on does not: there the two are one */
 	v.lowMean += 0.002f * (low - v.lowMean);
 	v.kickMax = fmaxf(fmaxf(low, v.kickMax * 0.9998f), 650.f);
-	const float hit = clamp01(1.6f * (low - 1.5f * v.lowMean) / v.kickMax);
+	const float over = low - v.lowMean, reach = v.kickMax - v.lowMean;
+	const float bed = clamp01(5.f * reach / v.kickMax - 0.5f) * (1.6f * over / fmaxf(reach, 1.f) - 0.64f);
+	const float hit = clamp01(fmaxf(1.6f * (over - 0.5f * v.lowMean) / v.kickMax, bed));
 	if(hit > 0.5f) v.since = 0; else g_count(&v.since);
 	const float rest = (v.since > BLOCKS(560.f)) ? VOID_REST : 0.f;
 	if(hit > v.duck)
