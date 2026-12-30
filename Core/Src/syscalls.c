@@ -182,3 +182,66 @@ int _execve(char *name, char **argv, char **env)
 	errno = ENOMEM;
 	return -1;
 }
+
+/* LICHOMAT v0.12: newlib-nano's memset() and memcpy() go byte by byte; the effects' buffers are cleared and copied in
+ * every audio block. Words here, from ITCM; the attribute keeps GCC from making calls of themselves out of the loops */
+#include <stddef.h>
+#include <stdint.h>
+#define FASTMEM __attribute__((section(".itcm_text"), used, optimize("no-tree-loop-distribute-patterns")))
+typedef uint32_t __attribute__((may_alias)) fastmem_word;
+
+FASTMEM void *memset(void *dst, int value, size_t n)
+{
+	uint8_t *d = dst;
+	const uint8_t v = (uint8_t)value;
+	while(n && ((uintptr_t)d & 3u))
+	{
+		*d++ = v;
+		n--;
+	}
+	const uint32_t w = v * 0x01010101u;
+	fastmem_word *p = (fastmem_word *)d;
+	for(; n >= 16u; n -= 16u, p += 4)
+	{
+		p[0] = w;
+		p[1] = w;
+		p[2] = w;
+		p[3] = w;
+	}
+	for(; n >= 4u; n -= 4u)
+		*p++ = w;
+	for(d = (uint8_t *)p; n; n--)
+		*d++ = v;
+	return dst;
+}
+
+FASTMEM void *memcpy(void *restrict dst, const void *restrict src, size_t n)
+{
+	uint8_t *d = dst;
+	const uint8_t *s = src;
+	if((((uintptr_t)d ^ (uintptr_t)s) & 3u) == 0)
+	{
+		while(n && ((uintptr_t)d & 3u))
+		{
+			*d++ = *s++;
+			n--;
+		}
+		fastmem_word *p = (fastmem_word *)d;
+		const fastmem_word *q = (const fastmem_word *)s;
+		for(; n >= 16u; n -= 16u, p += 4, q += 4)
+		{
+			const uint32_t a = q[0], b = q[1], c = q[2], e = q[3];
+			p[0] = a;
+			p[1] = b;
+			p[2] = c;
+			p[3] = e;
+		}
+		for(; n >= 4u; n -= 4u)
+			*p++ = *q++;
+		d = (uint8_t *)p;
+		s = (const uint8_t *)q;
+	}
+	for(; n; n--)
+		*d++ = *s++;
+	return dst;
+}

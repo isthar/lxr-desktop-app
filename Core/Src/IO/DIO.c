@@ -15,6 +15,7 @@
 
 #include "IO/DIO.h"
 #include "buttonHandler.h"
+#include "Soundengine/Soundengine.h"	//LICHOMAT v0.12
 SPI_HandleTypeDef *spi1;
 //SPI_HandleTypeDef hspi1;
 
@@ -69,6 +70,14 @@ void dio_init(SPI_HandleTypeDef* _hspi1)
 }
 
 
+//LICHOMAT v0.12: a byte takes 19 us, the ten of a scan 190 us = 13 % of an audio block, and a block asked for
+//meanwhile had to wait for the rest: it is rendered between two bytes. The registers do not mind the pause
+static void dio_betweenBytes(void)
+{
+	if(soundengine_blockPending())
+		soundengine_process();
+}
+
 void dio_process()
 {
 
@@ -79,12 +88,20 @@ void dio_process()
 	DIO_LD_GPIO_Port->BSRR = DIO_LD_Pin<<16; //reset LD pin
 	DIO_LD_GPIO_Port->BSRR = DIO_LD_Pin; //set LD pin
 
-	HAL_SPI_Receive(spi1, din_inputData, NUM_INPUTS/8, 100);
+	for(uint8_t i = 0; i < NUM_INPUTS/8; i++)
+	{
+		HAL_SPI_Receive(spi1, &din_inputData[i], 1, 100);
+		dio_betweenBytes();
+	}
 
 	//write data 595
 	DIO_LD_GPIO_Port->BSRR = DIO_LD_Pin<<16; //reset LD pin
 	//HAL_SPI_TransmitReceive(&hspi1, dout_outputData, din_inputData, NUM_INPUTS/8, 100);
-	HAL_SPI_Transmit(spi1, dout_outputData, NUM_OUTS/8, 100);
+	for(uint8_t i = 0; i < NUM_OUTS/8; i++)
+	{
+		HAL_SPI_Transmit(spi1, &dout_outputData[i], 1, 100);
+		dio_betweenBytes();
+	}
 	DIO_LD_GPIO_Port->BSRR = DIO_LD_Pin; //set LD pin
 
 

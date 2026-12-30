@@ -50,6 +50,13 @@ void cpuMeter_begin(uint32_t now);
  * is the kit load, not audio work. Returns 1 if this call published a reading. */
 uint8_t cpuMeter_end(uint32_t now, uint8_t blockRendered);
 //------------------------------------------------------------------------------
+/** LICHOMAT v0.12: the block just rendered came too late: the DMA was already playing it */
+void cpuMeter_noteLate(void);
+/** the late blocks since power-on */
+uint32_t cpuMeter_lateBlocks(void);
+/** the load of the last block counted, in percent, clamped to CPUMETER_MAX_PCT; for the render's context */
+uint16_t cpuMeter_blockPct(void);
+//------------------------------------------------------------------------------
 /** set the event queue counters of the latest reading */
 void cpuMeter_setQueueStats(uint16_t queueMax, uint32_t queueOverflow);
 //------------------------------------------------------------------------------

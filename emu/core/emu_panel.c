@@ -47,6 +47,7 @@ static struct
 	unsigned runHead, runCount;
 	int angle[4], target[4];					/* knob angles in degrees */
 	uint8_t leds[5];							/* the latched LED bytes */
+	uint8_t rx, tx;								/* the next byte of the scan in, out (v0.12: a call per byte) */
 	uint64_t seen;								/* LEDs on since the last snapshot */
 } emu_panel;
 
@@ -103,8 +104,13 @@ HAL_StatusTypeDef HAL_SPI_Receive(SPI_HandleTypeDef *hspi, uint8_t *pData, uint1
 {
 	(void)hspi;
 	(void)Timeout;
-	emu_panelScan();
-	memcpy(pData, emu_panel.bytes, Size < 5u ? Size : 5u);
+	for (uint16_t i = 0; i < Size; i++)
+	{
+		if (!emu_panel.rx)
+			emu_panelScan();
+		pData[i] = emu_panel.bytes[emu_panel.rx];
+		emu_panel.rx = (uint8_t)((emu_panel.rx + 1u) % 5u);
+	}
 	return HAL_OK;
 }
 
@@ -280,7 +286,11 @@ HAL_StatusTypeDef HAL_SPI_Transmit(SPI_HandleTypeDef *hspi, uint8_t *pData, uint
 {
 	(void)hspi;
 	(void)Timeout;
-	memcpy(emu_panel.leds, pData, Size < 5u ? Size : 5u);
+	for (uint16_t i = 0; i < Size; i++)
+	{
+		emu_panel.leds[emu_panel.tx] = pData[i];
+		emu_panel.tx = (uint8_t)((emu_panel.tx + 1u) % 5u);
+	}
 	emu_panel.seen |= emu_ledMask();
 	return HAL_OK;
 }

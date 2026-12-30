@@ -26,6 +26,8 @@ static uint32_t cpuMeter_windowBlocks;
 static uint64_t cpuMeter_windowPeak;			/* highest block load of this second, % */
 
 static volatile cpuMeter_reading_t cpuMeter_reading;	/* the latest reading */
+static uint16_t cpuMeter_lastPct;			/* the last block's load, % */
+static uint32_t cpuMeter_late;				/* blocks that came too late */
 
 //------------------------------------------------------------------------------
 static uint16_t cpuMeter_clamp(uint64_t pct)
@@ -61,6 +63,7 @@ uint8_t cpuMeter_end(uint32_t now, uint8_t blockRendered)
 		return 0;
 
 	const uint64_t pct = cpuMeter_blockCycles * 100u / CPUMETER_BLOCK_CYCLES;
+	cpuMeter_lastPct = cpuMeter_clamp(pct);
 	if(!cpuMeter_windowOpen)
 	{
 		cpuMeter_windowOpen = 1;
@@ -85,6 +88,10 @@ uint8_t cpuMeter_end(uint32_t now, uint8_t blockRendered)
 	return 1;
 }
 //------------------------------------------------------------------------------
+void cpuMeter_noteLate(void) { cpuMeter_late++; }
+uint32_t cpuMeter_lateBlocks(void) { return cpuMeter_late; }
+uint16_t cpuMeter_blockPct(void) { return cpuMeter_lastPct; }
+//------------------------------------------------------------------------------
 void cpuMeter_setQueueStats(uint16_t queueMax, uint32_t queueOverflow)
 {
 	cpuMeter_reading.queueMax = queueMax;
@@ -107,6 +114,8 @@ void cpuMeter_reset(void)
 	cpuMeter_depth = 0;
 	cpuMeter_nested = 0;
 	cpuMeter_blockCycles = 0;
+	cpuMeter_lastPct = 0;
+	cpuMeter_late = 0;
 	cpuMeter_windowOpen = 0;
 	cpuMeter_windowStart = 0;
 	cpuMeter_windowCycles = 0;

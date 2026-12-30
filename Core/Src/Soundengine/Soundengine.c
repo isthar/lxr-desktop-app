@@ -22,14 +22,22 @@
 
 uint8_t soundengine_calcNextSampleBlock()
 {
-	if(bCurrentSampleValid!= SAMPLE_VALID)
+	//LICHOMAT v0.12: the request is taken before the render, not cleared after it: the one the DMA posts while a
+	//render runs late was lost, and that half of the buffer then played the same 1.45 ms over and over
+	const uint32_t primask = __get_PRIMASK();
+	__disable_irq();
+	const uint8_t half = bCurrentSampleValid;
+	bCurrentSampleValid = SAMPLE_VALID;
+	__set_PRIMASK(primask);
+	if(half != SAMPLE_VALID)
 	{
 	#if USE_DAC2
-		mixer_calcNextSampleBlock((int16_t*)&dma_buffer[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)],(int16_t*)&dma_buffer2[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)]);
+		mixer_calcNextSampleBlock((int16_t*)&dma_buffer[half*(OUTPUT_DMA_SIZE*2)],(int16_t*)&dma_buffer2[half*(OUTPUT_DMA_SIZE*2)]);
 	#else
-		mixer_calcNextSampleBlock(&dma_buffer[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)],&dma_buffer2[(1-bCurrentSampleValid)*(OUTPUT_DMA_SIZE*2)]);
+		mixer_calcNextSampleBlock(&dma_buffer[half*(OUTPUT_DMA_SIZE*2)],&dma_buffer2[(1-half)*(OUTPUT_DMA_SIZE*2)]);
 	#endif
-		bCurrentSampleValid = SAMPLE_VALID;
+		if(bCurrentSampleValid != SAMPLE_VALID)
+			cpuMeter_noteLate();	//the DMA already plays this half
 
 		return 1;
 	}

@@ -200,3 +200,19 @@ TEST(cpumeter_queue_stats)
 }
 
 TEST_MAIN()
+
+/* v0.12: what the effects' guard looks at: the last block's load, and the blocks that came too late */
+TEST(cpumeter_last_block_and_late_blocks)
+{
+	cpuMeter_reset();
+	uint32_t t = 0;
+	ASSERT_EQ(cpuMeter_blockPct(), 0);
+	block(&t, PCT80);
+	ASSERT_EQ(cpuMeter_blockPct(), 80);
+	block(&t, PCT20);
+	ASSERT_EQ(cpuMeter_blockPct(), 20);
+	ASSERT_EQ(cpuMeter_lateBlocks(), 0);
+	cpuMeter_noteLate();
+	cpuMeter_noteLate();
+	ASSERT_EQ(cpuMeter_lateBlocks(), 2);
+}
