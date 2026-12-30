@@ -18,6 +18,43 @@
 #include <stdint.h>
 #include "stm32f7xx_hal.h"
 #include "Soundengine/DSPAudio/mixer.h"
+#include "Soundengine/DSPAudio/ordered.h"
+#include "Soundengine/config.h"
+
+/** LICHOMAT v0.12: n samples of data with the two gains onto the interleaved stereo pairs of out,
+ *  saturated. Three samples are in the pipeline at once (ordered.h): the reads run two ahead, and stay on the last one */
+IN_ITCM_RAM __attribute__((noinline)) DSP_ORDERED static void mixer_addStereo(int16_t *out, const float panL, const float panR, const int16_t *data, const uint8_t n)
+{
+	if(n == 0) return;
+	const int16_t* const last = data + n - 1;
+	int32_t* pair = (int32_t*)out;
+	int32_t* const end = pair + n;
+	float f0 = *data;
+	data += (data != last);
+	dsp_word_t l1 = dsp_trunc(f0*panL);
+	int32_t r2 = dsp_store(dsp_trunc(f0*panR));
+	f0 = *data;
+	data += (data != last);
+	float right0 = f0*panR;
+	float left0 = f0*panL;
+	do
+	{
+		const int32_t l2 = dsp_store(l1);
+		const int32_t d0 = *data;
+		const dsp_word_t r1 = dsp_trunc(right0);
+		data += (data != last);
+		const dsp_word_t w0 = dsp_load(d0);
+		const int32_t y = *pair;
+		l1 = dsp_trunc(left0);
+		f0 = dsp_float(w0);
+		const int32_t x = __PKHBT(l2, r2, 16);
+		const int32_t z = __QADD16(x, y);
+		r2 = dsp_store(r1);
+		*pair++ = z;
+		right0 = f0*panR;
+		left0 = f0*panL;
+	} while(pair != end);
+}
 
 /** outL/outR out 2 (dma_buffer), outL2/outR2 out 1 (dma_buffer2), fxBuffer the FX bus; interleaved stereo */
 static inline void mixer_addSegment(const uint8_t dest, const float panL, const float panR, const int16_t *data,
@@ -34,31 +71,13 @@ static inline void mixer_addSegment(const uint8_t dest, const float panL, const 
 	switch(dest)
 	{
 	case MIXER_ROUTING_FX_BUS:
-		for(i=0;i<n;i++)
-		{
-			const int32_t y = *((int32_t*)fxBuffer);
-			const int32_t x = __PKHBT( (int16_t)(data[i] * panL), (int16_t)(data[i] * panR), 16);
-			*((int32_t*)fxBuffer) = __QADD16(x, y);
-			fxBuffer += 2;
-		}
+		mixer_addStereo(fxBuffer, panL, panR, data, n);
 		break;
 	case MIXER_ROUTING_DAC1_STEREO:
-		for(i=0;i<n;i++)
-		{
-			const int32_t y = *((int32_t*)outL2);
-			const int32_t x = __PKHBT( (int16_t)(data[i] * panL), (int16_t)(data[i] * panR), 16);
-			*((int32_t*)outL2) = __QADD16(x, y);
-			outL2 += 2;
-		}
+		mixer_addStereo(outL2, panL, panR, data, n);
 		break;
 	case MIXER_ROUTING_DAC2_STEREO:
-		for(i=0;i<n;i++)
-		{
-			const int32_t y = *((int32_t*)outL);
-			const int32_t x = __PKHBT( (int16_t)(data[i] * panL), (int16_t)(data[i] * panR), 16);
-			*((int32_t*)outL) = __QADD16(x, y);
-			outL += 2;
-		}
+		mixer_addStereo(outL, panL, panR, data, n);
 		break;
 	case MIXER_ROUTING_DAC1_L:
 		for(i=0;i<n;i++) { *outL2 = __QADD16(*outL2,data[i]); outL2 += 2; }

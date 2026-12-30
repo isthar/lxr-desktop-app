@@ -30,6 +30,7 @@
 #include "Soundengine/vsched.h"	//LICHOMAT v0.5: sample-accurate triggering (plan v0.5)
 #include "Soundengine/DSPAudio/voices.h"
 #include "Soundengine/DSPAudio/mixerOut.h"
+#include "Soundengine/DSPAudio/ordered.h"	//LICHOMAT v0.12
 
 	uint8_t r2_Available;
 	uint8_t l1_Available;
@@ -63,21 +64,41 @@ void mixer_init()
 	FxBus_init();
 }
 //-----------------------------------------------------------------------
+//LICHOMAT v0.12: the counter and the held sample stay in registers. A rate of 1 (no decimation) takes every
+//sample and leaves the buffer as it is, from the sample on after which the counter stays the same (its first
+//steps can round it)
+IN_ITCM_RAM __attribute__((noinline)) DSP_ORDERED static void mixer_decimate(const uint8_t voiceNr, int16_t* buffer)
+{
+	const float phaseInc = mixer_decimation_rate[voiceNr]*mixer_decimation_rate[6];
+	int16_t* const end = buffer + OUTPUT_DMA_SIZE;
+	float cnt = mixer_decimation_cnt[voiceNr];
+	int32_t held = mixer_voice_samples[voiceNr];
+	if(phaseInc == 1.f)
+	{
+		int32_t taken = held;
+		const float first = dsp_phaseWrap(cnt + phaseInc, (cnt + phaseInc) - 1.f, &taken, buffer[0]);
+		const float second = dsp_phaseWrap(first + phaseInc, (first + phaseInc) - 1.f, &taken, buffer[1]);
+		if((first == second) && (cnt >= 0.f))
+		{
+			mixer_decimation_cnt[voiceNr] = first;
+			mixer_voice_samples[voiceNr] = end[-1];
+			return;
+		}
+	}
+	do
+	{
+		const float up = cnt + phaseInc;
+		const int32_t raw = *buffer;
+		const float down = up - 1.f;
+		cnt = dsp_phaseWrap(up, down, &held, raw);
+		*buffer++ = held;
+	} while(buffer != end);
+	mixer_decimation_cnt[voiceNr] = cnt;
+	mixer_voice_samples[voiceNr] = held;
+}
 IN_ITCM_RAM void mixer_decimateBlock(const uint8_t voiceNr, int16_t* buffer)
 {
-	uint8_t i;
-	float phaseInc = mixer_decimation_rate[voiceNr]*mixer_decimation_rate[6];
-	for(i=0;i<OUTPUT_DMA_SIZE;i++)
-	{
-		mixer_decimation_cnt[voiceNr] += phaseInc;
-		if(mixer_decimation_cnt[voiceNr] >= 1.f)
-		{
-			mixer_decimation_cnt[voiceNr] -= 1.f;
-			mixer_voice_samples[voiceNr] = buffer[i];
-
-		}
-		buffer[i] = mixer_voice_samples[voiceNr];
-	}
+	mixer_decimate(voiceNr, buffer);
 	atmo_duckSense(voiceNr, buffer);	//LICHOMAT v0.4: rumble's follower (plan D40)
 }
 //#pragma GCC push_options

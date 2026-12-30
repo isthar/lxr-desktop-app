@@ -56,6 +56,14 @@ DSP_INLINE uint32_t dsp_above(const float a, const float b)
 	__asm__("vcmpe.f32 %1, %2\n\tvmrs APSR_nzcv, fpscr\n\tite gt\n\tmovgt %0, #1\n\tmovle %0, #0" : "=r"(r) : "t"(a), "t"(b) : "cc");
 	return r;
 }
+/* a phase that passed 1 goes on from phase - 1, and *held takes next; without a branch */
+DSP_INLINE float dsp_phaseWrap(float phase, const float phase1, int32_t* held, const int32_t next)
+{
+	int32_t h = *held;
+	__asm__("vcmpe.f32 %0, %3\n\tvmrs APSR_nzcv, fpscr\n\titt ge\n\tvmovge.f32 %0, %2\n\tmovge %1, %4" : "+t"(phase), "+r"(h) : "t"(phase1), "t"(1.f), "r"(next) : "cc");
+	*held = h;
+	return phase;
+}
 #else
 #define DSP_ORDERED
 #define DSP_INLINE static inline __attribute__((always_inline))
@@ -77,6 +85,12 @@ DSP_INLINE dsp_word_t dsp_truncD(const double a)
 }
 DSP_INLINE float dsp_copy(const float a) { return a; }
 DSP_INLINE uint32_t dsp_above(const float a, const float b) { return a > b; }
+DSP_INLINE float dsp_phaseWrap(const float phase, const float phase1, int32_t* held, const int32_t next)
+{
+	if(!(phase >= 1.f)) return phase;
+	*held = next;
+	return phase1;
+}
 #endif
 
 /* an int as an int16_t stores it: beyond +-32767 it wraps round (LICHOMAT F15) */
