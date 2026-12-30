@@ -14,6 +14,7 @@
 
 #include "Soundengine/DSPAudio/Oscillator.h"
 #include "Soundengine/DSPAudio/f2u32.h"
+#include "Soundengine/DSPAudio/ordered.h"	//LICHOMAT v0.12
 #include "Soundengine/DSPAudio/random.h"
 #include "Soundengine/DSPAudio/Samples.h"
 #include "Soundengine/MIDI/MidiParser.h"
@@ -55,34 +56,157 @@ static __inline uint32_t freq2PhaseIncr32767(const float f)
 	return f2u32_sat((((1024*f)/REAL_FS))*131072) ; //(<<17)
 }
 //-----------------------------------------------------------
-IN_ITCM_RAM void calcSineBlock(OscInfo* osc, int16_t* buf, const uint8_t size ,const float gain)
+//LICHOMAT v0.12: the table oscillators, fw 1.7's arithmetic (integers, and one multiplication by the gain) at a
+//third of its time. The phase and the tables' sizes stay in registers, the interpolation is the upper half of one
+//32 x 32 bit multiplication, and the samples to come are read in the gaps of this one's conversions (ordered.h;
+//the names end in the step of the pipeline a value belongs to). A gain of 1 (the FM oscillators) needs no float.
+//A table's last sample interpolates towards its first one: the sine's own guard sample is the same value.
+//A table has 2^bits samples, from the phase's upper bits; the rest of the phase is the fraction.
+//(d << bits) * frac / 2^32, rounded down, is d * frac / 2^(32 - bits)
+DSP_INLINE int32_t osc_mulHigh(const int32_t a, const uint32_t frac) { return (int32_t)(((int64_t)a*(int32_t)frac)>>32); }
+//-----------------------------------------------------------
+DSP_INLINE void osc_plainBlock(OscInfo* osc, const int16_t* const table, const uint32_t bits, int16_t* buf, const uint8_t size, const float gain)
 {
-	//tablesize 4096 => 0b111111111111 -> 12 bits
-	uint8_t i;
-	for(i=0;i<size;i++)
+	const uint32_t shift = 32 - bits, mask = (1u<<bits) - 1u, fracMask = (1u<<(32 - bits)) - 1u;
+	const uint32_t inc = osc->phaseInc;
+	const int16_t* const end = buf + size;
+	uint32_t phase = osc->phase;
+	osc->phase = phase + size*inc;
+	if(gain == 0.f)
 	{
-		const uint32_t oscPhase = osc->phase;
-		int16_t oscOut;
-
-		const uint32_t index =  oscPhase;
-		uint32_t  itg	= index>>20; // 12 msb as itg index
-
-		#if INTERPOLATE_OSC
-			oscOut = sine_table[itg++];
-
-			//const float frac = (index&0x7ffff)*0.0000019073486328125f;  // 1/0x7ffff = 0.0000019073486328125f
-			//oscOut += frac*(sine_table[itg] - oscOut);
-			//a + t * (b - a);
-			uint32_t frac = index&0xFFFFF;
-			oscOut = oscOut + (int16_t)(((int64_t)(sine_table[itg] - oscOut) * frac)   >>20);
-		#else
-			oscOut = sine_table[itg];
-		#endif
-
-		osc->phase = oscPhase + osc->phaseInc;
-
-		buf[i] = oscOut * gain;
+		memset(buf, 0, size*sizeof(int16_t));
+		return;
 	}
+	uint32_t i0 = phase>>shift;
+	uint32_t frac = phase & fracMask;
+	int32_t a = table[i0];
+	int32_t b = table[(i0 + 1) & mask];
+	phase += inc;
+	if(gain == 1.f)
+	{
+		do
+		{
+			int32_t d1 = b - a;
+			i0 = phase>>shift;
+			d1 *= 1<<bits;
+			uint32_t next = i0 + 1;
+			const int32_t h1 = osc_mulHigh(d1, frac);
+			next &= mask;
+			*buf++ = a + h1;
+			b = table[next];
+			a = table[i0];
+			frac = phase & fracMask;
+			phase += inc;
+		} while(buf != end);
+		return;
+	}
+	float f1 = dsp_float(dsp_load(a + osc_mulHigh((b - a)*(1<<bits), frac)));
+	i0 = phase>>shift;
+	frac = phase & fracMask;
+	a = table[i0];
+	b = table[(i0 + 1) & mask];
+	do
+	{
+		int32_t d1 = b - a;
+		phase += inc;
+		d1 *= 1<<bits;
+		const float g2 = f1*gain;
+		i0 = phase>>shift;
+		const int32_t h1 = osc_mulHigh(d1, frac);
+		frac = phase & fracMask;
+		const dsp_word_t t2 = dsp_trunc(g2);
+		const int32_t o1 = a + h1;
+		const dsp_word_t w1 = dsp_load(o1);
+		uint32_t next = i0 + 1;
+		next &= mask;
+		f1 = dsp_float(w1);
+		a = table[i0];
+		const int32_t out = dsp_store(t2);
+		b = table[next];
+		*buf++ = out;
+	} while(buf != end);
+}
+//-----------------------------------------------------------
+//the phase of a sample is the phase plus the FM signal times its amount, from bit modShift on. Returns the last
+//sample without the gain
+DSP_INLINE int32_t osc_fmBlock(OscInfo* osc, const int16_t* const table, const uint32_t bits, const int16_t* mod, const uint32_t modShift, int16_t* buf, const uint8_t size, const float gain)
+{
+	const uint32_t shift = 32 - bits, mask = (1u<<bits) - 1u, fracMask = (1u<<(32 - bits)) - 1u;
+	const uint32_t inc = osc->phaseInc;
+	const float fmMod = osc->fmMod;
+	const int16_t* const last = mod + size - 1;
+	const int16_t* const end = buf + size;
+	uint32_t phase = osc->phase;
+	osc->phase = phase + size*inc;
+	uint32_t index = phase + (f2u32_sat(*mod*fmMod)<<modShift);
+	uint32_t i1 = index>>shift;
+	int32_t a = table[i1];
+	int32_t h = osc_mulHigh((table[(i1 + 1) & mask] - a)*(1<<bits), index & fracMask);
+	phase += inc;
+	mod += (mod != last);
+	uint32_t mod0 = f2u32_sat(*mod*fmMod);
+	mod += (mod != last);
+	if(gain == 1.f)
+	{
+		do
+		{
+			const int32_t m0 = *mod;
+			*buf++ = a + h;
+			const dsp_word_t w0 = dsp_load(m0);
+			index = phase + (mod0<<modShift);
+			i1 = index>>shift;
+			const float f0 = dsp_float(w0);
+			uint32_t next = i1 + 1;
+			a = table[i1];
+			next &= mask;
+			phase += inc;
+			const float p0 = f0*fmMod;
+			int32_t d1 = table[next];
+			const uint32_t frac = index & fracMask;
+			mod += (mod != last);
+			d1 -= a;
+			const dsp_word_t t0 = dsp_truncU(p0);
+			d1 *= 1<<bits;
+			h = osc_mulHigh(d1, frac);
+			mod0 = dsp_store(t0);
+		} while(buf != end);
+		return end[-1];
+	}
+	int32_t o2;
+	do
+	{
+		const int32_t m0 = *mod;
+		o2 = a + h;
+		const dsp_word_t w2 = dsp_load(o2);
+		index = phase + (mod0<<modShift);
+		const dsp_word_t w0 = dsp_load(m0);
+		i1 = index>>shift;
+		const float f2 = dsp_float(w2);
+		const float f0 = dsp_float(w0);
+		uint32_t next = i1 + 1;
+		a = table[i1];
+		next &= mask;
+		const float g2 = f2*gain;
+		phase += inc;
+		const float p0 = f0*fmMod;
+		int32_t d1 = table[next];
+		const uint32_t frac = index & fracMask;
+		mod += (mod != last);
+		const dsp_word_t t2 = dsp_trunc(g2);
+		d1 -= a;
+		const dsp_word_t t0 = dsp_truncU(p0);
+		d1 *= 1<<bits;
+		h = osc_mulHigh(d1, frac);
+		const int32_t out = dsp_store(t2);
+		*buf++ = out;
+		mod0 = dsp_store(t0);
+	} while(buf != end);
+	return o2;
+}
+//-----------------------------------------------------------
+IN_ITCM_RAM DSP_ORDERED void calcSineBlock(OscInfo* osc, int16_t* buf, const uint8_t size ,const float gain)
+{
+	osc_plainBlock(osc, sine_table, 12, buf, size, gain);
 }
 //-----------------------------------------------------------
 int16_t calcSine(OscInfo* osc)
@@ -109,30 +233,9 @@ int16_t calcSine(OscInfo* osc)
 }
 
 //-----------------------------------------------------------
-IN_ITCM_RAM void calcFmSineBlock(OscInfo* osc, int16_t* modBuffer, int16_t* buf, uint8_t size,const float gain)
+IN_ITCM_RAM DSP_ORDERED void calcFmSineBlock(OscInfo* osc, int16_t* modBuffer, int16_t* buf, uint8_t size,const float gain)
 {
-	uint8_t i;
-	for(i=0;i<size;i++)
-	{
-		const uint32_t oscPhase = osc->phase;
-		int16_t oscOut ;
-
-		const uint32_t index =  oscPhase + ((f2u32_sat(modBuffer[i]*osc->fmMod))<<17);
-		uint32_t  itg	= index>>20;
-
-	#if INTERPOLATE_FM_OSC
-		oscOut = sine_table[itg++];
-		//const float frac	= (index&0x7ffff)*0.0000019073486328125f;
-		//oscOut += frac*(sine_table[itg] - oscOut);
-		uint32_t frac = index&0xFFFFF;
-		oscOut = oscOut + (int16_t)(((int64_t)(sine_table[itg] - oscOut) * frac)   >>20);
-	#else
-		oscOut = sine_table[itg];
-	#endif
-
-		osc->phase = oscPhase + osc->phaseInc;
-		buf[i] =  oscOut * gain;
-	}
+	osc_fmBlock(osc, sine_table, 12, modBuffer, 17, buf, size, gain);
 }
 //-----------------------------------------------------------
 int16_t calcFmSine(OscInfo* osc, OscInfo* modOsc)
@@ -158,33 +261,10 @@ int16_t calcFmSine(OscInfo* osc, OscInfo* modOsc)
 	return oscOut;
 };
 //---------------------------------------------------------------
-IN_ITCM_RAM void calcFmBlock(OscInfo* osc, const int16_t table[][1024], int16_t* modBuffer, int16_t* buf, uint8_t size ,const float gain)
+IN_ITCM_RAM DSP_ORDERED void calcFmBlock(OscInfo* osc, const int16_t table[][1024], int16_t* modBuffer, int16_t* buf, uint8_t size ,const float gain)
 {
-	uint8_t i;
-	for(i=0;i<size;i++)
-	{
-		const uint32_t oscPhase = osc->phase;
-		int16_t oscOut ;
-		const uint32_t index =  oscPhase + ((f2u32_sat(modBuffer[i]*osc->fmMod))<<19);
-
-		uint32_t  itg	= index>>22; //10 bit index, 22 bit fractional part
-
-	#if INTERPOLATE_FM_OSC
-		oscOut = table[osc->tableOffset][itg++];
-		//const float frac	= (index&0x003FFFFF)*2.38418579101562e-07f;
-		//oscOut += frac*(table[osc->tableOffset][itg] - oscOut);
-		uint32_t frac = index & 0x3FFFFF;
-		//LICHOMAT: sample 1023 interpolates towards the row's own sample 0, not table[row][1024] (F9)
-		oscOut = oscOut + (int16_t)(((int64_t)(table[osc->tableOffset][itg & 1023] - oscOut) * frac)   >>22);
-
-	#else
-		oscOut = table[overtoneIndex][itg];
-	#endif
-
-		osc->phase = oscPhase + osc->phaseInc;
-		osc->output = oscOut;
-		buf[i] = oscOut * gain;
-	}
+	//LICHOMAT: sample 1023 interpolates towards the row's own sample 0, not table[row][1024] (F9)
+	osc->output = osc_fmBlock(osc, table[osc->tableOffset], 10, modBuffer, 19, buf, size, gain);
 }
 //-----------------------------------------------------------
 void calcPwmFmBlock(OscInfo* osc, int16_t* modBuffer, int16_t* buf, uint8_t size ,const float gain, const float pwm)
@@ -459,29 +539,10 @@ int16_t calcNextOscSample(OscInfo* osc)
 };
 */
 //---------------------------------------------------------------
-IN_ITCM_RAM void calcWavetableOscBlock(OscInfo* osc, const int16_t table[][1024], int16_t* buf, const uint8_t size ,const float gain)
+IN_ITCM_RAM DSP_ORDERED void calcWavetableOscBlock(OscInfo* osc, const int16_t table[][1024], int16_t* buf, const uint8_t size ,const float gain)
 {
-	uint8_t i;
-	for(i=0;i<size;i++)
-	{
-		const uint32_t oscPhase = osc->phase;
-			int16_t oscOut ;
-			uint32_t  itg	= oscPhase>>22;
-		#if INTERPOLATE_OSC
-			//todo use ldm instead of ldr to load multiple values from memory
-			oscOut = table[osc->tableOffset][itg++];
-			//const float frac = (itg&0x003FFFFF)*2.38418579101562e-07f; //2.38... => 1.f/0x3fffff
-			//oscOut += frac*(table[osc->tableOffset][itg] - oscOut);
-			uint32_t frac = oscPhase & 0x3FFFFF;
-			//LICHOMAT: sample 1023 interpolates towards the row's own sample 0, not table[row][1024] (F9)
-			oscOut = oscOut + (int16_t)(((int64_t)(table[osc->tableOffset][itg & 1023] - oscOut) * frac)   >>22);
-		#else
-			oscOut = table[osc->tableOffset][itg];
-		#endif
-
-			osc->phase = oscPhase + osc->phaseInc;
-			buf[i] = oscOut * gain;
-	}
+	//LICHOMAT: sample 1023 interpolates towards the row's own sample 0, not table[row][1024] (F9)
+	osc_plainBlock(osc, table[osc->tableOffset], 10, buf, size, gain);
 }
 
 //---------------------------------------------------------------
@@ -816,7 +877,7 @@ void osc_calcUserSampleFreq(OscInfo* osc)
  };
 
  //-----------------------------------------------------------
- IN_ITCM_RAM void osc_recalcFreq(OscInfo* osc)
+ /*IN_ITCM_RAM*/ void osc_recalcFreq(OscInfo* osc)
  {
 	 //get fine tune
 	 const float cent = midiParser_calcDetune(osc->midiFreq&0xff);
