@@ -16,6 +16,7 @@
 #include "Soundengine/DSPAudio/FX/Delay.h"
 #include "Soundengine/DSPAudio/FX/fxsync.h"	//LICHOMAT v0.4: fxsync_moved() (plan D38)
 #include "stm32f7xx_hal.h"	//LICHOMAT v0.4: the interrupt mask of Delay_setRangeAndTime()
+#include <math.h>
 
 //LICHOMAT: the word at p, which mono output puts 2 bytes off a 4-byte boundary
 //(&output[pos + 1]). The M7's LDR loads it unaligned, so the device keeps the plain
@@ -29,6 +30,27 @@ static inline __attribute__((always_inline)) int32_t delay_load32(const void *p)
 	const uint16_t *h = (const uint16_t *)p;
 	return (int32_t)((uint32_t)h[0] | ((uint32_t)h[1] << 16));
 #endif
+}
+
+//LICHOMAT v0.12: the tone filter in float. calcOnePole() works in double, but its state is a float and its input
+//an int16_t, so the difference rounds to the same float
+static inline __attribute__((always_inline)) int16_t delay_tone(const float r, float* b, const int16_t in)
+{
+	*b = fmaf(r, (float)in - *b, *b);
+	return *b;
+}
+static inline __attribute__((always_inline)) int16_t delay_toneStep(OnePoleFilter* filter, const int16_t in)
+{
+	float b = filter->b;
+	const int16_t out = delay_tone(filter->r, &b, in);
+	filter->b = b;
+	return out;
+}
+//LICHOMAT v0.12: true while neither a crossfade runs nor a new time waits. Nothing changes that in the block, so
+//its rest needs only the old read pointer
+static inline __attribute__((always_inline)) uint8_t delay_settled(const Delay* d)
+{
+	return (d->interpValue <= 0.f) && !d->timePending;
 }
 
 void Delay_init(Delay* d)
@@ -107,6 +129,48 @@ void Delay_calcBuffer(Delay* d, uint8_t bufferIdx)
 }
 
 
+//LICHOMAT v0.12: Delay_processPingPong() for n samples of a settled delay (n > 0): the same steps, with the
+//pointers and the filters in registers
+static void delay_pingPongSettled(Delay *d, const int16_t *in, int16_t *output, uint16_t n, const uint8_t channels, const float dryWet)
+{
+	const uint32_t halfsize = FX_BUFFER_SIZE>>1;
+	const float frac = d->fracReadOld, feedback = d->feedback;
+	const float r = d->tone.r, r2 = d->tone2.r;
+	float b = d->tone.b, b2 = d->tone2.b;
+	uint32_t read = d->oldRead, write = d->write;
+	do
+	{
+		const uint32_t next = (read + 1) & halfsize;
+		int16_t wet = interpolate_s16((float)FX_BUFFER[read], (float)FX_BUFFER[next], frac)*32767.f;
+		int16_t wet2 = interpolate_s16((float)FX_BUFFER[halfsize + read], (float)FX_BUFFER[halfsize + next], frac)*32767.f;
+		read = next;
+		wet = delay_tone(r, &b, wet);
+		wet2 = delay_tone(r2, &b2, wet2);
+		const int32_t dry = in[0], dry2 = in[1];
+		in += 2;
+
+		const int16_t inL = (channels == 2) ? (int16_t)__SSAT(((dry + dry2) * 23170) >> 15, 16) : dry;	//E7.8
+		int16_t itg = __QADD16(inL, (int16_t)(wet*feedback));
+		float val = itg/32767.f;
+		if(val < -1.f) val = -1.f;
+		FX_BUFFER[halfsize + write] = (__fp16)val;
+		itg = (channels == 2) ? (int16_t)(wet2*feedback) : (int16_t)(__QADD16(dry2, (int16_t)(wet2*feedback)));
+		val = itg/32767.f;
+		if(val < -1.f) val = -1.f;
+		FX_BUFFER[write] = (__fp16)val;
+		write = (write + 1) & halfsize;
+
+		const int32_t x = __PKHBT(__SSAT(dry + __SSAT((wet - dry) * dryWet,16),16), __SSAT(dry2 + __SSAT((wet2 - dry2) * dryWet,16),16), 16);
+		if(channels == 2) *(int32_t*)output = __QADD16(*(int32_t*)output, x);
+		else *(uint16_t*)output = __QADD16(delay_load32(output), x);
+		output += 2;
+	} while(--n);
+	d->oldRead = read;
+	d->write = write;
+	d->tone.b = b;
+	d->tone2.b = b2;
+}
+
 void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* outR, uint16_t size,  uint8_t channels, float dryWet)
 {
 
@@ -123,6 +187,11 @@ void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* o
 
 	for(uint8_t i=0;i<size;i++)
 	{
+		if(delay_settled(d))	//LICHOMAT v0.12
+		{
+			delay_pingPongSettled(d, fxBuffer + i*2, (int16_t*)stereoOut, size - i, channels, dryWet);
+			return;
+		}
 
 		const uint8_t idx1 = i*2;
 		const uint8_t idx2 = i*2+1;
@@ -165,8 +234,8 @@ void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* o
 			}
 
 			//calc tone filter
-			outL = calcOnePole(&d->tone, outL);
-			outR = calcOnePole(&d->tone2, outR);
+			outL = delay_toneStep(&d->tone, outL);
+			outR = delay_toneStep(&d->tone2, outR);
 
 			//-------------
 			//LICHOMAT E7.8: on a stereo destination the send's L+R sum, scaled by 1/sqrt(2), goes into
@@ -219,6 +288,37 @@ void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* o
 	}
 }
 
+//LICHOMAT v0.12: Delay_process() for n samples of a settled delay (n > 0), like delay_pingPongSettled()
+static void delay_settledBlock(Delay *d, const int16_t *in, int16_t *output, uint16_t n, const uint8_t channels, const float dryWet)
+{
+	const float frac = d->fracReadOld, feedback = d->feedback, r = d->tone.r;
+	float b = d->tone.b;
+	uint32_t read = d->oldRead, write = d->write;
+	do
+	{
+		const uint32_t next = (read + 1) & FX_BUFFER_SIZE;
+		int16_t wet = interpolate_s16((float)FX_BUFFER[read], (float)FX_BUFFER[next], frac)*32767.f;
+		read = next;
+		wet = delay_tone(r, &b, wet);
+		const int32_t dry = in[0], dry2 = in[1];
+		in += 2;
+
+		const int16_t itg = __QADD16(__QADD16(dry, dry2), (int16_t)(wet*feedback));
+		float val = itg/32767.f;
+		if(val < -1.f) val = -1.f;
+		FX_BUFFER[write] = (__fp16)val;
+		write = (write + 1) & FX_BUFFER_SIZE;
+
+		const int32_t x = __PKHBT(__SSAT(dry + __SSAT((wet - dry) * dryWet,16),16), __SSAT(dry2 + __SSAT((wet - dry2) * dryWet,16),16), 16);
+		if(channels == 2) *(int32_t*)output = __QADD16(*(int32_t*)output, x);
+		else *(uint16_t*)output = __QADD16(delay_load32(output), x);
+		output += 2;
+	} while(--n);
+	d->oldRead = read;
+	d->write = write;
+	d->tone.b = b;
+}
+
 void Delay_process(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* outR, uint16_t size,  uint8_t channels, float dryWet)
 {
 	//FX_BUFFER[0] = 0;
@@ -229,6 +329,11 @@ void Delay_process(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* outR, uin
 	for(uint8_t i=0;i<size;i++)
 	{
 
+		if(delay_settled(d))	//LICHOMAT v0.12
+		{
+			delay_settledBlock(d, fxBuffer + i*2, (int16_t*)stereoOut, size - i, channels, dryWet);
+			return;
+		}
 		const uint8_t idx1 = i*2;
 		const uint8_t idx2 = i*2+1;
 
@@ -267,7 +372,7 @@ void Delay_process(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* outR, uin
     }
 
     //calc tone filter
-    out = calcOnePole(&d->tone, out);
+    out = delay_toneStep(&d->tone, out);
 
     //-------------
 
