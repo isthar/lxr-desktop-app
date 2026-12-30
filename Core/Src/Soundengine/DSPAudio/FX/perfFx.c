@@ -165,6 +165,7 @@ static float glide(float now, float to)
 
 static const uint8_t g_order[PERFFX_KNOBS] = { PERFFX_VOID, PERFFX_WARP, PERFFX_DIRT, PERFFX_DUB };
 static const uint8_t g_least[PERFFX_KNOBS] = { 4, 3, 4, 4 };	/* no measurement makes an effect cheaper than this */
+#define G_MOST 25u				/* nor dearer: a spike while it faded is not its cost, and would keep it away for good */
 static struct
 {
 	uint32_t late;				/* the meter's count at the last look */
@@ -233,6 +234,8 @@ static void pfx_guard(void)
 		{	/* what it cost: those less the ones without it, rounded up */
 			const uint32_t was = (g.before + G_FADE - 1u) / G_FADE;
 			g.cost[g.went] = (was > mean + g_least[g.went]) ? (uint8_t)(was - mean) : g_least[g.went];
+			if(g.cost[g.went] > G_MOST)
+				g.cost[g.went] = G_MOST;
 			g.sinceLate = UINT16_MAX;	/* the ones on the way do not count again */
 		}
 		return;

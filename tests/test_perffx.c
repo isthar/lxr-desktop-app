@@ -686,4 +686,21 @@ TEST(GU9_the_fade_ends_at_nothing)
 	}
 }
 
+TEST(GU10_a_spike_is_not_its_cost)
+{
+	/* 20 ms far over the block while the void fades, then all is as before: it is back in seconds, not only when
+	 * the hand turns it to 0 */
+	begin(35, 5, 4, 16, 5);
+	play(SECOND, 0);
+	base = 300;
+	play(14, 100);
+	base = 35;
+	play(SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
+	const int from = at;
+	play(8 * SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), 0);
+	printf("the void is back after %.2f s\n", (cameAt[0] % 100000 - from + SECOND) * 0.00145);
+}
+
 TEST_MAIN()
