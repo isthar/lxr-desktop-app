@@ -191,67 +191,11 @@ void HiHat_calcSyncBlock(int16_t* buf, const uint8_t size)
 	//calc transient sample
 	transient_calcBlock(&hatVoice.transGen,mod1,size);
 
-	uint8_t j;
-	if(hatVoice.volumeMod)
-	{
-		hatVoice.combinedVolume = hatVoice.vol * hatVoice.velo * hatVoice.egValueOscVol; ;
-		//const float vol =
-
-#if 1
-			int32_t* x = (int32_t*)buf;
-			int32_t* y = (int32_t*)mod1;
-
-			//add filter to buffer
-			for(uint8_t i=0;i<size/2;i++)
-			{
-				x[i] = __QADD16(x[i],y[i]);
-			}
-
-			for(j=0;j<size;j++)
-			{
-				//add volume
-				buf[j] *=  hatVoice.combinedVolume * calcOnePole( &hatVoice.FaderVolumeFilter, adc_getFaderVolume(5));
-			}
-#else
-		for(j=0;j<size;j++)
-		{
-			//add filter to buffer
-			buf[j] = __QADD16(buf[j],mod1[j]);
-			buf[j] *= vol;
-		}
-#endif
-	}
-	else
-	{
-		hatVoice.combinedVolume = hatVoice.vol * hatVoice.egValueOscVol;
-		//const float vol = hatVoice.combinedVolume ;
-#if 1
-			int32_t* x = (int32_t*)buf;
-			int32_t* y = (int32_t*)mod1;
-
-			//add filter to buffer
-			for(uint8_t i=0;i<size/2;i++)
-			{
-				x[i] = __QADD16(x[i],y[i]);
-			}
-
-			for(j=0;j<size;j++)
-			{
-				//add volume
-				buf[j] *=  hatVoice.combinedVolume * calcOnePole( &hatVoice.FaderVolumeFilter, adc_getFaderVolume(5));
-			}
-#else
-		for(j=0;j<size;j++)
-		{
-			//add filter to buffer
-			buf[j] = __QADD16(buf[j],mod1[j]);
-
-			buf[j] *= vol;
-		}
-#endif
-	}
-
-	calcDistBlock(&hatVoice.distortion,buf,size);
+	//LICHOMAT v0.12: the transient on top, the volume, the fader's smoother and the distortion in one loop
+	//(distortion.c)
+	hatVoice.combinedVolume = calcDistBlockVoice(&hatVoice.distortion, buf, size, 0, mod1, 0.f,
+			hatVoice.vol, hatVoice.egValueOscVol, hatVoice.volumeMod ? hatVoice.velo : 1.f,
+			&hatVoice.FaderVolumeFilter, adc_getFaderVolume(5));
 }
 //---------------------------------------------------
 

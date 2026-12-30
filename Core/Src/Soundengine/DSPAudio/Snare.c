@@ -178,58 +178,10 @@ void Snare_calcSyncBlock(int16_t* buf, const uint8_t size)
 	transient_calcBlock(&snareVoice.transGen,transBuf,size);
 
 
-	uint8_t j;
-	if(snareVoice.volumeMod)
-	{
-		snareVoice.combinedVolume = snareVoice.vol * snareVoice.velo * snareVoice.egValueOscVol ;
-		//const float vol = ;
-
-		for(j=0;j<size;j++)
-		{
-
-#if 1
-			//float fmaf(float a, float b, float c);
-			//result = a × b + c
-			float tmp = fmaf(buf[j], snareVoice.mix, oscBuf[j]);
-			//add transient sample
-			//tmp	= __QADD16(transBuf[j],(int16_t)tmp);
-			tmp	+= transBuf[j];
-			//LICHOMAT: stored as the device stores it, a sample beyond +-32767 wraps round (F15)
-			buf[j] =   f2i16_wrap(snareVoice.combinedVolume  * tmp * calcOnePole( &snareVoice.FaderVolumeFilter, adc_getFaderVolume(3)));
-
-#else
-
-			//add filter to buffer
-			buf[j] *= snareVoice.mix;
-			buf[j] = (__QADD16(buf[j],transBuf[j])); //transBuf here is mod osc
-
-			buf[j] *=  vol;
-#endif
-		}
-	}
-	else
-	{
-		snareVoice.combinedVolume = snareVoice.vol * snareVoice.egValueOscVol;
-		//const float vol = snareVoice.combinedVolume * ;
-
-		for(j=0;j<size;j++)
-		{
-
-#if 1
-			float tmp = fmaf(buf[j], snareVoice.mix, oscBuf[j]);
-			//add transient sample
-			//tmp	= __QADD16(transBuf[j],(int16_t)tmp);
-			tmp	+= transBuf[j];
-			buf[j] =  f2i16_wrap(snareVoice.combinedVolume * tmp * calcOnePole( &snareVoice.FaderVolumeFilter, adc_getFaderVolume(3)));	//LICHOMAT: F15
-#else
-			//add filter to buffer
-			buf[j] *= snareVoice.mix;
-			buf[j] = (__QADD16(buf[j],transBuf[j]));
-			buf[j] *=  vol;
-#endif
-		}
-	}
-
-	calcDistBlock(&snareVoice.distortion,buf,size);
+	//LICHOMAT v0.12: noise * mix + osc + transient, the volume, the fader's smoother and the distortion in one
+	//loop (distortion.c); a sample beyond +-32767 wraps round on the way, as the device stores it (F15)
+	snareVoice.combinedVolume = calcDistBlockVoice(&snareVoice.distortion, buf, size, oscBuf, transBuf, snareVoice.mix,
+			snareVoice.vol, snareVoice.egValueOscVol, snareVoice.volumeMod ? snareVoice.velo : 1.f,
+			&snareVoice.FaderVolumeFilter, adc_getFaderVolume(3));
 }
 //------------------------------------------------------------------------

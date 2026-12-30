@@ -31,9 +31,17 @@ typedef struct DistStruct
 //--------------------------------------------------
 void setDistortionShape(Distortion *dist, float shape);
 //--------------------------------------------------
-void calcDistBlock(const Distortion *dist, int16_t* buf, const uint8_t size);
+/** LICHOMAT v0.12: the end of a drum's block, in fw 1.7's order: the gain ramp from lastGain to gain (over
+ *  OUTPUT_DMA_SIZE samples, buf[0] is its sample first), velo, the distortion with its smoothed drive, the smoothed
+ *  volume times the smoothed fader. size even or not, at least 1. Returns the last sample's volume times fader */
+float calcDistBlockDrum(Distortion *dist, int16_t* buf, const uint8_t size, const uint8_t first,
+		const float lastGain, const float gain, const float velo, OnePoleFilter* volFilter, const float volIn, OnePoleFilter* faderFilter, const float faderIn);
 //--------------------------------------------------
-void calcDistBlockFiltered(Distortion *dist, int16_t* buf, const uint8_t size);
+/** LICHOMAT v0.12: the end of the snare's block (osc: buf * mix + osc + add) or of the cymbal's and the hi-hat's
+ *  (osc 0: buf + add, saturated): vol * envelope * velo, the smoothed fader, the distortion. Returns the volume
+ *  without the fader */
+float calcDistBlockVoice(const Distortion *dist, int16_t* buf, const uint8_t size, const int16_t* osc, const int16_t* add,
+		const float mix, const float vol, const float envelope, const float velo, OnePoleFilter* faderFilter, const float faderIn);
 //--------------------------------------------------
 float distortion_calcSampleFloat(const Distortion *dist, float x);
 //--------------------------------------------------

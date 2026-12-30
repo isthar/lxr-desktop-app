@@ -66,7 +66,7 @@ void Drum_setSlide(const uint8_t voiceNr, const uint8_t mode)
 	else if(mode == DRUM_SLIDE_KEEP) drum_slideKeep |= bit;
 }
 //---------------------------------------------------
-IN_ITCM_RAM void setPan(const uint8_t voiceNr, const uint8_t pan)
+/*IN_ITCM_RAM*/ void setPan(const uint8_t voiceNr, const uint8_t pan)
 {
 	voiceArray[voiceNr].pan = pan;
 }
@@ -327,46 +327,13 @@ IN_ITCM_RAM void calcDrumVoiceSyncBlock(const uint8_t voiceNr, int16_t* buf, con
 	//calc filter block - float processing
 	SVF_calcBlockZDF(&voiceArray[voiceNr].filter,voiceArray[voiceNr].filterType,buf,size);
 
-	//attentuate main OSCs by amp EG
-#ifdef USE_AMP_FILTER
-	bufferTool_multiplyWithFloatBufferDithered(&voiceArray[voiceNr].dither, buf,voiceArray[voiceNr].volEgValueBlock,size);
-#else
-	//bufferTool_addGainInterpolatedDoubleDithered(&voiceArray[voiceNr].dither, buf,voiceArray[voiceNr].ampFilterInput, voiceArray[voiceNr].lastGain, size);
-	//float
-	//LICHOMAT v0.5: this part of the step's ramp; a whole block is fw 1.7's ramp (plan v0.5 P5)
-	bufferTool_addGainRamp(buf,voiceArray[voiceNr].ampFilterInput, voiceArray[voiceNr].lastGain, drum_rampPos[voiceNr], size);
+	//LICHOMAT v0.12: the amp EG, the MIDI velocity, the distortion, the channel volume and the fader in one loop
+	//(distortion.c); v0.5: this part of the step's ramp, a whole block is fw 1.7's ramp (plan v0.5 P5)
+	voiceArray[voiceNr].combinedVolume = calcDistBlockDrum(&voiceArray[voiceNr].distortion, buf, size, drum_rampPos[voiceNr],
+			voiceArray[voiceNr].lastGain, voiceArray[voiceNr].ampFilterInput, voiceArray[voiceNr].volumeMod ? voiceArray[voiceNr].velo : 1.f,
+			&voiceArray[voiceNr].MixerPageFilter[0], voiceArray[voiceNr].vol,
+			&voiceArray[voiceNr].FaderVolumeFilter, adc_getFaderVolume(voiceNr));
 	drum_rampPos[voiceNr] = (uint8_t)(drum_rampPos[voiceNr] + size);
-
-	//buf[i] = dither_process(voiceArray[voiceNr].dither, buf[i]
-#endif
-
-	//MIDI velocity - float processing
-	if(voiceArray[voiceNr].volumeMod)
-	{
-		bufferTool_addGain(buf,voiceArray[voiceNr].velo,size);
-	}
-	//distortion - float processing
-#if (USE_FILTER_DRIVE == 0)
-#if SMOOTH_MIXER_VOL_PAN_DRIVE
-	calcDistBlockFiltered(&voiceArray[voiceNr].distortion,buf,size);
-#else
-	calcDistBlock(&voiceArray[voiceNr].distortion,buf,size);
-#endif
-#endif
-	//channel volume
-	//bufferTool_addGain(buf,voiceArray[voiceNr].combinedVolume  ,size);
-
-	for(int i=0; i< size; i++)
-	{
-#if SMOOTH_MIXER_VOL_PAN_DRIVE
-
-		float mixVol 	= calcOnePole( &voiceArray[voiceNr].MixerPageFilter[0], voiceArray[voiceNr].vol);
-		voiceArray[voiceNr].combinedVolume = mixVol * calcOnePole( &voiceArray[voiceNr].FaderVolumeFilter, adc_getFaderVolume(voiceNr));
-#else
-		voiceArray[voiceNr].combinedVolume = voiceArray[voiceNr].vol * calcOnePole( &voiceArray[voiceNr].FaderVolumeFilter, adc_getFaderVolume(voiceNr));
-#endif
-		buf[i] *= voiceArray[voiceNr].combinedVolume;
-	}
 }
 //---------------------------------------------------
 

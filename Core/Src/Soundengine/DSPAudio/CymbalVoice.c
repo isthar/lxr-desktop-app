@@ -183,66 +183,11 @@ void Cymbal_calcSyncBlock(int16_t* buf, const uint8_t size)
 		//calc transient sample
 		transient_calcBlock(&cymbalVoice.transGen,mod,size);
 
-		uint8_t j;
-		if(cymbalVoice.volumeMod)
-		{
-			cymbalVoice.combinedVolume = cymbalVoice.vol *cymbalVoice.velo *  cymbalVoice.egValueOscVol ;
-			//const float vol = ;
-
-#if 1
-			int32_t* x = (int32_t*)buf;
-			int32_t* y = (int32_t*)mod;
-
-			//add filter to buffer
-			for(uint8_t i=0;i<size/2;i++)
-			{
-				x[i] = __QADD16(x[i],y[i]);
-			}
-
-			for(j=0;j<size;j++)
-			{
-				//add volume
-				buf[j] *=  cymbalVoice.combinedVolume * calcOnePole( &cymbalVoice.FaderVolumeFilter, adc_getFaderVolume(4));
-			}
-#else
-			for(j=0;j<size;j++)
-			{
-				//add filter to buffer
-				buf[j] = (__QADD16(buf[j],mod[j])) ;
-				buf[j] *=  vol;
-			}
-#endif
-		}
-		else
-		{
-			cymbalVoice.combinedVolume = cymbalVoice.vol * cymbalVoice.egValueOscVol;
-			//const float vol = cymbalVoice.combinedVolume ;
-
-#if 1
-			int32_t* x = (int32_t*)buf;
-			int32_t* y = (int32_t*)mod;
-
-			//add filter to buffer
-			for(uint8_t i=0;i<size/2;i++)
-			{
-				x[i] = __QADD16(x[i],y[i]);
-			}
-
-			for(j=0;j<size;j++)
-			{
-				//add volume
-				buf[j] *=  cymbalVoice.combinedVolume * calcOnePole( &cymbalVoice.FaderVolumeFilter, adc_getFaderVolume(4));
-			}
-#else
-			for(j=0;j<size;j++)
-			{
-				//add filter to buffer
-				buf[j] = (__QADD16(buf[j],mod[j])) ;
-				buf[j] *=  vol;
-			}
-#endif
-		}
-		calcDistBlock(&cymbalVoice.distortion,buf,size);
+		//LICHOMAT v0.12: the transient on top, the volume, the fader's smoother and the distortion in one loop
+		//(distortion.c)
+		cymbalVoice.combinedVolume = calcDistBlockVoice(&cymbalVoice.distortion, buf, size, 0, mod, 0.f,
+				cymbalVoice.vol, cymbalVoice.egValueOscVol, cymbalVoice.volumeMod ? cymbalVoice.velo : 1.f,
+				&cymbalVoice.FaderVolumeFilter, adc_getFaderVolume(4));
 }
 //---------------------------------------------------
 
