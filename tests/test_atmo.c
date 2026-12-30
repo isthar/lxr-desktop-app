@@ -20,8 +20,6 @@
 /* plan A7: atmo.c is linked now and defines REVERB_RAM; the stand-ins of what it uses outside
  * the reverb files */
 void djFilter_set(uint8_t pos, uint8_t reso) { (void)pos; (void)reso; }
-void djFilter_kit(float *l, float *r, uint32_t frames, uint8_t fromRest) { (void)l; (void)r; (void)frames; (void)fromRest; }	/* LICHOMAT v0.11 */
-void djFilter_kitEnd(uint8_t pair, float gain) { (void)pair; (void)gain; }
 uint8_t fxBus_delaySync;
 uint8_t activeParameters[NUM_PARAMS];
 
@@ -176,14 +174,14 @@ TEST(RV2_tone_0_leaves_no_offset)
 			seed = seed * 1664525u + 1013904223u;
 			bus[i] = (int16_t)(((int32_t)(seed >> 16) - 32768) / 4);
 		}
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 	}
 	atmo_setParam(PAR_REV_TONE, 0.f);
 	double e = 0.;
 	for(int b = 0; b < 2069; b++)	/* 3 s of silence, the last 0.5 s measured */
 	{
 		memset(bus, 0, sizeof bus);
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 		if(b >= 1724)
 			for(int i = 0; i < 128; i++)
 				e += (double)bus[i] * bus[i];
@@ -248,7 +246,7 @@ TEST(RV2_level_wakes_on_a_clean_buffer)
 	for(int b = 0; b < 7; b++)
 	{
 		memset(bus, 0, sizeof bus);
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 		for(int i = 0; i < 128; i++)
 			ASSERT_EQ(bus[i], 0);
 	}
@@ -262,7 +260,7 @@ TEST(RV2_level_wakes_on_a_clean_buffer)
 	{
 		memset(bus, 0, sizeof bus);
 		if(b == 0) bus[0] = bus[1] = 20000;
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 		for(int i = (b == 0) ? 1 : 0; i < 64; i++)
 		{
 			sumL += abs(bus[2 * i]);
@@ -274,7 +272,7 @@ TEST(RV2_level_wakes_on_a_clean_buffer)
 	atmo_setParam(PAR_REV_LEVEL, 0.f);
 	ASSERT_EQ(atmo_active(), 1);
 	memset(bus, 0, sizeof bus);
-	atmo_process(bus, 64);
+	atmo_process(bus, NULL, NULL, 64);
 	ASSERT_EQ(atmo_active(), 0);
 }
 
@@ -331,11 +329,11 @@ static int rv_stageWakeResidue(uint8_t a, uint8_t b)
 	{
 		for(int i = 0; i < 64; i++, n++)
 			bus[2 * i] = bus[2 * i + 1] = (int16_t)(16384.f * sinf(6.2831853f * 40.f * (float)n / REAL_FS));
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 	}
 	atmo_setParam(PAR_REV_LEVEL, 0.f);
 	memset(bus, 0, sizeof bus);
-	atmo_process(bus, 64);
+	atmo_process(bus, NULL, NULL, 64);
 	if(atmo_active())
 		return 99999;
 	atmo_setParam(PAR_REV_TONE, b / 127.f);
@@ -343,12 +341,12 @@ static int rv_stageWakeResidue(uint8_t a, uint8_t b)
 	for(int k = 0; k < 7 + 345; k++)
 	{
 		memset(bus, 0, sizeof bus);
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 		for(int i = 0; i < 128; i++)
 			top = (abs(bus[i]) > top) ? abs(bus[i]) : top;
 	}
 	atmo_setParam(PAR_REV_LEVEL, 0.f);
-	atmo_process(bus, 64);
+	atmo_process(bus, NULL, NULL, 64);
 	return top;
 }
 
@@ -523,7 +521,7 @@ static int32_t rv_stageWet(uint32_t *seed)
 			*seed = *seed * 1664525u + 1013904223u;
 			bus[i] = dry[i] = (int16_t)(((int32_t)(*seed >> 16) - 32768) / 4);
 		}
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 		for(int i = 0; i < 128; i++)
 			wet += abs(bus[i] - dry[i]);
 	}
@@ -633,7 +631,7 @@ TEST(DK1_ducks_the_wet_across_a_block)
 			seed = seed * 1664525u + 1013904223u;
 			bus[i] = (int16_t)(((int32_t)(seed >> 16) - 32768) / 4);
 		}
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 	}
 	memset(blk, 0, sizeof blk);
 	blk[0] = 16384;	/* peak 0.5: g = 0 */
@@ -644,7 +642,7 @@ TEST(DK1_ducks_the_wet_across_a_block)
 			atmo_duckSense(0, blk);
 		memset(bus, 0, sizeof bus);
 		memset(dry, 0, sizeof dry);
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 		for(int i = 0; i < 128; i++)
 			wet[b] += abs(bus[i] - dry[i]);
 	}
@@ -657,7 +655,7 @@ TEST(DK1_ducks_the_wet_across_a_block)
 	for(int b = 0; b < 2; b++)
 	{
 		memset(bus, 0, sizeof bus);
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 		for(int i = 0; i < 128; i++)
 			back += abs(bus[i]);
 	}
@@ -665,7 +663,7 @@ TEST(DK1_ducks_the_wet_across_a_block)
 	atmo_setParam(PAR_REV_DUCK_SRC, 0.f);
 	atmo_setParam(PAR_REV_LEVEL, 0.f);
 	memset(bus, 0, sizeof bus);
-	atmo_process(bus, 64);
+	atmo_process(bus, NULL, NULL, 64);
 }
 
 /* tracker Q31: the wet level (dB, L and R) of a reverb at the D35 defaults and the given tone, fed
@@ -792,14 +790,14 @@ TEST(RV5_tone_64_after_a_side_leaves_no_offset)
 				seed = seed * 1664525u + 1013904223u;
 				bus[i] = (int16_t)(((int32_t)(seed >> 16) - 32768) / 4);
 			}
-			atmo_process(bus, 64);
+			atmo_process(bus, NULL, NULL, 64);
 		}
 		atmo_setParam(PAR_REV_TONE, 64 / 127.f);
 		double e = 0.;
 		for(int b = 0; b < 2069; b++)	/* 3 s of silence, the last 0.5 s measured */
 		{
 			memset(bus, 0, sizeof bus);
-			atmo_process(bus, 64);
+			atmo_process(bus, NULL, NULL, 64);
 			if(b >= 1724)
 				for(int i = 0; i < 128; i++)
 					e += (double)bus[i] * bus[i];
@@ -808,7 +806,7 @@ TEST(RV5_tone_64_after_a_side_leaves_no_offset)
 		printf("RV5: tone %u -> 64 after noise: bus RMS %.2f LSB after 2.5 s\n", from[k], rms);
 		ASSERT_TRUE(rms < 1.0);
 		atmo_setParam(PAR_REV_LEVEL, 0.f);
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 	}
 }
 
@@ -849,7 +847,7 @@ static double rv_dcAfter(uint8_t tone, uint8_t frozen)
 			memset(bus, 0, sizeof bus);
 		if(frozen && (b == play - 1))
 			atmo_toggleFreeze();
-		atmo_process(bus, 64);
+		atmo_process(bus, NULL, NULL, 64);
 		const uint32_t t = b - play;	/* blocks after the input, when b >= play */
 		for(int i = 0; i < 128; i++)
 		{
@@ -862,7 +860,7 @@ static double rv_dcAfter(uint8_t tone, uint8_t frozen)
 	if(frozen)
 		atmo_toggleFreeze();
 	atmo_setParam(PAR_REV_LEVEL, 0.f);
-	atmo_process(bus, 64);
+	atmo_process(bus, NULL, NULL, 64);
 	double top = -1e9;
 	for(int c = 0; c < 2; c++)
 	{

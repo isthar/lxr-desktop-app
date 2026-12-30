@@ -32,10 +32,11 @@
 /* sets the reverb up on its own buffer; FxBus_init() calls it */
 void atmo_init(void);
 
-/** plan D32: 1 while the reverb stage runs (level > 0, or its gain not yet ramped to 0) */
+/** plan D32: 1 while the reverb stage runs (level > 0, or its gain not yet ramped to 0, or the void on) */
 uint8_t atmo_active(void);
-/** plan D32: adds the reverb's wet L/R x gain to the stereo bus of the slot effect, frames <= 64 */
-void atmo_process(int16_t *bus, uint32_t frames);
+/** plan D32: adds the reverb's wet L/R x gain to the stereo bus of the slot effect, frames <= 64.
+ * LICHOMAT v0.12: out1, out2: the voices beside the bus, which the void hears (perfFx.h) */
+void atmo_process(int16_t *bus, const int16_t *out1, const int16_t *out2, uint32_t frames);
 
 /** plan D40, rumble: the peak follower of voice voiceNr's block of OUTPUT_DMA_SIZE samples (only the
  * chosen source's counts), the wet gain 1 - depth min(1, 2 env), and the follower's value */

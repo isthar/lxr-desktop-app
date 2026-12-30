@@ -140,39 +140,3 @@ void djFilter_process(int16_t *out1, int16_t *out2, uint32_t frames)
 		djf_run(out1, out2, frames, &djf_c, 0);
 	}
 }
-
-/* LICHOMAT v0.11: the kit's reverb while the void has it, left and right, and the side it was on */
-static DjSvfState djf_kitS[2];
-static uint8_t djf_kitMode;
-
-void djFilter_kit(float *l, float *r, uint32_t frames, uint8_t fromRest)
-{
-	float *const ch[2] = { l, r };
-	const uint8_t was = djf_kitMode;
-	djf_kitMode = djf_c.mode;
-	if(fromRest || (was != djf_c.mode))
-		for(uint8_t k = 0; k < 2; k++)
-			djf_kitS[k].ic1 = djf_kitS[k].ic2 = 0.f;
-	if(djf_c.mode == DJF_FLAT)
-		return;
-	const float step = 1.f / (float)frames;
-	const float drive = djf_c.drive, back = (0.8f + 0.4f * drive) / drive;
-	const uint8_t in = !fromRest && (was == DJF_FLAT);	/* the filter comes in: from the dry signal */
-	for(uint8_t k = 0; k < 2; k++)
-		for(uint32_t i = 0; i < frames; i++)
-		{
-			const float x = ch[k][i], y = djf_tick(&djf_kitS[k], &djf_c, djf_push(x, drive, back));
-			ch[k][i] = in ? x + (float)(i + 1) * step * (y - x) : y;
-		}
-}
-
-void djFilter_kitEnd(uint8_t pair, float gain)
-{
-	if((djf_c.mode == DJF_FLAT) || (djf_kitMode != djf_c.mode))
-		return;
-	for(uint8_t k = 0; k < 2; k++)
-	{
-		djf_s[pair + k].ic1 += gain * djf_kitS[k].ic1;
-		djf_s[pair + k].ic2 += gain * djf_kitS[k].ic2;
-	}
-}

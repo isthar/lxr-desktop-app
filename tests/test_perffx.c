@@ -1,7 +1,8 @@
 /*
  * test_perffx.c
  *
- * LICHOMAT v0.10: the macro effects of the PLAY screen (perfFx.c).
+ * LICHOMAT v0.10: the macro effects of the PLAY screen (perfFx.c). LICHOMAT v0.12: GU, the guard that takes
+ * them away when blocks come late, with a stand-in for the CPU meter; the void's sound is in test_void.c.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -20,6 +21,12 @@
 
 #define N 64
 #define FS 44140.0
+
+/* the CPU meter's stand-in: the blocks that came late, and the last one's load */
+static uint32_t lateBlocks;
+static uint16_t load = 10;
+uint32_t cpuMeter_lateBlocks(void) { return lateBlocks; }
+uint16_t cpuMeter_blockPct(void) { return load; }
 
 static int16_t a[2 * N], b[2 * N], a0[2 * N], b0[2 * N];
 static uint32_t rnd = 1;
@@ -165,29 +172,6 @@ static void beat(int k)
 	memcpy(b0, b, sizeof b);
 }
 
-/* a stand-in for the reverb: a low cut, then two sets of three combs of about 1.5 s */
-static float comb[6][2203], lowCut;
-static int combAt[6];
-static void space(void)
-{
-	static const int len[6] = { 1499, 1759, 2039, 1579, 1861, 2203 };
-	float w[2][N] = { { 0 } }, in[N];
-	const float *send = perfFx_voidSend();
-	for(int i = 0; i < N; i++) {
-		lowCut += 0.03f * (send[i] - lowCut);
-		in[i] = send[i] - lowCut;
-	}
-	for(int c = 0; c < 6; c++)
-		for(int i = 0; i < N; i++) {
-			float *p = &comb[c][combAt[c]];
-			w[c / 3][i] += *p;
-			*p = 0.2f * in[i] + 0.82f * *p;
-			combAt[c] = (combAt[c] + 1) % len[c];
-		}
-	if(perfFx_voidActive())
-		perfFx_voidReturn(w[0], w[1], N, 0.f);
-}
-
 static double dryMs, outMs, addMs;
 static int top;
 static int now;
@@ -198,7 +182,6 @@ static void listen(double seconds)
 	double d = 0, o = 0, e = 0;
 	top = 0;
 	for(int k = 0; k < blocks; k++) {
-		space();
 		beat(now++);
 		perfFx_process(a, b, N);
 		if(k < blocks / 2)
@@ -234,27 +217,58 @@ TEST(PF5_the_dirt_comes_from_nothing_and_keeps_the_loudness)
 	ASSERT_TRUE(last > -14);			/* at the end it is really there */
 }
 
-TEST(PF6_the_void_comes_from_nothing_and_goes_to_nothing)
+/** the void's return as a noise of amplitude amp */
+static void wetNoise(double amp)
 {
+	float w[2][N];
+	for(int i = 0; i < N; i++)
+		for(int c = 0; c < 2; c++) {
+			rnd = rnd * 1664525u + 1013904223u;
+			w[c][i] = (float)(amp * ((double)(rnd >> 16) / 32768.0 - 1.0));
+		}
+	perfFx_voidReturn(w[0], w[1], N, 0.f);
+}
+
+TEST(PF6_the_void_only_adds_and_never_clips)
+{
+	int16_t in[2 * N], bus[2 * N] = { 0 };
 	perfFx_drop();
-	memset(comb, 0, sizeof comb);
-	double last = -200;
-	for(int v = 1; v < 128; v += (v < 8) ? 1 : 7) {
-		perfFx_set(PERFFX_VOID, (uint8_t)v);
-		listen(6.0);
-		const double add = dB(addMs, dryMs), level = dB(outMs, dryMs);
-		if(v == 1)
-			ASSERT_TRUE(add < -22);
-		if(v <= 64)				/* a space round the groove, far from full scale */
-			ASSERT_TRUE(level > -0.5 && level < 1.2 && top < 30000);
-		ASSERT_TRUE(level < 4.0);
-		ASSERT_TRUE(v < 3 || add < last + 6);
-		last = add;
+	noise(0);
+	perfFx_process(a, b, N);
+	perfFx_set(PERFFX_VOID, 127);
+	/* a silent room: the mix is itself, bit for bit, at any level */
+	for(int k = 0; k < 300; k++) {
+		noise(32767);
+		perfFx_voidIn(in, bus, a, b, N, 0.f);
+		wetNoise(0);
+		perfFx_process(a, b, N);
+		ASSERT_TRUE(same());
 	}
-	ASSERT_TRUE(last > -3);
-	perfFx_set(PERFFX_VOID, 0);
-	listen(6.0);
-	ASSERT_TRUE(addMs == 0);			/* bit for bit within 3 s */
+	/* a loud one: it goes on the output the mix is on, gives way where the mix is loud, and full scale stays
+	 * full scale, not over it: a sample can only come nearer to it */
+	long added = 0;
+	for(int k = 0; k < 3000; k++) {
+		noise(32767);
+		if(k % 7 == 0)
+			for(int i = 0; i < 2 * N; i++)
+				a[i] = a0[i] = (i & 8) ? 32767 : -32768;
+		perfFx_voidIn(in, bus, a, b, N, 0.f);
+		wetNoise(k < 1000 ? 0.1 : 4.0);
+		perfFx_process(a, b, N);
+		ASSERT_TRUE(!memcmp(b, b0, sizeof b));
+		for(int i = 0; i < 2 * N; i++) {
+			const double d = a0[i] / 32768.0, room = 32768.0 * (1.0 - d * d);
+			added += a[i] != a0[i];
+			ASSERT_TRUE(fabs((double)a[i] - a0[i]) <= 0.5 * room + 1.0);
+		}
+	}
+	ASSERT_TRUE(added > 100000);
+	perfFx_drop();
+	noise(20000);
+	perfFx_process(a, b, N);
+	noise(20000);
+	perfFx_process(a, b, N);
+	ASSERT_TRUE(same());
 	ASSERT_EQ(perfFx_voidActive(), 0);
 }
 
@@ -285,9 +299,6 @@ static int steepest(perfFx_knob_t knob, int v0, int v1, int blocks)
 TEST(PF7_no_clicks_when_a_knob_moves)
 {
 	/* the sine itself moves by 114 a sample */
-	ASSERT_TRUE(steepest(PERFFX_VOID, 90, 100, 100) < 260);
-	ASSERT_TRUE(steepest(PERFFX_VOID, 100, 90, 100) < 260);
-	ASSERT_TRUE(steepest(PERFFX_VOID, 127, 0, 120) < 400);
 	ASSERT_TRUE(steepest(PERFFX_DIRT, 127, 0, 120) < 1200);
 	ASSERT_TRUE(steepest(PERFFX_DIRT, 0, 127, 120) < 1200);
 }
@@ -329,9 +340,350 @@ TEST(PF9_the_echo_stays_on_its_output)
 		memcpy(a0, a, sizeof a);
 		perfFx_process(a, b, N);
 		for(int i = 0; i < 2 * N; i++)
-			wrong += abs(a[i] - a0[i]) > 1;	/* the way through floats may take the last bit */
+			wrong += a[i] != a0[i];
 	}
 	ASSERT_EQ(wrong, 0);
+}
+
+TEST(PF10_a_cut_line_does_not_come_back)
+{
+	/* an echo at its loudest, cut, and the knob up again at once and a little later: in silence it is silence */
+	for(int wait = 0; wait < 40; wait += 13) {
+		perfFx_drop();
+		perfFx_set(PERFFX_DUB, 127);
+		for(int k = 0; k < 2000; k++) {
+			noise(20000);
+			perfFx_process(a, b, N);
+		}
+		perfFx_drop();
+		noise(0);
+		perfFx_process(a, b, N);
+		for(int k = 0; k < wait; k++) {
+			noise(0);
+			perfFx_process(a, b, N);
+		}
+		perfFx_set(PERFFX_DUB, 100);
+		for(int k = 0; k < 1000; k++) {
+			noise(0);
+			perfFx_process(a, b, N);
+			ASSERT_TRUE(same());
+		}
+	}
+}
+
+/* ---- the guard ---- */
+
+#define BIT(e) (1u << (e))
+#define SECOND 690
+
+static int base, cost[PERFFX_KNOBS];
+static uint8_t was;
+static int fading, at, went[64], cameAt[64], wentN, cameN, lates, firstOff[PERFFX_KNOBS];
+
+/** all four on, the meter as it would be: base and what each effect that is still there costs, a block later */
+static void begin(int b0_, int dub, int warp, int voi, int dirt)
+{
+	base = b0_;
+	cost[PERFFX_DUB] = dub; cost[PERFFX_WARP] = warp; cost[PERFFX_VOID] = voi; cost[PERFFX_DIRT] = dirt;
+	perfFx_drop();
+	load = 10;
+	for(int k = 0; k < 40; k++) {
+		noise(0);
+		perfFx_process(a, b, N);
+	}
+	perfFx_set(PERFFX_DUB, 90);
+	perfFx_set(PERFFX_WARP, 100);
+	perfFx_set(PERFFX_VOID, 60);
+	perfFx_set(PERFFX_DIRT, 70);
+	was = perfFx_guarded();
+	fading = at = wentN = cameN = lates = 0;
+	memset(firstOff, 0, sizeof firstOff);
+}
+
+static void play(int blocks, int lateFrom)
+{
+	for(int k = 0; k < blocks; k++, at++) {
+		int16_t in[2 * N], bus[2 * N] = { 0 };
+		beat(at);
+		if(perfFx_voidActive()) {
+			perfFx_voidIn(in, bus, a, b, N, 0.f);
+			wetNoise(0.1);
+		}
+		else if(!firstOff[PERFFX_VOID])
+			firstOff[PERFFX_VOID] = at;
+		perfFx_process(a, b, N);
+		const uint8_t is = perfFx_guarded();
+		for(int e = 0; e < PERFFX_KNOBS; e++) {
+			if((is & BIT(e)) && !(was & BIT(e))) {
+				if(wentN < 64) went[wentN] = e * 100000 + at;
+				wentN++;
+				fading = 10;
+			}
+			if(!(is & BIT(e)) && (was & BIT(e))) {
+				if(cameN < 64) cameAt[cameN] = e * 100000 + at;
+				cameN++;
+			}
+		}
+		was = is;
+		int sum = base;
+		for(int e = 0; e < PERFFX_KNOBS; e++)
+			if(!(is & BIT(e)) || fading)
+				sum += cost[e];
+		if(fading) fading--;
+		load = (uint16_t)sum;
+		if(lateFrom && sum >= lateFrom) {
+			lateBlocks++;
+			lates++;
+		}
+	}
+}
+
+TEST(GU1_it_leaves_alone_what_fits)
+{
+	/* a mean of 92 with single blocks far over it, and a late block now and then */
+	begin(67, 5, 4, 11, 5);
+	for(int k = 0; k < 60; k++) {
+		play(100, 0);
+		load = 130;
+		if(k % 3 == 0)
+			lateBlocks++;
+	}
+	ASSERT_EQ(perfFx_guarded(), 0);
+	ASSERT_EQ(wentN, 0);
+}
+
+TEST(GU2_two_late_blocks_take_the_void_first)
+{
+	begin(70, 5, 4, 16, 5);
+	play(SECOND, 0);				/* 100 %, but the mean of 16 is over 96: at once */
+	ASSERT_TRUE(wentN >= 1 && went[0] / 100000 == PERFFX_VOID && went[0] % 100000 < 40);
+	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));	/* 84 is enough */
+	/* it was faded in 10 to 20 ms and then is not computed */
+	const int gone = firstOff[PERFFX_VOID] - went[0] % 100000;
+	printf("the void is out %d blocks after\n", gone);
+	ASSERT_TRUE(gone >= 7 && gone <= 14);
+	/* the late blocks alone, under a mean of 96 */
+	begin(65, 5, 4, 16, 5);
+	play(SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), 0);
+	lateBlocks++;
+	play(60, 0);
+	ASSERT_EQ(perfFx_guarded(), 0);
+	lateBlocks++;
+	play(3, 0);
+	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
+	/* and not for blocks that are late for a reason of their own */
+	begin(30, 5, 4, 16, 5);
+	play(SECOND, 0);
+	lateBlocks += 5;
+	play(100, 0);
+	ASSERT_EQ(perfFx_guarded(), 0);
+}
+
+TEST(GU3_one_after_another_until_it_fits)
+{
+	static const int order[] = { PERFFX_VOID, PERFFX_WARP, PERFFX_DIRT, PERFFX_DUB };
+	begin(97, 5, 4, 16, 5);				/* nothing helps: they all go */
+	play(SECOND, 100);
+	ASSERT_EQ(wentN, 4);
+	for(int k = 0; k < 4; k++)
+		ASSERT_EQ(went[k] / 100000, order[k]);
+	printf("all four gone after %.0f ms, %d late blocks\n", (went[3] % 100000 - went[0] % 100000) * 1.45, lates);
+	ASSERT_TRUE(went[3] % 100000 - went[0] % 100000 < 140);
+	/* and nothing of them is left: the mix is itself */
+	play(1, 100);
+	ASSERT_TRUE(same());
+	begin(84, 5, 4, 16, 5);				/* without the void and the warp it is 94 */
+	play(SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID) | BIT(PERFFX_WARP));
+}
+
+TEST(GU4_they_come_back_when_there_is_room)
+{
+	begin(80, 5, 4, 16, 5);				/* 110: the void goes, then 94 stays */
+	play(SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
+	base = 60;					/* 74 + 16 is not under 88 */
+	play(10 * SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
+	base = 56;					/* 70 + 16 is */
+	const int from = at;
+	play(3 * SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), 0);
+	printf("the void is back after %.2f s\n", (cameAt[0] % 100000 - from) * 0.00145);
+	ASSERT_TRUE(cameAt[0] % 100000 - from >= 2 * SECOND - 10);
+	/* the last that went is the first that comes, each after two seconds of its own */
+	begin(97, 5, 4, 16, 5);
+	play(SECOND, 0);
+	base = 40;
+	play(12 * SECOND, 0);
+	ASSERT_EQ(cameN, 4);
+	ASSERT_EQ(cameAt[0] / 100000, PERFFX_DUB);
+	ASSERT_EQ(cameAt[1] / 100000, PERFFX_DIRT);
+	ASSERT_EQ(cameAt[2] / 100000, PERFFX_WARP);
+	ASSERT_EQ(cameAt[3] / 100000, PERFFX_VOID);
+	for(int k = 1; k < 4; k++)
+		ASSERT_TRUE(cameAt[k] % 100000 - cameAt[k - 1] % 100000 >= 2 * SECOND - 10);
+}
+
+TEST(GU5_it_does_not_flap)
+{
+	/* a groove that has room for three seconds and none for one, for two minutes */
+	begin(60, 5, 4, 16, 5);
+	for(int k = 0; k < 30; k++) {
+		base = 56;
+		play(3 * SECOND, 0);
+		base = 78;
+		play(SECOND, 0);
+	}
+	printf("in 2 minutes %d times gone\n", wentN);
+	ASSERT_TRUE(wentN >= 1 && wentN <= 6);
+}
+
+TEST(GU6_the_hand_brings_it_back)
+{
+	begin(80, 5, 4, 16, 5);
+	play(SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
+	base = 60;
+	perfFx_set(PERFFX_VOID, 30);			/* another place on the knob is not enough */
+	play(SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
+	perfFx_set(PERFFX_VOID, 0);
+	play(2, 0);
+	ASSERT_EQ(perfFx_guarded(), 0);
+	perfFx_set(PERFFX_VOID, 30);
+	play(2, 0);
+	ASSERT_EQ(perfFx_voidActive(), 1);
+	/* the drop does the same for all */
+	begin(97, 5, 4, 16, 5);
+	play(SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), 15);
+	perfFx_drop();
+	play(1, 0);
+	ASSERT_EQ(perfFx_guarded(), 0);
+}
+
+TEST(GU7_no_click_when_one_goes_or_comes)
+{
+	/* a 50 Hz sine, one effect at a time, taken away and given back: no step much larger than with it on */
+	for(int e = 0; e < PERFFX_KNOBS; e++) {
+		if(e == PERFFX_VOID)
+			continue;
+		int before = 0, after = 0, last = 0;
+		perfFx_drop();
+		load = 10;
+		perfFx_set((perfFx_knob_t)e, 110);
+		for(int k = 0; k < 6000; k++) {
+			load = (k >= 2000 && k < 2050) ? 99 : 40;
+			sine(50.0);
+			perfFx_process(a, b, N);
+			if(k == 2060)
+				ASSERT_EQ(perfFx_guarded(), BIT(e));
+			if(k == 2080)
+				ASSERT_TRUE(same());
+			for(int i = 0; i < N; i++) {
+				const int step = abs(a[2 * i] - last);
+				last = a[2 * i];
+				if(k < 1000)
+					continue;
+				if(k < 2000) before = step > before ? step : before;
+				else after = step > after ? step : after;
+			}
+		}
+		ASSERT_EQ(perfFx_guarded(), 0);
+		printf("effect %d: the largest step %d, with the guard %d\n", e, before, after);
+		ASSERT_TRUE(after < 1.5 * before + 60);
+	}
+}
+
+TEST(GU8_a_throw_and_a_tail_go_too)
+{
+	/* both are there with the dub knob at 0: 0 there is not the hand that turns it off */
+	for(int tail = 0; tail < 2; tail++) {
+		int flips = 0, last = 0;
+		perfFx_drop();
+		load = 10;
+		for(int k = 0; k < 1500; k++) {
+			noise(9000);
+			perfFx_process(a, b, N);
+		}
+		perfFx_set(PERFFX_DUB, tail ? 120 : 0);
+		perfFx_throw(!tail);
+		for(int k = 0; k < 1000; k++) {
+			noise(9000);
+			perfFx_process(a, b, N);
+		}
+		perfFx_set(PERFFX_DUB, 0);
+		for(int k = 0; k < SECOND; k++) {
+			load = 110;
+			noise(9000);
+			perfFx_process(a, b, N);
+			flips += (perfFx_guarded() != 0) != last;
+			last = perfFx_guarded() != 0;
+			if(k > 40)
+				ASSERT_TRUE(same());
+		}
+		ASSERT_EQ(flips, tail ? 2 : 1);
+		/* and the next throw is a new one */
+		load = 40;
+		perfFx_throw(0);
+		for(int k = 0; k < 40; k++) {
+			noise(9000);
+			perfFx_process(a, b, N);
+		}
+		ASSERT_EQ(perfFx_guarded(), 0);
+		perfFx_throw(1);
+		for(int k = 0; k < SECOND; k++) {
+			noise(9000);
+			perfFx_process(a, b, N);
+		}
+		ASSERT_TRUE(!same());
+		perfFx_throw(0);
+	}
+}
+
+TEST(GU9_the_fade_ends_at_nothing)
+{
+	/* what the effect adds to a sine, at the block after its last: no step from what was left of it */
+	static const uint8_t at[PERFFX_KNOBS] = { 110, 120, 127, 127 };
+	double turn = 0;
+	for(int e = 0; e < PERFFX_KNOBS; e++) {
+		int own = 0, end = -1, last = 0;
+		perfFx_drop();
+		load = 10;
+		for(int k = 0; k < 900; k++) {
+			noise(0);
+			perfFx_process(a, b, N);
+		}
+		perfFx_set((perfFx_knob_t)e, at[e]);
+		for(int k = 0; k < 3100 && end < 0; k++) {
+			load = (k >= 3000) ? 110 : 40;
+			sine(700.0);
+			if(perfFx_voidActive()) {
+				int16_t in[2 * N], bus[2 * N] = { 0 };
+				float w[2][N];
+				perfFx_voidIn(in, bus, a, b, N, 0.f);
+				for(int i = 0; i < N; i++) {
+					w[0][i] = w[1][i] = (float)(0.3 * sin(turn));
+					turn += 2 * 3.14159265358979 * 400.0 / FS;
+				}
+				perfFx_voidReturn(w[0], w[1], N, 0.f);
+			}
+			perfFx_process(a, b, N);
+			const int first = abs(a[0] - a0[0] - last);
+			for(int i = 0; i < N; i++) {
+				const int q = a[2 * i] - a0[2 * i];
+				if(k > 1500 && k < 3000 && abs(q - last) > own)
+					own = abs(q - last);
+				last = q;
+			}
+			if(perfFx_guarded() && same())
+				end = first;
+		}
+		printf("effect %d: its own steps up to %d, the one at its end %d\n", e, own, end);
+		ASSERT_TRUE(own > 100 && end >= 0 && end < own / 20);
+	}
 }
 
 TEST_MAIN()

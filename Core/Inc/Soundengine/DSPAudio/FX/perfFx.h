@@ -7,10 +7,13 @@
  *        a closing band and wow inside the loop; past 3/4 of the knob it feeds itself
  *  warp  a frequency shifter: around the centre off, a little is an endless phaser, a lot is
  *        metal; inside the echo loop every repeat drifts further (left down, right up)
- *  void  the mix falls into the reverb: the send opens, the dry thins out and goes
+ *  void  LICHOMAT v0.12: a dark, slowly moving space behind the mix, which the kick pushes down and
+ *        which swells up into the next one; the mix itself stays as it is, whole and in front
  *  dirt  the mix through a driven stage, the low end kept apart
  *
- * With all four off and the tails gone the module does not touch the samples.
+ * With all four off and the tails gone the module does not touch the samples. LICHOMAT v0.12: and when
+ * blocks come late, or nearly, a guard takes the effects away one after another until the rest fits, so
+ * that an overload is a missing effect and never a broken sound; they come back when there is room.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -36,17 +39,18 @@ void perfFx_drop(void);
 /** both stereo outputs in place, after the DJ filter (v0.11), so the echo and the space ring on while
  * it closes; frames is at most OUTPUT_DMA_SIZE */
 void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames);
+/** LICHOMAT v0.12: the effects the guard has taken away, a bit for each perfFx_knob_t */
+uint8_t perfFx_guarded(void);
 
-/* the void's side of the reverb stage (atmo.c), all in the audio interrupt */
+/* the void's side of the reverb stage (atmo.c), before perfFx_process() in the same block */
 /** whether the void needs the reverb in this block */
 uint8_t perfFx_voidActive(void);
-/** LICHOMAT v0.11: and this is its first block: the kit's reverb leaves the bus in it */
-uint8_t perfFx_voidStarts(void);
-/** the mono send of the last block, OUTPUT_DMA_SIZE samples, full scale 32768 */
-const float *perfFx_voidSend(void);
-/** what is left of the FX bus's own way into the reverb: the send carries it with the rest of the mix */
-float perfFx_voidBusGain(void);
-/** the reverb's output for perfFx_process() of the same block, and the gain the kit gives it */
-void perfFx_voidReturn(const float *wetL, const float *wetR, uint32_t frames, float kitGain);
+/** LICHOMAT v0.12: the reverb's input in[2 * frames]: the voices on both outputs and in the FX bus above the
+ * bass, beside the bus as the kit has it there when its own reverb is on; kit is that one's gain, 0 off */
+void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const int16_t *out2, uint32_t frames, float kit);
+/** the reverb's output, which perfFx_process() adds; kit is how much of it the FX bus takes */
+void perfFx_voidReturn(const float *wetL, const float *wetR, uint32_t frames, float kit);
+/** the reverb's loop gain and whether it is frozen (main loop): how much louder a longer room is */
+void perfFx_voidRoom(float feedback, uint8_t frozen);
 
 #endif /* PERFFX_H_ */

@@ -82,10 +82,5 @@ void djFilter_set(uint8_t pos, uint8_t reso);
 /** filters output 1 and output 2, each an interleaved stereo buffer of frames frames,
  * in place (mixer_calcNextSampleBlock(), after FxBus_process()) */
 void djFilter_process(int16_t *out1, int16_t *out2, uint32_t frames);
-/** LICHOMAT v0.11: the kit's reverb while the void has taken it out of the bus (perfFx.c), after
- * djFilter_process() in the same block: the same filter with a state of its own; fromRest: it starts here */
-void djFilter_kit(float *l, float *r, uint32_t frames, uint8_t fromRest);
-/** and back into the bus of output 1 (pair 0) or 2 (pair 2) with gain: that output's filter goes on from there */
-void djFilter_kitEnd(uint8_t pair, float gain);
 
 #endif /* DJFILTER_H_ */
