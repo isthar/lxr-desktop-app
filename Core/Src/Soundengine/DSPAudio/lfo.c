@@ -112,7 +112,7 @@ void lfo_dispatchNextValue(Lfo* lfo)
 	modNode_updateValue(&lfo->modTarget,val);
 }
 //-------------------------------------------------------------
-IN_ITCM_RAM uint32_t lfo_calcPhaseInc(float freq, uint8_t sync)
+/*IN_ITCM_RAM*/ uint32_t lfo_calcPhaseInc(float freq, uint8_t sync)
 {
 	if(sync==0)//no sync
 	{
@@ -183,7 +183,7 @@ IN_ITCM_RAM uint32_t lfo_calcPhaseInc(float freq, uint8_t sync)
 	return f2u32_sat((lfoSyncfreq / (LFO_SR)) * 0xffffffff);	//LICHOMAT: F16
 }
 //-------------------------------------------------------------
-IN_ITCM_RAM void lfo_setFreq(Lfo *lfo, float f)
+/*IN_ITCM_RAM*/ void lfo_setFreq(Lfo *lfo, float f)
 {
 	//f += 1;
 	//f = f/128.f;
@@ -193,7 +193,7 @@ IN_ITCM_RAM void lfo_setFreq(Lfo *lfo, float f)
 	lfo->phaseInc = lfo_calcPhaseInc(lfo->freq,lfo->sync);
 }
 //-------------------------------------------------------------
-IN_ITCM_RAM void lfo_setSync(Lfo* lfo, uint8_t sync)
+/*IN_ITCM_RAM*/ void lfo_setSync(Lfo* lfo, uint8_t sync)
 {
 	lfo->sync = sync;
 	lfo->phaseInc = lfo_calcPhaseInc(lfo->freq,lfo->sync);

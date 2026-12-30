@@ -74,7 +74,7 @@ void DecayEg_setDecay(DecayEg* eg, uint8_t data2)
 	eg->decay = DecayEg_calcTime(data2);
 }
 //--------------------------------------------------
-IN_ITCM_RAM void DecayEg_setSlope(DecayEg* eg, uint8_t data2)
+/*IN_ITCM_RAM*/ void DecayEg_setSlope(DecayEg* eg, uint8_t data2)
 {
 	float amount 		= ((data2/127.f)-0.5f)*2;
 	// 127 gives the amount 1 and the slope 2/0 = Inf, whose curve is NaN (E4.9); 126
