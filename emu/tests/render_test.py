@@ -1874,7 +1874,9 @@ def V12_scatter(t):
     threes = [[2 * p for p in range(16) if (16 * b + p) % 3 == 0] for b in range(4)]
     check([b[2] for b in got] == [sorted(set(beats + w)) for w in threes], 'three against four: %r' % got)
     got = bars(['sct_gap=20'])
-    check(got == [[beats, back, [0]]] * 4, 'the holes: %r' % got)
+    check(got == [[beats, back, [0, 8, 16]]] * 4, 'the holes: %r' % got)	# beat by beat, the last first
+    got = bars(['sct_gap=60'])
+    check(got == [[beats, back, [0]]] * 4, 'the holes at 60: %r' % got)
 
 @case
 def V11_home(t):

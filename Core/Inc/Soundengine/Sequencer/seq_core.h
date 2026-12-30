@@ -836,8 +836,10 @@ void seqc_setFill(bool on);
  * - TRI: three against four, through the bars: the percussion comes in on every third 16th and
  *   leaves the others, from 25 a hat too, then all hats and cymbals leave them, at last the snare
  *   comes in. The kick, voice 2 and the backbeat stay;
- * - GAP: every beat is eaten from its end back, the bar's last beat first, then from 73 the backbeat
- *   and from 85 the kick, from the bar's end; the kick of the bar's first half stays.
+ * - GAP: every beat is eaten from its end back: its last 16th with hits sinks in every beat at once
+ *   and goes beat by beat, the bar's last first, then the one before it; what the bar has is spread
+ *   over the knob up to 80. From 73 the backbeat goes too, from 85 the kick, from the bar's end; the
+ *   kick of the bar's first half stays.
  * Together: a roll plays through the holes; the holes take the ghosts and the threes; a ghost off
  * the threes steps back, to half at most.
  * The parts go to the tracks that can be heard now: not muted, not silent(), with hits, on the master

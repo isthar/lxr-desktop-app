@@ -1669,6 +1669,7 @@ static void seqc_threes(seqc_look_t *l, seqc_part_t *part, int k, uint32_t b)
 	const uint8_t one = seqc_player(l, seqc_percs, 0);
 	if (one >= SEQC_NUM_TRACKS)
 		return;
+	const int end = (l->use & ~(SEQC_BIT(SCAT_KICK) | SEQC_BIT(1) | SEQC_BIT(one))) ? 72 : 120;	/* alone it has the whole travel */
 	uint8_t two = SCAT_HAT;		/* the closed hat, however soft it is written; a cymbal or the open hat without it */
 	if (!(l->use & ~SEQC_BIT(one) & SEQC_BIT(SCAT_HAT)))
 		two = seqc_player(l, seqc_hats, (uint8_t)~((SEQC_BIT(4) | SEQC_BIT(SCAT_OPEN)) & ~SEQC_BIT(one)));
@@ -1686,7 +1687,7 @@ static void seqc_threes(seqc_look_t *l, seqc_part_t *part, int k, uint32_t b)
 	{
 		int keep = 100;
 		if (t == one)
-			keep = 48 - 48 * (k - 1) / 72;	/* 6 dB down at once: an accent on the threes */
+			keep = 48 - 48 * (k - 1) / end;	/* 6 dB down at once: an accent on the threes */
 		else if (t == two)
 			keep = 100 - 100 * (k - 24) / 64;
 		else if (t >= 4u)
@@ -1696,22 +1697,47 @@ static void seqc_threes(seqc_look_t *l, seqc_part_t *part, int k, uint32_t b)
 	}
 }
 //------------------------------------------------------------------------------
-/** GAP: every beat is eaten from its end, what is written last first, the bar's last beat faster;
- * then the backbeat and the kick by turns, from the bar's end; the kick of its first half stays */
+/** GAP: every beat is eaten from its end, a 16th that has hits at a time: it sinks in every beat at
+ * once and goes in one beat after the other, the bar's last first, which is also eaten faster. The
+ * 16ths the pattern has share the knob up to the kick, so that a kick and a hat fill the travel as
+ * a full bar does. Then the backbeat and the kick by turns, from the bar's end; the kick of its first
+ * half stays */
 static void seqc_holes(seqc_look_t *l, seqc_part_t *part, int k)
 {
 	const int p = l->p;
 	const uint32_t back = SCAT_AT(4) | SCAT_AT(12);
-	uint32_t there = l->w[SCAT_SNARE] & ~back;
-	for (uint8_t t = 1; t < SEQC_NUM_TRACKS; t++)
-		there |= (t != SCAT_SNARE) ? l->w[t] : 0u;
-	const bool keepBack = (there & ~(SCAT_AT(1) - 1u)) != 0;	/* a bar of kick and snare alone has nothing else to give */
+	bool keepBack = false;	/* a bar of kick and backbeat, whatever else there seldom plays, has nothing else to give */
+	for (uint8_t t = 1; t < SEQC_NUM_TRACKS && !keepBack; t++)
+		for (uint32_t w = l->w[t] & ~(SCAT_AT(1) - 1u) & ~((t == SCAT_SNARE) ? back : 0u); w != 0 && !keepBack; )
+		{
+			const int last = 27 - __builtin_clz(w);
+			keepBack = seqc_there(l, t, last);
+			w &= ~SCAT_AT(last);
+		}
 	uint8_t heard = 0;	/* whispers are not counted, or the knob would spend its travel on them */
 	for (uint8_t t = 1; t < SEQC_NUM_TRACKS; t++)
 		if ((l->use & SEQC_BIT(t)) && seqc_loud(l, t) >= SCAT_WHISPER)
 			heard |= SEQC_BIT(t);
-	if (heard == 0)
-		heard = l->use;
+	uint32_t give = 0;	/* the places with something to give before the backbeat and the kick */
+	for (uint8_t whisper = 0; whisper < 2u && give == 0; whisper++)
+	{
+		if (whisper)
+			heard = l->use;		/* there is nothing louder */
+		for (uint8_t t = 1; t < SEQC_NUM_TRACKS; t++)
+			if (heard & SEQC_BIT(t))
+				give |= l->w[t] & ~(SCAT_AT(1) - 1u) & ~((t == SCAT_SNARE && keepBack) ? back : 0u);
+	}
+	static const uint8_t order[4] = { 3, 1, 2, 0 };
+	int stages = 1, beats = 0, turn = 0;	/* the most 16ths a beat gives, the beats that give, this one's turn */
+	for (uint8_t i = 0; i < 4u; i++)
+	{
+		const int n = __builtin_popcount(give & (0xFu << (4 + 4 * order[i])));
+		if (order[i] == p / 4)
+			turn = beats;
+		beats += (n != 0) ? 1 : 0;
+		stages = (n > stages) ? n : stages;
+	}
+	const int wide = 80 / stages, stay = (beats != 0) ? turn * wide / beats : 0;
 	int after = 0;		/* the 16ths after it in the beat with a hit that is likely to play */
 	for (int i = p + 1; i <= (p | 3); i++)
 	{
@@ -1722,14 +1748,16 @@ static void seqc_holes(seqc_look_t *l, seqc_part_t *part, int k)
 	}
 	for (uint8_t t = 0; t < SEQC_NUM_TRACKS; t++)
 	{
-		int start = 1 + after * ((p >= 12) ? 16 : 24);
+		int start = 1 + after * ((p >= 12) ? wide * 2 / 3 : wide), fade = stay;
 		if (t == SCAT_KICK)
 			start = (p >= 12) ? 85 : (p >= 8) ? 109 : 128;
 		else if (t == SCAT_SNARE && keepBack && (back & SCAT_AT(p)))
 			start = (p == 12) ? 73 : 97;
+		if (t == SCAT_KICK || start + fade > 119 || (t == SCAT_SNARE && keepBack && (back & SCAT_AT(p))))
+			fade = 8;
 		if (k < start)
 			continue;
-		const int left = (k - start >= 8) ? 0 : 40 - 5 * (k - start);
+		const int left = (k - start >= fade) ? 0 : 40 - 20 * (k - start) / fade;	/* 8 dB down at once */
 		part[t].keep = (uint8_t)(part[t].keep * left / 100);
 		part[t].add = (uint8_t)(part[t].add * left / 100);
 		if (left == 0)

@@ -9,7 +9,7 @@
  * cost; SC10 to SC13 the landing with empty voices, other tempos, 12 steps, called off; SC14 every
  * knob on the patterns that starve it; SC15 the open hat rings; SC16 mutes and faders; SC17 steps
  * with a chance; SC18 a turn in the middle of a bar; SC19 who wins where; SC20 the added hit itself;
- * SC21 a song.
+ * SC21 a song; SC22 the knobs' whole travel.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -286,7 +286,22 @@ TEST(SC3_what_each_part_plays)
 	for (uint32_t s = 4; s < 64; s += 8)
 		ASSERT_EQ(a.vel[SNARE][s], 127);
 	/* the holes: what is written last in a beat goes first; the backbeat and the kick late */
-	play((const uint8_t[4]){ 0, 0, 0, 9 }, &a);
+	play((const uint8_t[4]){ 0, 0, 0, 1 }, &a);
+	for (uint32_t s = 0; s < 64; s++)
+		if (s % 16 == 15)
+			ASSERT_EQ(a.n[PERC][s], 0);
+		else
+			ASSERT_TRUE((s % 4 == 3) ? (a.vel[PERC][s] <= 51) : (a.vel[PERC][s] == dry.vel[PERC][s]));	/* 8 dB down */
+	/* one beat after the other: the last, then the second, the third, the first */
+	static const uint8_t from[4] = { 16, 6, 11, 1 };
+	for (int beat = 0; beat < 4; beat++)
+		for (int d = 0; d < 2; d++)
+		{
+			play((const uint8_t[4]){ 0, 0, 0, (uint8_t)(from[beat] - 1 + d) }, &a);
+			for (uint32_t bar = 0; bar < 4; bar++)
+				ASSERT_EQ(a.n[PERC][16 * bar + 4 * (uint32_t)beat + 3], (d || !dry.n[PERC][4 * beat + 3]) ? 0 : 1);
+		}
+	play((const uint8_t[4]){ 0, 0, 0, 20 }, &a);
 	for (uint32_t s = 0; s < 64; s++)
 		ASSERT_EQ(a.n[PERC][s], (s % 4 == 3) ? 0 : dry.n[PERC][s]);
 	play((const uint8_t[4]){ 0, 0, 0, 60 }, &a);
@@ -679,6 +694,48 @@ TEST(SC14_no_pattern_starves_a_knob)
 	}
 }
 
+/* how far the bars are from the dry ones: the velocities that differ, of every hit */
+static int distance(const grid_t *wet, const grid_t *plain)
+{
+	int sum = 0;
+	for (uint8_t t = 0; t < 7; t++)
+		for (uint32_t s = 0; s < 64; s++)
+			sum += abs(wet->vel[t][s] - plain->vel[t][s]) + abs(wet->rat[t][s] - plain->rat[t][s]);
+	return sum;
+}
+
+TEST(SC22_the_whole_travel_does_something)
+{
+	/* the sparse patterns above, and one whose kick leaves the second half alone: wherever the knob
+	 * stands, a quarter of its travel on the bars have changed by a 40th of the whole way or more */
+	static const uint8_t none[4] = { 0, 0, 0, 0 };
+	static const pat_t half = { "x.....x.........", NULL, NULL, NULL, NULL, "..x...x...x...x.", NULL };
+	for (size_t i = 0; i <= HARD; i++)
+	{
+		const char *const *p = (i < HARD) ? hard[i].p : half;
+		playHost(host(p), none, &dry);
+		for (uint8_t k = 2; k < 4; k++)		/* tri and gap take away: they could run out of hits */
+		{
+			static int at[128];
+			uint8_t amount[4] = { 0, 0, 0, 0 };
+			for (uint32_t v = 1; v < 128; v++)
+			{
+				amount[k] = (uint8_t)v;
+				playHost(host(p), amount, &a);
+				at[v] = distance(&a, &dry);
+			}
+			/* gap from 64 on: the backbeat and the kick, few and loud, SC3; one or two hits a bar are soon gone */
+			const uint32_t end = (k == SEQC_SCAT_TRI) ? 96 : (i == HARD) ? 32 : (hard[i].p[HAT] || hard[i].p[OPEN]) ? 64 : 0;
+			for (uint32_t v = 1; v < end; v++)
+			{
+				if (40 * abs(at[v + 31] - at[v]) < at[127])
+					printf("%s: knob %u stands still from %u\n", (i < HARD) ? hard[i].name : "no kick late", k, (unsigned)v);
+				ASSERT_TRUE(40 * abs(at[v + 31] - at[v]) >= at[127]);
+			}
+		}
+	}
+}
+
 TEST(SC15_an_added_hat_never_cuts_the_open_one)
 {
 	static const char *open[4] = { "..x...x...x...x.", "...x.......x....", "x.......x.......", "..x..x..x..x..x." };
@@ -774,6 +831,30 @@ TEST(SC17_a_hit_that_did_not_play_does_not_block)
 			if (k == SEQC_SCAT_GHOST)
 				for (uint32_t s = 3; s < 64; s += 4)	/* the ghost, or the written hit: one of them */
 					ASSERT_EQ(a.n[HAT][s], 1);
+		}
+	/* nor does it keep gap waiting: a kick and a backbeat, and a snare that never plays, or a hat too
+	 * soft to count */
+	for (int c = 0; c < 2; c++)
+		for (uint32_t v = 5; v < 80; v += 25)
+		{
+			for (int wet = 0; wet < 2; wet++)
+			{
+				fake_host_t *h = host((const pat_t){ "x...x...x...x...", NULL, NULL, c ? "....x.......x..." : "....x.......x.xx", NULL, c ? "..x...x...x...x." : NULL, NULL });
+				for (uint8_t s = 0; s < 16; s++)
+				{
+					if (s >= 14)
+						fake_setStepData(h, 0, SNARE, s, 127, 60, 0);
+					fake_setStepData(h, 0, HAT, s, 40, 60, 100);
+				}
+				playHost(h, wet ? (const uint8_t[4]){ 0, 0, 0, (uint8_t)v } : none, wet ? &a : &dry);
+			}
+			for (uint32_t bar = 0; bar < 4; bar++)
+			{
+				ASSERT_TRUE(noticed(&a, &dry, bar) > 0);
+				if (c)	/* the soft hats go one by one, as loud ones do */
+					ASSERT_EQ(a.n[HAT][16 * bar + 2] + a.n[HAT][16 * bar + 6] + a.n[HAT][16 * bar + 10] + a.n[HAT][16 * bar + 14],
+							(v == 5) ? 3 : (v == 30) ? 2 : 1);
+			}
 		}
 	/* the chances of the written hits stay the same: scatter draws no numbers of its own */
 	uint32_t draws[2];
