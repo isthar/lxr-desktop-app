@@ -816,6 +816,33 @@ void seqc_skipOnce(uint8_t track, uint8_t step);
  * v0.3 step 8 held in the performance mode turns it on (seq_setFill()). It applies to the step occurrences
  * evaluated from the next call on. Ignored inside a callback, like the other mutating calls */
 void seqc_setFill(bool on);
+//------------------------------------------------------------------------------
+/** v0.9 (plan v0.9 S1): scatter, the tracks in mask play other steps of their own while
+ * level is 1..SEQC_SCAT_LEVELS, 0 is off. Their step index runs on, so they are back in
+ * place when it ends. A setting applies from the next step whose early part is generated
+ * (about one step later); a change makes the tracks anchor again from what plays. Types:
+ * - REP: loops the 8, 4, 2 or 1 steps around the anchor (levels 1-4);
+ * - REV: plays backwards from the anchor in a block of 16, 8, 4 or 2 steps;
+ * - HLF: plays each step 2, 3, 4 or 8 times, through the 16-step block;
+ * - DBL: jumps 2, 3, 4 or 6 steps at a time through the 16-step block;
+ * - GAT: drops the 16ths of the bar but every 4th, every 2nd ... (keeps 3, 2, 1, 1/2 per beat);
+ * - RND: plays the 16-step block in one of four fixed orders, from mild to wild.
+ * The blocks are aligned to the track's steps and never longer than the track. Tracks on
+ * their own grid (tempo not x1) are not scattered. A stop drops the anchors, the setting
+ * stays. Ignored inside a callback, like the other mutating calls */
+enum
+{
+	SEQC_SCAT_REP,
+	SEQC_SCAT_REV,
+	SEQC_SCAT_HLF,
+	SEQC_SCAT_DBL,
+	SEQC_SCAT_GAT,
+	SEQC_SCAT_RND,
+	SEQC_SCAT_TYPES
+};
+#define SEQC_SCAT_LEVELS	4u
+#define SEQC_SCAT_SILENT	0xFFu	/**< internal: the occurrence does not play */
+void seqc_setScatter(uint8_t type, uint8_t level, uint8_t mask);
 
 //------------------------------------------------------------------------------
 // Queries. Pure reads, allowed at any time in the core's context, also inside
