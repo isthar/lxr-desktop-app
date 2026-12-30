@@ -1619,13 +1619,60 @@ static bool seqc_hatRoom(seqc_look_t *l, int p)
 	return t < SEQC_NUM_TRACKS && seqc_loud(l, t) >= SCAT_WHISPER;
 }
 //------------------------------------------------------------------------------
-/** GHOST: quiet 16ths between the hits, the same in every bar, one voice in each. One in every beat
- * from the first step on, a hat; then the snare's around the backbeat, the other off 16ths, the
- * percussion in what is left; at last the percussion joins the off 16ths */
+/** true if track t's hit at place p is one of its loud ones */
+static bool seqc_accent(seqc_look_t *l, uint8_t t, int p)
+{
+	const uint8_t step = (uint8_t)((uint32_t)(l->at[t] + 20 * l->len[t] + p - l->p) % l->len[t]);
+	return seqc_there(l, t, p)
+			&& 3u * (seqc.host.step(seqc.host.ctx, l->pattern, t, step)->volume & 0x7fu) >= 2u * seqc_loud(l, t);
+}
+#define SCAT_PICKUPS 4
+/** the pickups: a drum's soft stroke one 16th before its own accent, where the track is free; the
+ * snare's first, then the percussion's, each from the bar's end; not under the kick, on the beat. Returns how many the bar has and
+ * at place l->p the track and the number of its pickup */
+static uint8_t seqc_pickups(seqc_look_t *l, uint8_t *track, uint8_t *turn)
+{
+	static const uint8_t drums[3] = { SCAT_SNARE, 2, 4 };
+	uint8_t n = 0;
+	*track = SEQC_NUM_TRACKS;
+	for (uint8_t i = 0; i < 3u; i++)
+	{
+		const uint8_t t = drums[i];
+		if (!(l->use & SEQC_BIT(t)) || seqc_loud(l, t) < SCAT_WHISPER)
+			continue;
+		for (int p = 14; p > 0 && n < SCAT_PICKUPS; p--)
+		{
+			if ((p & 3) == 0 || (l->w[t] & (SCAT_AT(p) | SCAT_AT(p + 1))) != SCAT_AT(p + 1) || !seqc_accent(l, t, p + 1))
+				continue;
+			if (p == l->p && *track >= SEQC_NUM_TRACKS)
+			{
+				*track = t;
+				*turn = n;
+			}
+			n++;
+		}
+	}
+	return n;
+}
+//------------------------------------------------------------------------------
+/** GHOST: quiet 16ths between the hits, the same in every bar. One in every beat from the first step
+ * on, a hat; then the drums' pickups into their own accents, over the hat; then the snare's around
+ * the backbeat, the other off 16ths, the percussion in what is left; at last the percussion joins
+ * the off 16ths. But for the pickups there is one voice in each 16th */
 static void seqc_ghosts(seqc_look_t *l, seqc_part_t *part, int k)
 {
-	static const uint8_t snare[16] = { [9] = 17, [6] = 25, [14] = 33 }, other[4] = { 53, 41, 47, 59 };
+	static const uint8_t other[4] = { 53, 41, 47, 59 };
 	const int p = l->p, q = p & 3, beat = p - q;
+	uint8_t up, turn = 0;
+	const uint8_t ups = seqc_pickups(l, &up, &turn);
+	if (up < SEQC_NUM_TRACKS)
+		seqc_give(l, part, up, seqc_level(k, 9 + 8 * turn, 65, 90), 1);
+	/* a snare that has its pickups leaves the other two places to the others until later */
+	const uint8_t late = (uint8_t)((ups > 1u) ? 8u * (ups - 1u) : 0u);
+	uint8_t snare[16] = { 0 };
+	snare[9] = (uint8_t)(17u + late);
+	snare[6] = (uint8_t)(25u + late);
+	snare[14] = (uint8_t)(33u + late);
 	uint8_t t = SEQC_NUM_TRACKS;
 	bool fill = false;
 	if (q & 1)
@@ -1659,7 +1706,7 @@ static void seqc_ghosts(seqc_look_t *l, seqc_part_t *part, int k)
 	const uint8_t not = (uint8_t)(SEQC_BIT(1) | SEQC_BIT(SCAT_SNARE) | SEQC_BIT(SCAT_OPEN) | ((q == 2) ? 0u : SEQC_BIT(SCAT_HAT))
 			| ((t < SEQC_NUM_TRACKS) ? SEQC_BIT(t) : 0u));
 	if ((q == 2 && t >= SEQC_NUM_TRACKS) || (q & 1))
-		seqc_give(l, part, seqc_pick(l, seqc_percs, p, not, false), seqc_level(k, (q == 2) ? 81 - beat : ((q == 1) ? 81 : 97) + beat, 70, 95), 1);
+		seqc_give(l, part, seqc_pick(l, seqc_percs, p, not, false), seqc_level(k, (q == 2) ? 81 - beat : ((q == 1) ? 85 : 89) + 3 * beat, 70, 95), 1);
 }
 //------------------------------------------------------------------------------
 /** TRI: three against four, through the bars of the phrase: the percussion plays every third 16th

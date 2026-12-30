@@ -237,14 +237,16 @@ TEST(SC3_what_each_part_plays)
 		ASSERT_TRUE(a.vel[SNARE][16 * bar + 14] >= 76 && a.vel[SNARE][16 * bar + 14] < 115);
 		ASSERT_EQ(a.vel[SNARE][16 * bar + 4], 127);
 	}
-	/* one voice in each 16th until the percussion joins in from 81 */
+	/* one voice in each 16th until the percussion joins in from 81, and a pickup over it */
 	play((const uint8_t[4]){ 80, 0, 0, 0 }, &a);
 	for (uint32_t s = 0; s < 64; s++)
 	{
 		int added = 0;
 		for (uint8_t t = 0; t < 7; t++)
 			added += a.n[t][s] - dry.n[t][s];
-		ASSERT_TRUE(added <= 1);
+		const bool pickup = (a.n[SNARE][s] > dry.n[SNARE][s] && dry.n[SNARE][(s + 1) % 64])
+				|| (a.n[PERC][s] > dry.n[PERC][s] && dry.n[PERC][(s + 1) % 64]);
+		ASSERT_TRUE(added <= (pickup ? 2 : 1));
 	}
 	/* the roll: 32nds in the last 16th of every beat, by a voice that may */
 	play((const uint8_t[4]){ 0, 5, 0, 0 }, &a);
@@ -1007,6 +1009,48 @@ TEST(SC21_a_song_of_two_patterns)
 							ASSERT_EQ(a.n[t][s], 0);
 				}
 			}
+		}
+}
+
+/* the ghosts lead into the pattern's own accents, one 16th before them: the snare's from 9, the last
+ * of the bar first, then the percussion's; wherever the accents are; never under the kick on a beat,
+ * never before a hit the pattern plays softly */
+TEST(SC23_pickups_follow_the_accents)
+{
+	static const struct { const char *snare, *perc; uint8_t soft; int8_t at[4]; } c[] = {
+		{ "....x.......x...", "................", 99, { 11, 3, -1, -1 } },
+		{ "......x...x.....", "................", 99, { 9, 5, -1, -1 } },
+		{ "....x.......x...", "..x....x........", 99, { 11, 3, 16 + 6, 16 + 1 } },
+		{ "....x.......x...", "................", 4, { 11, -1, -1, -1 } },	/* a soft hit has no pickup */
+		{ ".x.......x......", "................", 99, { -1, -1, -1, -1 } },	/* they would be on 1 and on 9 */
+	};
+	for (size_t i = 0; i < sizeof c / sizeof c[0]; i++)
+		for (uint8_t n = 0; n <= 4; n++)
+		{
+			fake_host_t *h = fake_init();
+			h->logMask = FAKE_LOG_BIT(FAKE_TRIGGER) | FAKE_LOG_BIT(FAKE_STEP_BOUNDARY);
+			on(h, KICK, "x...x...x...x...");
+			on(h, SNARE, c[i].snare);
+			on(h, PERC, c[i].perc);
+			on(h, HAT, "x.x.x.x.x.x.x.x.");
+			if (c[i].soft < 16)
+				for (uint32_t s = c[i].soft; s < 64; s += 16)
+					fake_setStepData(h, 0, SNARE, s, 60, 100, 0);
+			playHost(h, (const uint8_t[4]){ (uint8_t)(n ? 9 + 8 * (n - 1) : 8), 0, 0, 0 }, &a);
+			for (uint32_t bar = 1; bar < 4; bar++)
+				for (uint8_t j = 0; j < 4; j++)
+				{
+					const int at = c[i].at[j];
+					if (at < 0)
+						continue;
+					const uint8_t v = a.vel[(at >= 16) ? PERC : SNARE][16 * bar + (uint32_t)(at & 15)];
+					ASSERT_EQ(v != 0, j < n);
+					ASSERT_TRUE(v == 0 || (v >= 76 && v < 115));
+				}
+			if (c[i].soft < 16)
+				ASSERT_EQ(a.n[SNARE][16 + c[i].soft - 1], 0);
+			if (i == 4 && n == 1)
+				ASSERT_EQ(a.n[SNARE][16] + a.n[SNARE][16 + 8], 0);
 		}
 }
 

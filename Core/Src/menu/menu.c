@@ -2902,9 +2902,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 			p=waveformNames[curParmVal + 1];
 		else
 		{
+			const uint8_t n = (uint8_t)(curParmVal - waveformNames[0][0]);
 			buf[0]='s';
 			buf[2]=' ';
-			numtostru(&buf[1],(uint8_t)(curParmVal - waveformNames[0][0]));
+			numtostru((n > 99) ? buf : &buf[1], n);	//LICHOMAT v0.12: three digits have no room beside the s
 			return;
 		}
 		break;

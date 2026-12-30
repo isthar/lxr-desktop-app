@@ -181,7 +181,8 @@ void Compressor_process(Compressor *c, int16_t *fxBuffer,int16_t* outL, int16_t*
 
 
 			//--- Output transfer ---
-			const int16_t dw = fxBuffer[idx1] + __SSAT((left[i] - fxBuffer[idx1]) * dryWet,16);
+			//LICHOMAT v0.12: the sum is limited too; with make-up gain it wrapped round, a crack
+			const int16_t dw = (int16_t)__SSAT(fxBuffer[idx1] + __SSAT((left[i] - fxBuffer[idx1]) * dryWet,16),16);
 			*outL = __QADD16(*outL, dw);
 			outL += 2;
 		}
