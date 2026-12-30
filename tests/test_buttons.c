@@ -670,4 +670,70 @@ TEST(buttons_perf_shift_tap_keeps_step3_roll_led)
 	ASSERT_EQ(freezeCalls, 0);
 }
 
+//------------------------------------------------------------------------------
+// LICHOMAT v0.9 (plan v0.9 S3, S4): SHIFT + step 4 in the performance mode throws into the delay
+// while step 4 is held; SHIFT + step 8 puts everything back
+//------------------------------------------------------------------------------
+static int throwState = -1, throwCalls, undoCalls, scatterCalls, lastDepth = -1, djfValue = -1;
+void Delay_setThrow(uint8_t on) { throwCalls++; throwState = on; }
+uint8_t seq_undoAll(void) { undoCalls++; return 7; }
+void seq_setScatterMenu(uint8_t sct, uint8_t scd) { (void)sct; scatterCalls++; lastDepth = scd; }
+void atmo_setParam(uint16_t paramNr, float v)
+{
+	if (paramNr == PAR_DJ_FILTER)
+		djfValue = (int)(v * 127.f + 0.5f);
+}
+
+TEST(buttons_perf_shift_step4_throws_while_held)
+{
+	enterPerf();
+	throwCalls = 0;
+	down(BUT_SHIFT);
+	down(BUT_SEQ4);
+	ASSERT_EQ(throwState, 1);
+	ASSERT_EQ(ledValue[LED_STEP4], 1);
+	up(BUT_SHIFT);				/* SHIFT up first: the throw lasts while step 4 is held */
+	ASSERT_EQ(throwState, 1);
+	up(BUT_SEQ4);
+	ASSERT_EQ(throwState, 0);
+	ASSERT_EQ(ledValue[LED_STEP4], 0);
+	ASSERT_EQ(throwCalls, 2);
+	/* SHIFT + step 4 outside the performance mode does not throw */
+	reset();
+	pressWith(BUT_SHIFT, BUT_SEQ4);
+	ASSERT_EQ(throwCalls, 2);
+}
+
+TEST(buttons_perf_shift_step8_undoes)
+{
+	enterPerf();
+	undoCalls = 0;
+	scatterCalls = 0;
+	freezeCalls = 0;
+	fillCalls = 0;
+	activeParameters[PAR_DJ_FILTER] = 20;
+	activeParameters[PAR_SCAT_DEPTH] = 3;
+	activeParameters[PAR_REV_FREEZE] = 1;
+	pressWith(BUT_SHIFT, BUT_SEQ8);
+	ASSERT_EQ(undoCalls, 1);
+	ASSERT_EQ(activeParameters[PAR_DJ_FILTER], 64);
+	ASSERT_EQ(djfValue, 64);
+	ASSERT_EQ(activeParameters[PAR_SCAT_DEPTH], 0);
+	ASSERT_EQ(scatterCalls, 1);
+	ASSERT_EQ(lastDepth, 0);
+	ASSERT_EQ(freezeCalls, 1);		/* the freeze toggled off */
+	ASSERT_EQ(activeParameters[PAR_REV_FREEZE], 0);
+	ASSERT_EQ(fillCalls, 0);		/* not a fill */
+	/* step 8 without SHIFT is still the fill */
+	down(BUT_SEQ8);
+	ASSERT_EQ(fillOn, 1);
+	up(BUT_SEQ8);
+	ASSERT_EQ(fillOn, 0);
+	ASSERT_EQ(undoCalls, 1);
+	/* outside the performance mode SHIFT + step 8 does nothing of this */
+	reset();
+	pressWith(BUT_SHIFT, BUT_SEQ8);
+	ASSERT_EQ(undoCalls, 1);
+}
+
 TEST_MAIN()

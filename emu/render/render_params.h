@@ -338,4 +338,7 @@ static const struct { const char *name; uint16_t par; } render_params[] = {
 	{ "gen_und", PAR_GEN_UND },
 	{ "gen_src", PAR_GEN_SRC },
 	{ "gen_shf", PAR_GEN_SHF },
+	{ "echo_send", PAR_ECHO_SEND },
+	{ "scat_type", PAR_SCAT_TYPE },
+	{ "scat_depth", PAR_SCAT_DEPTH },
 };

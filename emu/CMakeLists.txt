@@ -190,6 +190,12 @@ endfunction()
 emu_render_exe(lichomat-render 0)
 emu_render_exe(lichomat-render-test 1)
 
+# The plugin's project (plugin/CMakeLists.txt, plan E9.2 P-2) takes the device objects and the renderer
+# and stops here: the emulator's tests, the app and the licence gate stay this project's.
+if(LICHOMAT_EMU_DEVICE_ONLY)
+    return()
+endif()
+
 # --- the test harness -------------------------------------------------------------------------
 add_library(emu_test_options INTERFACE)
 target_link_libraries(emu_test_options INTERFACE emu_fw_headers)
@@ -323,8 +329,8 @@ function(emu_render_tests)
 endfunction()
 emu_render_tests(M17_cli_usage M17_cli_info M17_card_errors M17_seed_card M17_t0 M17_defaults M17_wav
     M17_card_copy M17_out_errors M17_script_errors M17_events_din M17_events_usb M17_events_jacks M17_events_panel
-    M17_stereo M17_pattern M17_song M17_bpm M17_param_engine M17_param_refused M17_param_table M17_bars
-    M17_sync_fallback M17_save M17_fault M17_hang)
+    M17_stereo M17_pattern M17_song M17_bpm M17_param_engine M17_param_refused M17_param_targets M17_param_table
+    M17_bars M17_sync_fallback M17_save M17_fault M17_hang)
 emu_render_tests(V02_ui V02_tempo V02_groove V02_conditions V02_files V02_rotation)
 emu_render_tests(V03_rolls V03_slide V03_glide_through_ratchets V03_fill V03_scenes V03_scene_file)
 emu_render_tests(V04_kit_file V04_kit_fw17)
@@ -332,7 +338,7 @@ emu_render_tests(V05_trig_setting V05_onsets_tool V05_onsets V05_midi_in V05_sla
     V05_plocks)
 emu_render_tests(V06_rec_setting V06_ui V06_onsets_ticks V06_card V06_micro V06_template V06_record)
 emu_render_tests(V07_ui V07_screensaver V07_levels V07_capture V08_ui V08_armed V08_vol V08_menu
-    V08_screensaver V08_generator V08_persist)
+    V08_screensaver V08_generator V08_persist V09_perform)
 # fw 1.7 fixes: the long names in edit mode (tracker E4.10)
 emu_render_tests(E410_long_names)
 # fw 1.7 fixes: the ping-pong delay of a centred send (tracker E7.8)
@@ -467,7 +473,7 @@ if(LICHOMAT_EMU_APP)
     target_compile_options(lichomat-emu-dev PRIVATE ${EMU_APP_FLAGS})
     target_link_libraries(lichomat-emu-dev PRIVATE ${EMU_APP_FRAMEWORKS})
     set(EMU_APP_TEST ${Python3_EXECUTABLE} "${EMU_DIR}/tests/app_test.py" --dev $<TARGET_FILE:lichomat-emu-dev>
-        --app $<TARGET_FILE:lichomat-emu> --firmware "${CMAKE_BINARY_DIR}/m19/firmware.txt"
+        --app $<TARGET_FILE:lichomat-emu> --shot $<TARGET_FILE:lichomat-emu-shot> --firmware "${CMAKE_BINARY_DIR}/m19/firmware.txt"
         --objects "${CMAKE_BINARY_DIR}/gui/objects.txt" --render $<TARGET_FILE:lichomat-render> --root "${LXR_ROOT}"
         --work "${CMAKE_BINARY_DIR}/app-test" --fwversion "${EMU_FIRMWARE_VERSION}")
     function(emu_app_tests)
@@ -476,7 +482,8 @@ if(LICHOMAT_EMU_APP)
             set_tests_properties(${id} PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
         endforeach()
     endfunction()
-    emu_app_tests(R4_dev_headless R4_dev_import R4_dev_crash R4_dev_power R4_dev_afterpid R4_gui_version R4_gui_clash)
+    emu_app_tests(R4_dev_headless R4_dev_import R4_dev_crash R4_dev_power R4_dev_afterpid R4_gui_version R4_gui_clash
+        R4_shot)
     # fw 1.7 fixes: the LFO target with voi 0 after a blank card (tracker E4.13, sweep B11)
     emu_app_tests(E413_lfo_voice_0)
     emu_add_app_test(test_app_devices ENGINE MAC FRAMEWORKS AudioToolbox CoreAudio CoreMIDI CoreFoundation
@@ -507,8 +514,9 @@ if(LICHOMAT_EMU_APP)
     target_compile_options(emu_imgui PRIVATE -w ${EMU_SAN_FLAGS} "SHELL:-ivfsoverlay ${EMU_OVERLAY}"
         $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
     configure_file("${EMU_APP_DIR}/gui/Info.plist.in" "${CMAKE_BINARY_DIR}/Info.plist" @ONLY)
-    add_executable(lichomat-emu MACOSX_BUNDLE "${EMU_APP_DIR}/gui/main.mm" "${EMU_APP_DIR}/gui/panel.cpp"
-        "${EMU_APP_DIR}/gui/panel_font.c" "${EMU_APP_DIR}/gui/panel_layout.c" $<TARGET_OBJECTS:emu_imgui> ${EMU_APP_OBJECTS})
+    add_executable(lichomat-emu MACOSX_BUNDLE "${EMU_APP_DIR}/gui/main.mm" "${EMU_APP_DIR}/gui/fonts.mm"
+        "${EMU_APP_DIR}/gui/panel.cpp" "${EMU_APP_DIR}/gui/panel_font.c" "${EMU_APP_DIR}/gui/panel_layout.c"
+        $<TARGET_OBJECTS:emu_imgui> ${EMU_APP_OBJECTS})
     target_include_directories(lichomat-emu PRIVATE "${EMU_APP_DIR}/gui" "${EMU_APP_DIR}/mac" "${EMU_APP_DIR}/engine"
         "${EMU_DIR}/core" "${EMU_DIR}/common" "${CMAKE_BINARY_DIR}")
     target_include_directories(lichomat-emu SYSTEM PRIVATE "${EMU_IMGUI}" "${EMU_IMGUI}/backends")	# panel.cpp, main.mm: -Werror
@@ -541,6 +549,23 @@ if(LICHOMAT_EMU_APP)
     add_custom_target(emu_app_bundle ALL DEPENDS "${CMAKE_BINARY_DIR}/app-bundle.stamp")
     # M21 over the GUI binary too: Dear ImGui and the system frameworks must not bring a name or an unlicensed file in
     list(APPEND EMU_GATE_BINARIES $<TARGET_FILE:lichomat-emu>)
+
+    # lichomat-emu-shot: lichomat-emu-dev with `shot FILE.png`, the app's panel drawn without a window from the newest
+    # snapshot (dev/dev_shot.h), for the screenshots of the documentation (tools/emu_shots.py). The bundle does not hold
+    # it. The panel, its fonts and Dear ImGui are the app's sources, compiled again for this executable.
+    add_executable(lichomat-emu-shot "${EMU_APP_DIR}/dev/dev_main.c" "${EMU_APP_DIR}/dev/shot.mm"
+        "${EMU_APP_DIR}/gui/fonts.mm" "${EMU_APP_DIR}/gui/panel.cpp" "${EMU_APP_DIR}/gui/panel_font.c"
+        "${EMU_APP_DIR}/gui/panel_layout.c" $<TARGET_OBJECTS:emu_imgui> ${EMU_APP_OBJECTS})
+    target_include_directories(lichomat-emu-shot PRIVATE "${EMU_APP_DIR}/dev" "${EMU_APP_DIR}/gui" "${EMU_APP_DIR}/mac"
+        "${EMU_APP_DIR}/engine" "${EMU_DIR}/core" "${EMU_DIR}/common" "${CMAKE_BINARY_DIR}")
+    target_include_directories(lichomat-emu-shot SYSTEM PRIVATE "${EMU_IMGUI}" "${EMU_IMGUI}/backends")
+    target_compile_definitions(lichomat-emu-shot PRIVATE IMGUI_DISABLE_DEFAULT_FONT DEV_SHOT)
+    target_compile_options(lichomat-emu-shot PRIVATE ${EMU_APP_FLAGS} $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    # Cocoa and GameController for the Cocoa backend in emu_imgui, which this tool never starts
+    target_link_libraries(lichomat-emu-shot PRIVATE ${EMU_APP_FRAMEWORKS} "-framework Cocoa" "-framework Metal"
+        "-framework MetalKit" "-framework QuartzCore" "-framework GameController" "-framework CoreText"
+        "-framework CoreGraphics" "-framework ImageIO")
+    list(APPEND EMU_GATE_BINARIES $<TARGET_FILE:lichomat-emu-shot>)
     # R4_bundle: the signed bundle, its Resources and the README (spec 9.2, 10.3). emu_app_bundle is part of ALL,
     # so the build has made and signed it by the time ctest runs. --sanitized: any sanitizer runtime is linked from
     # the toolchain, which the otool check of the shipped (Release) build must not find.

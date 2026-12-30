@@ -100,7 +100,9 @@ enum
 	RFW_MENU_GEN_SED = 47,
 	RFW_MENU_GEN_UND = 48,
 	RFW_MENU_GEN_SRC = 49,
-	RFW_MENU_GEN_SHF = 50
+	RFW_MENU_GEN_SHF = 50,
+	RFW_MENU_SCAT_TYPE = 51,	/* LICHOMAT v0.9 */
+	RFW_MENU_SCAT_DEPTH = 52
 };
 
 extern const char transientNames[][4], outputNames[][7], outputNamesFx[][7], filterTypes[][8],
@@ -109,7 +111,8 @@ extern const char transientNames[][4], outputNames[][7], outputNamesFx[][7], fil
 	midiFilterNames[][16], ppqOutNames[][4], ppqInNames[][4], mixFmNames[][6], fxNames[][4], distNames[][4],
 	ratioNames[][4], delayNames[][4], reverbNames[][4], patModeNames[][4], stepFlamNames[][4],
 	stepShiftNames[][4], trackTempoNames[][4], sceneQuantNames[][4], duckSrcNames[][4], delaySyncNames[][4],
-	trigTimingNames[][4], trackTplNames[][4], trackVtpNames[][4], tplSaveNames[][4], genTypeNames[][4], genUndoNames[][4];
+	trigTimingNames[][4], trackTplNames[][4], trackVtpNames[][4], tplSaveNames[][4], genTypeNames[][4], genUndoNames[][4],
+	scatTypeNames[][4], scatDepthNames[][4];
 extern uint8_t menu_numSamples;		/* menu.c: the samples on the card, after the waveforms */
 
 /* menu.c getMaxEntriesForMenu() (static there; M20 hashes the original) */
@@ -167,6 +170,8 @@ static uint8_t rfw_menuEntries(uint8_t menuId)
 	case RFW_MENU_GEN_UND:		return genUndoNames[0][0];
 	case RFW_MENU_GEN_SRC:		return PG_TRACKS;
 	case RFW_MENU_GEN_SHF:		return 2 * PG_SHF_MAX + 1;
+	case RFW_MENU_SCAT_TYPE:	return scatTypeNames[0][0];	/* LICHOMAT v0.9 */
+	case RFW_MENU_SCAT_DEPTH:	return scatDepthNames[0][0];
 	default:					return 0;
 	}
 }
@@ -199,10 +204,58 @@ static uint8_t rfw_clamp(uint16_t p, unsigned v)
 	}
 }
 
-static int rfw_paramRefused(uint16_t p)
+/* menu_encoderChangeParameter()'s special cases (M20 hashes the original), for a value set
+ * at once. A target is an index into modTargets: 0 (off) or one of the voice's own,
+ * modTargetVoiceOffsets[voice]; 1 to start - 1 give the first, as the encoder going up
+ * from off, and past the end the last. */
+static uint8_t rfw_modTarget(unsigned voice, unsigned v)
 {
-	const unsigned d = parameter_dtypes[p] & 0xFF;
-	return d == DTYPE_TARGET_SELECTION_VELO || d == DTYPE_VOICE_LFO || d == DTYPE_TARGET_SELECTION_LFO;
+	const ModTargetVoiceOffset *o = &modTargetVoiceOffsets[voice];
+	return (uint8_t)(v == 0 ? 0 : v < o->start ? o->start : v > o->end ? o->end : v);
+}
+
+/* the menu's send of target t of LFO or velocity modulator n: its parameter number */
+static void rfw_sendTarget(uint8_t cc, unsigned n, uint8_t t)
+{
+	const uint8_t value = (uint8_t)modTargets[t].param;
+	frontPanel_sendData(cc, (uint8_t)(((value & 0x80) >> 7) | ((n & 0x3f) << 1)), value & 0x7f);
+}
+
+/* the stored value of a special case, after its send; -1 for any other parameter */
+static int rfw_special(uint16_t p, unsigned v)
+{
+	switch (parameter_dtypes[p] & 0xFF)
+	{
+	case DTYPE_TARGET_SELECTION_VELO:
+	{
+		const unsigned n = p - PAR_VEL_DEST_1;
+		const uint8_t t = rfw_modTarget(n, v);
+		rfw_sendTarget(CC_VELO_TARGET, n, t);
+		return t;
+	}
+	case DTYPE_VOICE_LFO:
+	{
+		/* **LFOTARGFIX: the target keeps its kind on the new voice. The menu takes the kind
+		 * from its last target edit or kit load; this takes it from this LFO's target. */
+		const unsigned n = p - PAR_VOICE_LFO1;
+		const uint8_t voice = (uint8_t)(v < 1 ? 1 : v > 6 ? 6 : v);
+		const uint8_t t = getModTargetIdxFromGapIdx((uint8_t)(voice - 1),
+			getModTargetGapIndex(activeParameters[PAR_TARGET_LFO1 + n]));
+		activeParameters[PAR_TARGET_LFO1 + n] = t;
+		rfw_sendTarget(CC_LFO_TARGET, n, t);
+		return voice;
+	}
+	case DTYPE_TARGET_SELECTION_LFO:
+	{
+		/* a target of the LFO's voice (1-6; a kit load makes any other 1) */
+		const unsigned n = p - PAR_TARGET_LFO1, voice = activeParameters[PAR_VOICE_LFO1 + n];
+		const uint8_t t = rfw_modTarget(voice >= 1 && voice <= 6 ? voice - 1 : 0, v);
+		rfw_sendTarget(CC_LFO_TARGET, n, t);
+		return t;
+	}
+	default:
+		return -1;
+	}
 }
 
 /* a decimal number of digits only, up to max; -1 if not */
@@ -259,12 +312,6 @@ int rfw_paramParse(const char *spec, rfw_param_t *out, const char **name, char *
 		snprintf(err, n, "parameter %.*s: no such parameter", (int)len, spec);
 		return -1;
 	}
-	if (rfw_paramRefused((uint16_t)p))
-	{
-		snprintf(err, n, "parameter %.*s: menu_encoderChangeParameter() has a special case for it (spec 5.3)",
-			(int)len, spec);
-		return -1;
-	}
 	out->p = (uint16_t)p;
 	out->v = (uint8_t)v;
 	return 0;
@@ -274,8 +321,10 @@ void rfw_edit(void *arg)
 {
 	const rfw_param_t *e = arg;
 	const uint16_t p = e->p;
-	/* the clamp, then menu.c's send at the end of menu_encoderChangeParameter() */
-	activeParameters[p] = rfw_clamp(p, e->v);
+	/* the clamp or a special case, then menu.c's send at the end of
+	 * menu_encoderChangeParameter() */
+	const int special = rfw_special(p, e->v);
+	activeParameters[p] = special >= 0 ? (uint8_t)special : rfw_clamp(p, e->v);
 	if (p < 128)
 		frontPanel_sendData(MIDI_CC, (uint8_t)p, activeParameters[p]);
 	else if (p < END_OF_SOUND_PARAMETERS)

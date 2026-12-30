@@ -212,7 +212,9 @@ Every call happens on the firmware thread.
 - `menu_showSdError()`, which starts TIM2 (`menu.c:1994`) and waits in `HAL_Delay(2000)` (`:2039`): 1,378
   blocks rendered by TIM2 inside one call;
 - the screensaver's wake loop, `while (screensaver_process() != 0) soundengine_process();`
-  (`screensaver.c:75`), inside a pass, for 361–465 ms (measured).
+  (`screensaver.c:75`), inside a pass, until the screensaver's current 500 ms step
+  (`SCREENSAVER_PROCESS_SPEED`, `screensaver.c:36`) ends: from 0 to 500 ms, depending on when the button
+  is pressed (361–465 ms in the probe's presses; R1's test pins one press exactly).
 
 A single-threaded core cannot return from 'run until t' in the middle of such a call. So the scheduler
 calls the tier hook on the firmware thread whenever `HAL_Delay()` or `HAL_GetTick()` advance the clock,
@@ -748,15 +750,18 @@ firmware thread.
 
 - On the device, `GetRngValue()` reads the hardware TRNG through `HAL_RNG_GetRandomNumber(&hrng)`. Its
   run-time consumers are the noise oscillators (`Oscillator.c:340` and its inlined copies), the LFO noise
-  (`lfo.c:76`) and the sequencer's probability draw (`seq_cbRandom()`, `sequencer.c:2115–2119`). Nothing
+  (`lfo.c:76`) and the sequencer's probability draw (`seq_cbRandom()`, `sequencer.c:2115–2119`), and,
+  from v0.2, the humanize draws (time and volume) of `seq_core`, through the same callback. Nothing
   calls `rand()`, and `dither_process()` and `calcNoise()` are dead code.
 - The emulator has two random streams:
   - `HAL_RNG_GetRandomNumber()` returns the DSP stream;
-  - the probability draw gets the sequencer stream, through a build hook in `seq_cbRandom()` (F5). The
-    device's binary is byte-identical with the hook.
+  - the probability draw and, from v0.2, the humanize draws (time and volume) of `seq_core` get the
+    sequencer stream, through a build hook in `seq_cbRandom()` (F5). The device's binary is
+    byte-identical with the hook.
 - **Why two** (map question B4): with one shared stream, a probability edit changes the noise of every
   later render. Every stage 2 feature that draws a number would then change every golden with noise in
-  it.
+  it. The same holds for the humanize draws: a humanize edit changes no noise, and `--seed` makes the
+  humanized renders repeatable (no new option, §5.1).
 - Each stream is xorshift32 with shifts 13, 17 and 5. The DSP stream starts from the low 32 bits of
   SplitMix64(seed), and the sequencer stream from those of SplitMix64(seed + 1); a start value of 0
   becomes 1.
@@ -903,7 +908,14 @@ its two outputs, so a saturating sum would add a distortion the device does not 
   name without `PAR_`, in any case, from a table in `emu/render/` written as `{ "shuffle", PAR_SHUFFLE }`
   pairs, so its values come from `Parameters.h`; a parameter number also works. The parameters for which
   `menu_encoderChangeParameter()` has a special case (the LFO voices and the modulation targets) are
-  refused with exit code 1. These options skip the menu walk because a walk to an arbitrary menu item
+  refused with exit code 1. *Amended 2026-10-31 (branch `kits`, `2938dbf`):* they are no longer refused.
+  `rfw_edit()` repeats the menu's special cases for a value set at once:
+  - a target is limited to its voice's range and is sent as `CC_LFO_TARGET` or `CC_VELO_TARGET`;
+  - a change of an LFO's voice moves its target to the same kind of target on the new voice. The renderer
+    takes that kind from this LFO's current target, where the menu takes it from the last target edit, so
+    a script sets an LFO's voice before its target.
+
+  M20 still hashes the menu function, and `M17_param_targets` tests the path. These options skip the menu walk because a walk to an arbitrary menu item
   would break with every menu change; stage 2's groove settings need the same path for A/B renders.
 
 **Where the renderer calls the firmware directly.** Everywhere else it presses buttons, turns knobs and
@@ -942,12 +954,12 @@ A script is text with one event per line. `#` starts a comment.
 | `fader` | 1–6, level 0–1 | moves a fader |
 | `param` | NAME=VALUE | sets a parameter as `--param` does (§5.3) |
 | `save-kit`, `save-pattern` | slot 0–63 | copies the active kit or pattern into RAM slot N, the RAM half of the save page's save |
-| `save-project` | project 0–63 | the save page's project save: empties `/PROJnn` and writes every slot from RAM (§5.3) |
+| `save-project` | project 0–63 | the save page's project save (§5.3): it first stores the edit buffer into the save page's kit slot (`presetManager.c:2319`; kit 0 after boot) and the active pattern into its own slot, then empties `/PROJnn` and writes every slot from RAM |
 | `din` | hex bytes | MIDI into DIN, 320 µs per byte |
 | `usb` | hex bytes | MIDI into USB, as transfers of USB-MIDI packets |
-| `din-clock` | BPM or `off` | a steady MIDI clock into DIN from this time |
-| `usb-clock` | BPM and optional buffer ms, or `off` | a steady MIDI clock into USB. With a buffer length, each transfer carries the clocks of one buffer and is stamped at the buffer's start, as a DAW sends them |
-| `jack-clock` | BPM and PPQ (4 or 24), or `off` | steady pulses into clock in |
+| `din-clock` | BPM or `off` | a steady MIDI clock into DIN from this time, until the next `din-clock` line or the end of the render |
+| `usb-clock` | BPM and optional buffer ms, or `off` | a steady MIDI clock into USB, until the next `usb-clock` line or the end. With a buffer length, each transfer carries the clocks of one buffer and is stamped at the buffer's start, as a DAW sends them |
+| `jack-clock` | BPM and PPQ (4 or 24), or `off` | steady pulses into clock in, until the next `jack-clock` line or the end |
 | `jack-pulse` | none | one clock-in pulse |
 | `reset` | `on` or `off` | the reset-in level |
 | `card` | `in` or `out` | the card switch |
@@ -957,14 +969,19 @@ A script is text with one event per line. `#` starts a comment.
 Songs need no save event: song edits live in `seq_songData`, and `save-project` writes them.
 
 `param` and the save events are direct calls (§5.3), so they act at the first pass boundary at or after
-their time. Every other event enters as a timed input at its own time.
+their time. Every other event enters as a timed input at its own time, the clocks' among the other
+lines', and inputs at equal times in script order: a `din` line inside a `din-clock` run enters between
+its clocks.
 
 A script error stops the renderer with exit code 1 and names the file and line.
 
 ### 5.5 Outputs
 
 - **WAV**: 16-bit PCM with 4 channels, L1, R1, L2, R2. Out 1 comes from `dma_buffer2` and out 2 from
-  `dma_buffer`. The header rate follows `--wav-rate`. With `--stereo` the file has 2 channels.
+  `dma_buffer`. The header rate follows `--wav-rate`. With `--stereo` the file has 2 channels. The RIFF
+  chunk size, 36 + the data, is 32 bits, so a length with more than 4,294,967,259 bytes of data is a usage
+  error (exit 1): above 12,162.7 s with 4 channels, 24,325.5 s with 2. For `--bars` at the card's tempo
+  it is found after the prelude.
 - **MIDI log**: one line per DIN byte and per USB transfer. Each line gives the cycles since t0, the
   milliseconds since t0 with 3 decimals, the port (`DIN` or `USB`), and the byte or the packets (8 hex
   digits each).
@@ -972,8 +989,11 @@ A script error stops the renderer with exit code 1 and names the file and line.
 - **Panel log**: one line per mark, with the time, the mark's name, the two LCD rows (other than
   printable ASCII as `\xNN`), the cursor, and the 41-bit LED mask in hex.
 - **Summary**: the boot's end and t0 in cycles, the number of blocks, the underruns before and after t0,
-  `seqp_syncOverflows()`, `usb_midiTxDropped()`, the fields of `seqc_stats()`, the wall time, the
-  toolchain (§8.4) and the warnings. A short form goes to stderr.
+  every direct event, the number of the script's timed inputs, `seqp_syncOverflows()`,
+  `usb_midiTxDropped()`, the fields of `seqc_stats()`, the wall time, the toolchain (§8.4) and every
+  warning. A short form goes to stderr. The warnings name the card, not its copy, and come last on
+  stderr at every exit, also with an error, which a warning may explain. The commit that `--version`
+  and the summary name is read at each build.
 
 ### 5.6 Card fixtures
 
@@ -1255,6 +1275,16 @@ time from source, so the Command Line Tools are enough to build it.
     only when the option is turned on. `Info.plist` carries `NSMicrophoneUsageDescription`. An ad hoc
     signed app is identified by its code hash, so macOS asks again after each new release; the README
     says so.
+  - **As built in R5** (plan `2026-10-31-emulator-r5-clock-audio.md`, decisions F1–F15 there): while the
+    input runs, L, and so D's default, also holds the input's measured lead (one input buffer plus its
+    latency), since an audio edge reaches the app that late and would otherwise enter at 'now' with
+    jitter (F7). The clock may go on any output channel 1–64 the device has; on a 2-channel device the
+    mix plays mono on the other channel, and under the 4-channel mix the clock replaces that output
+    (F3, F4). The thresholds have hysteresis. Clock and reset must use different input channels, and
+    while the reset comes from audio the panel's reset switch is off (F11). The input follows the
+    device's buffer size and reopens when it changes. Most interfaces have AC-coupled inputs, so a held
+    reset needs a DC-coupled one; clock pulses work on any input. Without the permission macOS delivers
+    silence, so the app checks the permission itself and leaves the option off when it is denied.
 
 ### 6.9 Power, crashes and settings
 
@@ -1286,9 +1316,11 @@ time from source, so the Command Line Tools are enough to build it.
 ## 7. Firmware changes (Q13)
 
 - Each change is one small commit on `emulator`, with its own test, before the emulator code that relies
-  on it. R1 lands all of them before any `emu/` code (§13).
+  on it. R1 lands F1–F10 before any `emu/` code (§13). F6b, F11 and F12, for fw 1.7 bugs the emulator
+  found in R1 (Q21, Q22) and while R2 was planned (Q23), land after R2.4: `7f5732f` (F12), `7399c7d`
+  (F11), `cf8fb4d` (F6b).
 - The changes reach the device in the next firmware release, v0.2, only after the owner's v0.1 checks,
-  with the device checks U4–U8 (§12.4, increment R6). A 0.1.x version cannot carry them: 'v0.1.1
+  with the device checks U4–U9 (§12.4, increment R6). A 0.1.x version cannot carry them: 'v0.1.1
   unofficial' has 17 characters, and the configure step stops above the splash's 16
   (`CMakeLists.txt:33–39`).
 - 'The base build' below is the firmware built from the commit before the change.
@@ -1303,10 +1335,13 @@ time from source, so the Command Line Tools are enough to build it.
 | F4 | `main.c`'s boot becomes `appMain_boot()` and its loop body `appMain_loopOnce()`, in `Core/Src/appMain.c` (below) | None; the code moves, the logic stays | `git diff --color-moved` shows moves plus the edits listed below only; the image check finds the splash; the F4TEST check (below); ITCM use is unchanged; U7 |
 | F5 | `sequencer.c`: `seq_cbRandom()` returns `SEQ_RANDOM()`, a macro that defaults to `GetRngValue()` | None | The release `.bin` is byte-identical to the base build's |
 | F6 | `Oscillator.c`: a saturating float-to-uint32 conversion at the 8 FM sites (lines 118, 141, 166, 194, 232, 516, 543 and 577) and in `freq2PhaseIncr()` (line 25). On the Cortex-M7 it is the plain cast, which `VCVT` already saturates | None | The release `.bin` is byte-identical; M1: the host version equals `FCVTZU` for edge values and NaN |
+| F6b | `Oscillator.c`: `freq2PhaseIncr1024()` and `freq2PhaseIncr32767()` (lines 47–55) use F6's conversion too (Q22). The first passes 2^32 from `REAL_FS` (44,140 Hz) up, which U8's recipe reaches: note 127 times the pitch envelope's peak factor 33 is 414 kHz. The second passes it from 32 × `REAL_FS` (1.41 MHz) | None: on the device the conversion is the plain cast. No device check | The release `.bin` and `.map` are byte-identical (`cf8fb4d`); M15: `M15_f9_band10` plays U8's recipe in full, pitch modulation 127 instead of 32, under UBSan |
 | F7 | `AudioCodecManager.c`: `dma_buffer` and `dma_buffer2` get 4-byte alignment, and so does any other `int16_t` buffer accessed as `int32_t` that UBSan's alignment check finds | None. Both buffers already sit at 4-byte-aligned addresses (`0x20019e1c` and `0x2001a01c` in the release map) | The release `.bin` is byte-identical |
 | F8 | `Core/sources.cmake`: the module source lists leave `Core/CMakeLists.txt`, with the same files in the same order | None | The release `.bin` and `.map` are byte-identical |
-| F9 | `Oscillator.c:471` and `:175`: the interpolation reads `table[row][itg & 1023]` | It changes the sound in one case (below) | M15: no read past the tables under ASan; listening check U8 before it reaches a release |
-| F10 | `presetManager.c` and `PresetManager.h`: `uint8_t preset_morphBusy(void)` returns `morph_state` (`presetManager.c:41`), which is file-static today | None. Nothing in the firmware calls it, and the build's `--gc-sections` drops it | The release `.bin` is byte-identical; M17's t0 check |
+| F9 | `Oscillator.c:471` and `:175`: the interpolation reads `table[row][itg & 1023]` | It changes the sound in two cases (below) | M15: no read past the tables under ASan; listening check U8 before it reaches a release |
+| F10 | `presetManager.c` and `PresetManager.h`: `uint8_t preset_morphBusy(void)` returns `morph_state` (`presetManager.c:41`), which is file-static today | None. Nothing in the firmware calls it, and the build's `--gc-sections` drops it | The release image is equivalent to the base build's: the same functions and veneers, equal instruction by instruction with branch targets as symbol names, and every other section byte-identical (`tools/elf_equiv.py` on `emulator`). The `.bin` itself differs: the new function's input section shifts the ids GNU ld names its long-branch veneers after, so the 58 veneers between flash and ITCM change order (R1, `6a56e76`); M17's t0 check |
+| F11 | `appMain.c`: `morphParameters = mainParameters[0]` right after `menu_init()`, before the boot's first `adc_checkPots()` (Q21). With a knob off 0° at power-on that call edits, and the edit's `preset_getMorphValue()` (`menu.c:4304`) read `morphParameters[index]` through NULL (`presetManager.c:2263`). F2's line and the card path's (`appMain.c:356`) stay | None. The read took a byte of ITCM near address 0, and `interpolate()` with morph 0 (`activeParameters[PAR_MORPH]` is still 0 there) returns the active value exactly; the boot's later `preset_init(0)` or kit load replaces the edit anyway. No device check | M15: `M15_f11_knobs_at_boot` powers on with the four knobs at 40°, with and without a card, under UBSan; `M8_fw_no_edit_at_boot` without the morph target it used to set. The image changes in `appMain_boot()` only, the one section of `appMain.c`'s object that differs (0x2d4 → 0x2d0 B), and the code after it moves by 4 bytes (`7399c7d`) |
+| F12 | `buttonHandler.c`, `SELECT_MODE_PATTERN`: a pattern select by the step buttons sends `SEQ_REQUEST_EUKLID_PARAMS` with `menu_getActiveVoice()`, as the commented-out argument meant and the other senders do (`:493`, `:1560`), instead of `menu_activePage` (16), which `CortexParser.c:887–897` passed to the Euclid getters' `uint8_t[7]` arrays (Q23) | After the select, `activeParameters[PAR_EUKLID_*]` hold the active voice's length, steps and rotation, not stray bytes (5, 0, 0 on the host). Only the Euclid page shows them, and the pattern generator mode, the one way to open it, and a voice button on it ask for them again first (`buttonHandler.c:493`, `:1560`). So the page should look as in v0.1; U9 checks it | M15: `M15_f12_euklid` selects pattern 20 by the step buttons with voice 3 active, under UBSan: the parameters hold voice 3's values, and the Euclid page shows them. The image changes in `buttonHandler_seqButtonPressed()` only, which keeps its size: `tools/elf_equiv.py` finds that one function different (`7f5732f`); U9 |
 
 **F4 in detail.**
 - The boot is `main.c` from `dio_init()` at line 319 to the EXTI enables at line 921. The loop body is the
@@ -1337,9 +1372,9 @@ time from source, so the Command Line Tools are enough to build it.
   to 1 must also compile; it prints its `#warning`.
 
 **F6 and the compiler flag.** With `-fno-strict-float-cast-overflow` (§8.2), every float-to-int cast in
-the firmware already follows arm64's saturating conversion, which matches the M7's. F6 still makes the 9
-known sites defined C. That keeps the sanitizer's float-cast check on for all other code, which stage 2's
-timing code needs.
+the firmware already follows arm64's saturating conversion, which matches the M7's. F6 and F6b still make
+the 11 known sites defined C. That keeps the sanitizer's float-cast check on for all other code, which
+stage 2's timing code needs.
 
 **F9, the table read.** `calcWavetableOscBlock()` and `calcFmBlock()` interpolate between
 `table[row][itg]` and `table[row][itg + 1]`, with itg up to 1023. So they read `table[row][1024]`.
@@ -1353,8 +1388,14 @@ timing code needs.
   reaches it: the pitch envelope multiplies the frequency by up to 33 (`DrumVoice.c:188–190`,
   `MidiParser.c:94–97`, `PITCH_AMOUNT_FACTOR` 32). So F9 changes the attack of high voices with strong
   pitch envelopes, which the owner's kits may contain.
-- The fix reads the row's own first sample. It changes the device's output only for oscillators in band
-  10, once per period, by the difference between the stray value and the right one.
+- The fix reads the row's own first sample. Below row 10 the old read took the next row's first sample
+  instead. That makes two changes to the device's output, each once per period, at the period's last
+  sample, weighted by its fraction:
+  - oscillators in band 10 change by the difference between the stray value and the right one;
+  - the rect waveform changes in every band. Its rows start with different values (rows 0–10: 0, 0, −1,
+    0, 3, 10, 38, 136, 396, 2879, 338, from `wavetable.c`), so the change is at most 7 LSB in row 4
+    (every pitch below 440 Hz) and 260, 2483 and 2541 LSB in rows 7, 8 and 9 (1.76–3.5, 3.5–7 and
+    7–14 kHz). Found in R1 (`a932777`); the other waveforms' rows all start alike.
 - On `emulator` the fix lands early, because goldens must not depend on the memory layout. It reaches a
   firmware release only after a listening check on the device (Q13, U8).
 
@@ -1364,7 +1405,11 @@ sweep did. A switch from normal to ping-pong with a pointer above 0x4000 wrote u
 `FX_BUFFER`. E4.8 fixes it on `timing-core` (`2bb5d80`). M16 keeps the scenario as a regression test.
 
 **Further sanitizer findings** follow the same rules: one commit each, a test, and a device check
-wherever the device's output could change.
+wherever the device's output could change. The emulator found three in fw 1.7, two in R1 and one while R2
+was planned, and the owner approved their fixes for v0.2: F11 (Q21), F6b (Q22) and F12 (Q23) above. The
+emulator no longer works around any of them: R1's `M8_fw_no_edit_at_boot` set the morph target itself,
+`M15_f9_band10` kept the pitch modulation at 32, and R2's plan was to turn the bounds checks off in the
+Euclid getters. Only B13 and B14 (`emu/sanitize/pwm_ignorelist.txt`) still wait, for U8.
 
 ## 8. Fidelity and golden tests
 
@@ -1634,8 +1679,9 @@ it is.
       LICHOMAT and its emulator by Tomasz Krzywicki, 2026';
     - the absence of warranty and the licence;
     - the commit the binary was built from, and the firmware state it runs: 'LICHOMAT 0.1 with the
-      emulator changes F1–F10' until those reach a release. The splash still shows the firmware's own
-      'v0.1 unofficial';
+      emulator changes F1–F18 and F6b' until those reach a release (E26 of the R4 plan; F13–F18 came
+      later). The splash still shows the
+      firmware's own 'v0.1 unofficial';
     - where the source is;
     - that the product is not affiliated with Erica Synths.
 - The chain of title is assumed, not verified. Erica relicensed Julian Schmidt's 2012 V1 code as
@@ -1720,7 +1766,7 @@ They run through ctest in `emu/`, on macOS on arm64, in both CI jobs and in `too
 | M12 | The jacks: clock in at 4 and 24 PPQ only in sync mode 1; the reset gate; clock-out edges |
 | M13 | The random streams: known first values for seeds 1 and 2; a probability edit leaves the DSP stream's draws unchanged |
 | M14 | Determinism, slicing and speed: two runs of G1 are byte-identical; G1 rendered in one run equals G1 rendered as consecutive 'run until t' calls of 470 and 471 frames, with a tier hook that waits at every call; `emu_golden.py check` makes every golden's broken variant fail its expectations; in a Release build, G1 renders at least 10× faster than real time |
-| M15 | The firmware changes: F1 (CC 1 with nodes at destination 0), F2 (morph after a boot without a card), F3 (the clear-page LCD equal to the base build's), F9 (no read past the tables under ASan) |
+| M15 | The firmware changes: F1 (CC 1 with nodes at destination 0), F2 (morph after a boot without a card), F3 (the clear-page LCD equal to the base build's), F6b (U8's recipe in full under UBSan), F9 (no read past the tables under ASan), F11 (a power-on with the knobs off 0°, with and without a card), F12 (a pattern select by the step buttons fills the Euclid parameters from the active voice) |
 | M16 | The ping-pong delay mode-switch scenario under ASan and UBSan, as a regression test of E4.8 |
 | M17 | The renderer: options and defaults; the t0 rule (t0 is the first block request at least 100 ms after the prelude's last event, with `preset_morphBusy()` 0 at every pass of those 100 ms); `--project`; `--bpm`; `--param` for `PAR_BPM`, `PAR_SHUFFLE` and one sound parameter, each setting `activeParameters` and reaching the engine (the F8 rate, the step times in the MIDI log, the audio); a refused special-case parameter; the save events; `/TMP` handling; `--seed-card`; `--stereo sum`; exit codes 1–5 (codes 3 and 4 through a test-only hook) |
 | M18 | The app's timing model, without CoreAudio. A fake output (48 kHz, 512-frame buffers, callbacks of 470–471 frames, `mHostTime` = entry + buffer + 48-frame safety offset + 1.09 ms of converter, a device latency of 60 frames and a stream latency of 690 frames) with §6.2's ring, and DAW-like clock stamps, drive the firmware thread's code. With the default D, steps follow the clock at a constant latency of D + 0–1.45 ms from 90 to 174 BPM, and L is at least every measured lead; with D = 0, the latency varies with the arrival phase by at least 10 ms. A source that sends 6 clocks with distinct timestamps in one event list keeps 6 distinct stamps; 6 clocks stamped 0 in one list enter as one transfer. A re-anchor that moves the map back by 5 ms keeps a port's messages in order |
@@ -1751,10 +1797,13 @@ G1–G10 (§8.6), in both CI jobs.
 | A9 | Export to an empty folder and to a freshly formatted card; the exported card loads on the device. Export one project into a copy of the owner's card; their other projects stay |
 | A10 | A power cycle works, and the DAW keeps its routing to the virtual ports. A launch after a crash shows the crash note |
 | A11 | Diagnostics with the built-in output: 689.7 ± 0.1 blocks per second, and a firmware-thread load below 10 % on the owner's Mac. A project load during playback gives no output underrun |
+| A12 | R5, the clock jacks as audio: (a) the clock channel cabled to the device's clock in runs it for 2 minutes without a slip, and a DAW recording of that channel shows 5.2 ms pulses at 120 BPM; (b) the microphone prompt appears on the first turn-on only, a clock and a reset from an audio input drive the app, and the input latency stays within 1 ms of D; a denial leaves the option off with a message |
 
 ### 12.4 Device checks for the firmware changes
 
-When F1–F10 reach a firmware release (v0.2, R6), the hardware checklist gains these checks:
+When F1–F12 reach a firmware release (v0.2, R6), the hardware checklist gains these checks. F5–F8, F6b,
+F10 and F11 have none: their images are byte-identical or equivalent, or, for F11, the value whose read
+moves is discarded (§7).
 
 | ID | Check |
 |---|---|
@@ -1762,7 +1811,8 @@ When F1–F10 reach a firmware release (v0.2, R6), the hardware checklist gains 
 | U5 | Boot without a card, then turn the morph knob: no noise and no crash (F2) |
 | U6 | The clear-automation pages show 'clear [autom. 1]' and 'clear [autom. 2]' as in v0.1 (F3) |
 | U7 | H1 and H2 again (F4) |
-| U8 | Listening check against v0.1 (F9). Voice 1 with a saw wavetable oscillator at its highest coarse pitch (note 127), pitch modulation amount 127, pitch EG decay 64 or more and pitch slope 64; then the same with the triangle. 16 hits of each sound as in v0.1; then a PWM oscillator with a nonzero PWM amount, at a low and a very high pitch (B13, B14) |
+| U8 | Listening check against v0.1 (F9). Voice 1 with a saw wavetable oscillator at its highest coarse pitch (note 127), pitch modulation amount 127, pitch EG decay 64 or more and pitch slope 64; then the same with the triangle; then a rect wavetable oscillator at coarse notes 97, 109 and 121 (about 2.2, 4.4 and 8.9 kHz, rows 7, 8 and 9) without pitch modulation. 16 hits of each sound as in v0.1; then a PWM oscillator with a nonzero PWM amount, at a low and a very high pitch (B13, B14) |
+| U9 | In the pattern generator (hold SHIFT and press the second mode button), press voice button 3 and give voice 3 a length, steps and rotation unlike voice 1's. Hold SHIFT and press step button 16, select another pattern with a step button, then open the pattern generator again: it shows voice 3's length, steps and rotation, and turning the length knob changes voice 3's steps, as in v0.1 (F12) |
 
 ## 13. Rollout
 
@@ -1775,11 +1825,11 @@ When F1–F10 reach a firmware release (v0.2, R6), the hardware checklist gains 
   | Increment | Contents | Tracker |
   |---|---|---|
   | R1 | First F1–F10, each with its acceptance, and the strict copy of the timing core in `tests/`. Then `emu/` with the stubs, the overlay, the core with the tier hook, and the card backend; boot and passes in a test (M1–M13, M15, M19–M22) | E5.2, whose title changes from 'Build silnika DSP na hoście (shimy CMSIS)', the DSP-only approach of §3.2, to the whole firmware on a virtual device |
-  | R2 | `lichomat-render`: options, card copy, timeline, event scripts, outputs, exit codes, `--seed-card`, `--param` and the save events (M14, M17) | E5.3 |
+  | R2 | `lichomat-render`: options, card copy, timeline, event scripts, outputs, exit codes, `--seed-card`, `--param` and the save events (M14, M17); the firmware changes F6b, F11 and F12 (Q21–Q23), before R2.5 | E5.3 |
   | R3 | Card fixtures and `make.sh`, G1–G10 with their expectations, `goldens.json`, `tools/emu_golden.py`, `emulator.yml`, the ping-pong regression scenario (M16, M23), the `check.sh` step | E5.4 |
   | R4 | The app: threads and rings, CoreAudio, the time map, CoreMIDI in and out, the panel, the card folder, the clock-jack LED and buttons, power and crash handling, diagnostics (M18; A1–A11) | E5.5 |
   | R5 | The app's audio options for the clock jacks (§6.8) | E5.5 |
-  | R6 | Firmware release v0.2 with F1–F10, on the owner's go-ahead after their v0.1 checks: U4–U8 in `hardware-checklist.md`, the release notes, the image from CI | a new task |
+  | R6 | Firmware release v0.2 with F1–F12 (F6b included), on the owner's go-ahead after their v0.1 checks: U4–U9 in `hardware-checklist.md`, the release notes, the image from CI | a new task |
 
 - **Plans.** This spec is too big for one plan, so it splits into four:
   1. R1, the virtual device, with the firmware changes;
@@ -1797,7 +1847,7 @@ When F1–F10 reach a firmware release (v0.2, R6), the hardware checklist gains 
 
 | # | Risk | Mitigation |
 |---|---|---|
-| 1 | Latent memory bugs crash the host or make renders depend on the memory layout. More may sit on paths nobody ran | F1–F3 and F9; the sanitizer sweep and its fixes E4.6–E4.8; ASan, UBSan and pattern-initialised locals in CI with goldens and scenarios; exit code 3 and the crash note with the event trail |
+| 1 | Latent memory bugs crash the host or make renders depend on the memory layout. More may sit on paths nobody ran | F1–F3, F9, F11 and F12; the sanitizer sweep and its fixes E4.6–E4.8; ASan, UBSan and pattern-initialised locals in CI with goldens and scenarios; exit code 3 and the crash note with the event trail |
 | 2 | Firmware code runs on more than one host thread, which turns compiler-only fences, no-op PRIMASK sections and non-reentrant parsers into data races | One firmware thread with rings (§3.1, §6.1); the tier hook instead of a second thread; `MIDISend` and `MIDIReceived` on their own thread |
 | 3 | A busy-wait hangs the virtual clock, or a long firmware call starves the tier | Time passes in `HAL_Delay()` and in `HAL_GetTick()` spins; the tier hook runs inside them; the LCD completes at once; the format routine is unreachable; the watchdog |
 | 4 | The app's MIDI timing misleads a user: late slave steps, future events acting early, callback stamps, MIDI out early or jittered | Hold until due; D computed from the output's latencies; per-packet stamps; sending at the presentation time; the DIN wire model (§4.3, §6.3–§6.5); M18; A4–A6 |

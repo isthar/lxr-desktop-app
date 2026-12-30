@@ -1301,6 +1301,126 @@ uint8_t seqc_templateVelAt(uint8_t vel, TrackTemplate vt, uint8_t q)
 }
 
 //------------------------------------------------------------------------------
+// LICHOMAT v0.9: scatter (plan v0.9 S1)
+//------------------------------------------------------------------------------
+/** the scatter setting of seqc_setScatter(), and per track the anchor its occurrences play
+ * from. The source step of an occurrence is fixed when its early part is generated, so the
+ * late part plays the same step (seqc_scatSource()) */
+static struct
+{
+	uint8_t type;				/**< SEQC_SCAT_REP .. SEQC_SCAT_RND */
+	uint8_t level;				/**< 0 off, 1..SEQC_SCAT_LEVELS */
+	uint8_t mask;				/**< the tracks it acts on */
+	uint8_t serial;				/**< changes with the setting: the tracks anchor again */
+	uint8_t on;				/**< bit per track: the track plays from its anchor */
+	uint8_t stored;				/**< bit per track: src[] holds the source of occurrence at[] */
+	uint8_t eSerial[SEQC_NUM_TRACKS];	/**< the setting the anchor belongs to */
+	uint8_t ePattern[SEQC_NUM_TRACKS];
+	uint8_t eType[SEQC_NUM_TRACKS];
+	uint8_t eLevel[SEQC_NUM_TRACKS];
+	uint8_t anchor[SEQC_NUM_TRACKS];	/**< the step the track plays at eAbs */
+	uint8_t src[SEQC_NUM_TRACKS];
+	uint8_t inStep[SEQC_NUM_TRACKS];	/**< the (pattern, step) src[] was fixed for */
+	uint8_t inPattern[SEQC_NUM_TRACKS];
+	uint32_t eAbs[SEQC_NUM_TRACKS];
+	uint32_t at[SEQC_NUM_TRACKS];
+} seqc_scat;
+
+/* per level 1..4: the loop of rep, the block of rev, the slowdown of hlf, the stride of dbl,
+ * the 16ths gat keeps (bit = position in the bar) and the order rnd plays */
+static const uint8_t seqc_scatRep[SEQC_SCAT_LEVELS] = { 8, 4, 2, 1 };
+static const uint8_t seqc_scatRev[SEQC_SCAT_LEVELS] = { 16, 8, 4, 2 };
+static const uint8_t seqc_scatSlow[SEQC_SCAT_LEVELS] = { 2, 3, 4, 8 };
+static const uint8_t seqc_scatFast[SEQC_SCAT_LEVELS] = { 2, 3, 4, 6 };
+static const uint16_t seqc_scatGate[SEQC_SCAT_LEVELS] = { 0x7777u, 0x5555u, 0x1111u, 0x0101u };
+static const uint8_t seqc_scatPerm[SEQC_SCAT_LEVELS][16] = {
+	{ 0, 1, 3, 2, 4, 5, 7, 6, 8, 9, 11, 10, 12, 13, 15, 14 },
+	{ 0, 2, 3, 1, 4, 6, 7, 5, 8, 10, 11, 9, 12, 14, 15, 13 },
+	{ 0, 5, 2, 7, 4, 1, 6, 3, 8, 13, 10, 15, 12, 9, 14, 11 },
+	{ 0, 11, 6, 13, 4, 9, 2, 15, 8, 3, 14, 5, 12, 1, 10, 7 },
+};
+//------------------------------------------------------------------------------
+/** the step a track of len steps plays k steps after it anchored at anchor (< len) with
+ * (type, level), at its own step step; SEQC_SCAT_SILENT for a step gat drops */
+static uint8_t seqc_scatAt(uint8_t type, uint8_t level, uint8_t anchor, uint32_t k, uint8_t step, uint8_t len)
+{
+	const uint8_t l = (uint8_t)(level - 1u);
+	if (type == SEQC_SCAT_GAT)
+		return ((seqc_scatGate[l] >> (step & 15u)) & 1u) ? step : SEQC_SCAT_SILENT;
+	uint8_t n = (type == SEQC_SCAT_REP) ? seqc_scatRep[l] : (type == SEQC_SCAT_REV) ? seqc_scatRev[l] : 16u;
+	if (n > len)
+		n = len;
+	const uint32_t p = anchor % n;
+	uint32_t pos;
+	switch (type)
+	{
+	case SEQC_SCAT_REP:	pos = (p + k) % n; break;
+	case SEQC_SCAT_REV:	pos = (p + n - k % n) % n; break;
+	case SEQC_SCAT_HLF:	pos = (p + k / seqc_scatSlow[l]) % n; break;
+	case SEQC_SCAT_DBL:	pos = (p + (k % n) * seqc_scatFast[l]) % n; break;
+	default:		pos = seqc_scatPerm[l][(p + k) % n] % n; break;
+	}
+	return (uint8_t)(((uint32_t)anchor - p + pos) % len);
+}
+//------------------------------------------------------------------------------
+/** the source step of occurrence (t, abs) at (pattern, step) of a track on the master grid.
+ * A track anchors when the setting reaches it, changes, or the pattern changes: where it is,
+ * or, scattered already in this pattern, where the old setting would go next */
+static uint8_t seqc_scatCompute(uint8_t t, uint32_t abs, uint8_t pattern, uint8_t step)
+{
+	const uint8_t bit = SEQC_BIT(t);
+	if (seqc_scat.level == 0u || !(seqc_scat.mask & bit))
+	{
+		seqc_scat.on &= (uint8_t)~bit;
+		return step;
+	}
+	const uint8_t len = seqc_trackLength(pattern, t);
+	const bool was = (seqc_scat.on & bit) && seqc_scat.ePattern[t] == pattern;
+	if (!was || seqc_scat.eSerial[t] != seqc_scat.serial)
+	{
+		uint8_t a = step;
+		if (was)
+		{
+			a = seqc_scatAt(seqc_scat.eType[t], seqc_scat.eLevel[t], (uint8_t)(seqc_scat.anchor[t] % len),
+					abs - seqc_scat.eAbs[t], step, len);
+			if (a == SEQC_SCAT_SILENT)
+				a = step;
+		}
+		seqc_scat.anchor[t] = a;
+		seqc_scat.eAbs[t] = abs;
+		seqc_scat.eSerial[t] = seqc_scat.serial;
+		seqc_scat.ePattern[t] = pattern;
+		seqc_scat.eType[t] = seqc_scat.type;
+		seqc_scat.eLevel[t] = seqc_scat.level;
+		seqc_scat.on |= bit;
+	}
+	return seqc_scatAt(seqc_scat.eType[t], seqc_scat.eLevel[t], (uint8_t)(seqc_scat.anchor[t] % len),
+			abs - seqc_scat.eAbs[t], step, len);
+}
+//------------------------------------------------------------------------------
+/** the step occurrence (t, abs) at (pattern, step) plays, or SEQC_SCAT_SILENT. The early part
+ * fixes it, the late part of the same occurrence at the same (pattern, step) reads it (an edit
+ * of the length or a pattern change in between makes it another step, worked out again); a
+ * track on its own grid plays its own step */
+static uint8_t seqc_scatSource(uint8_t t, uint32_t abs, uint8_t pattern, uint8_t step, bool early)
+{
+	const uint8_t bit = SEQC_BIT(t);
+	if (!early && (seqc_scat.stored & bit) && seqc_scat.at[t] == abs
+			&& seqc_scat.inStep[t] == step && seqc_scat.inPattern[t] == pattern)
+		return seqc_scat.src[t];
+	const uint8_t src = (seqc_trk.own & bit) ? step : seqc_scatCompute(t, abs, pattern, step);
+	if (early)
+	{
+		seqc_scat.at[t] = abs;
+		seqc_scat.src[t] = src;
+		seqc_scat.inStep[t] = step;
+		seqc_scat.inPattern[t] = pattern;
+		seqc_scat.stored |= bit;
+	}
+	return src;
+}
+
+//------------------------------------------------------------------------------
 /** queue the hits of occurrence (track, absStep) at (pattern, step) that belong to
  * one part (N3): the early part has the hits before absStep * 96, the late part
  * the rest.
@@ -1316,10 +1436,18 @@ uint8_t seqc_templateVelAt(uint8_t vel, TrackTemplate vt, uint8_t q)
  * now would put a hit before absStep * 96, which has passed. Either way every
  * hit is generated once (decision 9 of epic E1).
  * v0.2: the occurrence lies at the place pl; its hits are spread over the track
- * step pl->len, and an early part generates none before pl->minTick. */
+ * step pl->len, and an early part generates none before pl->minTick.
+ * v0.9: with scatter the occurrence plays its source step instead (seqc_scatSource()). */
 static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint8_t step, bool early,
 		const seqc_place_t *pl)
 {
+	const uint8_t src = seqc_scatSource(track, absStep, pattern, step, early);
+	if (src == SEQC_SCAT_SILENT)
+	{
+		seqc_noTrig(seqc_slot(track, absStep, pattern, step, pl->first));
+		return;
+	}
+	step = src;
 	seqc_draw_t *d = seqc_slot(track, absStep, pattern, step, pl->first);
 	const bool followsEarly = !early && d->timed && d->offset < 0;
 	if (followsEarly && !d->played)
@@ -1641,6 +1769,8 @@ static void seqc_clearRun(void)
 	memset(seqc_gen.draw, 0, sizeof seqc_gen.draw);
 	memset(seqc_fire.fired, 0, sizeof seqc_fire.fired);
 	memset(seqc_skip, 0, sizeof seqc_skip);
+	seqc_scat.on = 0;		/* v0.9: the setting stays, the anchors go */
+	seqc_scat.stored = 0;
 }
 //------------------------------------------------------------------------------
 /** every track on the master grid at x1, before its first step (v0.2) */
@@ -2914,6 +3044,7 @@ void seqc_init(const seqc_host_t *host, uint32_t cyclesPerSecond)
 	memset(&seqc_out, 0, sizeof seqc_out);
 	memset(&seqc_skip, 0, sizeof seqc_skip);
 	memset(&seqc_sl, 0, sizeof seqc_sl);
+	memset(&seqc_scat, 0, sizeof seqc_scat);	/* v0.9 */
 
 	seqc.host = *host;
 	seqc.cyclesPerSecond = cyclesPerSecond != 0 ? cyclesPerSecond : SEQC_CPU_HZ;
@@ -3172,6 +3303,27 @@ void seqc_setFill(bool on)
 	if (!seqc_enter())
 		return;
 	seqc_gen.fill = on;
+	seqc_leave();
+}
+//------------------------------------------------------------------------------
+void seqc_setScatter(uint8_t type, uint8_t level, uint8_t mask)
+{
+	if (!seqc_enter())
+		return;
+	if (type >= SEQC_SCAT_TYPES)
+		type = SEQC_SCAT_REP;
+	if (level > SEQC_SCAT_LEVELS)
+		level = SEQC_SCAT_LEVELS;
+	mask &= SEQC_ALL_TRACKS;
+	if (type != seqc_scat.type || level != seqc_scat.level || mask != seqc_scat.mask)
+	{
+		seqc_scat.type = type;
+		seqc_scat.level = level;
+		seqc_scat.mask = mask;
+		seqc_scat.serial++;
+		if (level == 0u)
+			seqc_scat.on = 0;	/* the next scatter starts where the tracks are */
+	}
 	seqc_leave();
 }
 //------------------------------------------------------------------------------

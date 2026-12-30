@@ -173,6 +173,10 @@ typedef struct
 	uint8_t rollMask;               /**< one-shot roll triggers, one bit per voice */
 	uint8_t fillValid;              /**< LICHOMAT v0.3: fill holds a post */
 	uint8_t fill;                   /**< LICHOMAT v0.3: fill mode on or off (seq_setFill()) */
+	uint8_t scatValid;              /**< LICHOMAT v0.9: scatter holds a post (seq_setScatterMenu()) */
+	uint8_t scatType;
+	uint8_t scatLevel;
+	uint8_t scatMask;
 	uint8_t skipMask;               /**< skip-once markers (D6), one bit per track */
 	uint8_t skipStep[NUM_TRACKS];   /**< the step of each skip-once marker */
 } SeqMailbox;
@@ -1231,6 +1235,18 @@ void seq_setFill(uint8_t on)
 	const uint32_t primask = seq_mailboxLock();
 	seq_mailbox.fill = on ? 1 : 0;
 	seq_mailbox.fillValid = 1;
+	seq_mailboxPosted = 1;
+	seq_mailboxUnlock(primask);
+}
+//------------------------------------------------------------------------------
+void seq_setScatterMenu(uint8_t sct, uint8_t scd)
+{
+	const uint32_t primask = seq_mailboxLock();
+	seq_mailbox.scatType = (uint8_t)(sct % SEQC_SCAT_TYPES);
+	seq_mailbox.scatLevel = (scd > SEQC_SCAT_LEVELS) ? SEQC_SCAT_LEVELS : scd;
+	//voice 1 (the kick) keeps playing its own steps, unless the type is one of the second six
+	seq_mailbox.scatMask = (sct >= SEQC_SCAT_TYPES) ? 0x7F : 0x7E;
+	seq_mailbox.scatValid = 1;
 	seq_mailboxPosted = 1;
 	seq_mailboxUnlock(primask);
 }
@@ -2405,6 +2421,8 @@ static void seq_applyMailbox(void)
 		seqc_setTempo((float)mb.tempo);
 	if(mb.fillValid)
 		seqc_setFill(mb.fill != 0);
+	if(mb.scatValid)
+		seqc_setScatter(mb.scatType, mb.scatLevel, mb.scatMask);	//LICHOMAT v0.9 (plan v0.9 S1)
 
 	if(mb.transport & SEQ_MB_STOP)
 		seqc_stop();
@@ -2996,6 +3014,15 @@ uint8_t seq_genUndo(uint8_t trackNr, uint8_t pattern)
 		return 0;
 	preset_touchTimer(PRESET_PAT_TIMER);
 	return 1;
+}
+//------------------------------------------------------------------------------
+uint8_t seq_undoAll(void)
+{
+	uint8_t n = 0;
+	const uint8_t pattern = seq_activePattern;
+	for(uint8_t t = 0; t < NUM_TRACKS; t++)
+		n = (uint8_t)(n + seq_genUndo(t, pattern));
+	return n;
 }
 //------------------------------------------------------------------------------
 /** LICHOMAT v0.2: move every step of the track in pattern one step later (dir +1) or

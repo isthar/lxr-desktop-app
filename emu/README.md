@@ -97,8 +97,41 @@ Two options in the Audio window, both off until you turn them on:
   the device's buffer changes (the Audio window raises it for an interface that the output shares), the
   input reopens for a moment and measures its lead again.
 
+## Screenshots
+
+<table>
+<tr>
+<td width="33%"><img src="../docs/lichomat/img/emu-splash.png" alt="LICHOMAT Emu: the start-up screen, LICHOMAT v0.8 unofficial"></td>
+<td width="33%"><img src="../docs/lichomat/img/emu-groove.png" alt="LICHOMAT Emu: the hihat track's groove template, swg at 100"></td>
+<td width="33%"><img src="../docs/lichomat/img/emu-reverb.png" alt="LICHOMAT Emu: the reverb's page, level, size, decay and tone"></td>
+</tr>
+<tr>
+<td>The start-up screen.</td>
+<td>A groove template on the hihat track.</td>
+<td>The reverb behind the FX slot.</td>
+</tr>
+</table>
+
+These and the one in the repository's README come from `lichomat-emu-shot`, a test tool that the
+bundle does not hold. It is `lichomat-emu-dev` with one more command, `shot FILE.png`: it draws the
+app's own panel, with the app's fonts, from the firmware's current state, into a PNG without a
+window. It needs no screen recording permission and opens nothing on the screen.
+
+    python3 tools/emu_shots.py
+
+makes them again into `docs/lichomat/img/` from a build in `build/emu`: kit 52 ECHO with its demo
+pattern, on a card and in an app folder of its own, never yours. The script checks the display before
+each shot, so a menu change that moves a page stops it rather than capturing the wrong one. By hand:
+
+    LICHOMAT_EMU_HOME=/tmp/shot-home build/emu/lichomat-emu-shot --card CARD --no-audio --no-midi \
+        --size 1100x640 --scale 2 --seconds 4 --script SCRIPT
+
+with lines such as `2.0 press 33` (play) and `3.0 shot /tmp/panel.png` in SCRIPT, the commands of
+`lichomat-emu-dev` (`emu/app/dev/dev_main.c`).
+
 ## Licence and source
 
 GPL-3.0-only, with the additional permission and terms in NOTICE.md. The source is
 https://github.com/isthar/lxr-desktop-app at the commit that About and `lichomat-render --version`
-name. Third-party code: Dear ImGui (MIT), Arm Optimized Routines (MIT), FatFs `ff.h` (ChaN's licence).
+name. Third-party code: Dear ImGui (MIT), Arm Optimized Routines (MIT OR Apache-2.0 WITH
+LLVM-exception), FatFs `ff.h` (ChaN's licence).

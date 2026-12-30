@@ -1,0 +1,702 @@
+/*
+ * plug_host.cpp
+ *
+ * lichomat-plughost, the plugin's test host (plan E9.2 Task 9), on the VST 3 SDK's hosting
+ * classes: it loads a bundle, plays a timeline of transport and notes through one or more
+ * instances in blocks, and writes each instance's output as a 16-bit stereo WAV. With script, it
+ * also writes the MIDI the plugin must have given its engine, as lichomat-render's usb lines in
+ * frames from the engine's epoch: the transport through the same plug_clockBlock(), the notes as
+ * the processor converts them. Before frame 0 it calls process() with 0 frames every 10 ms until
+ * every instance reports its engine running, so that the epoch is frame 0.
+ *
+ *   lichomat-plughost PLAN
+ *
+ * PLAN has one command a line ('#' starts a comment); frames are host frames:
+ *   bundle PATH            rate R            block B            frames N         instances K
+ *   card DIR               state-in FILE     state-out FILE     out FILE.wav     script FILE
+ *   play FRAME TEMPO PPQ   stop FRAME        tempo FRAME TEMPO  loop START END (quarter notes)
+ *   note FRAME CH PITCH VELOCITY (0-127; 0 is a Note Off)
+ *   kill FRAME             SIGKILL every engine of this process
+ *   hang FRAME             SIGSTOP every engine of this process (a firmware that hangs)
+ *   renew FRAME I          terminate instance I and put a new one in its place
+ *   setstate FRAME FILE    give instance 0 the state FILE while it plays (a preset, a paste, an undo)
+ *   rtcheck                count the calls of process() that the interposer (plug_rtcheck) sees
+ *   mode realtime|offline  the ProcessSetup's mode (default offline: the plugin waits for its engine)
+ *   paced                  each block at its wall-clock time, as an audio device gives it: the
+ *                          thread takes the time-constraint policy of the block's period
+ *   bus2                   activate Out 2 (plan E9.4): each instance writes it as FILE-out2.wav
+ *   param FRAME ID VALUE   set parameter ID (plug_params.h) to VALUE (0..its max) at FRAME, every
+ *                          instance; the script gets the MIDI the plugin must give its engine
+ *   channel CH             the firmware's global MIDI channel (0-15) for that MIDI (default 0, the
+ *                          test cards')
+ *   echo                   give each parameter value the plugin reports back to it as a change at
+ *                          the next block's first frame, as a host may
+ *   events FILE            the MIDI instance 0 gave its engines, read from its event ring after each
+ *                          process() (the shared memory it keeps open), as usb lines at host frames
+ * Instance I > 0 writes FILE-I.wav (and FILE-I-out2.wav). The summary on stdout gives each
+ * instance's latency and the Engine parameter it last reported, and a line for each block in which
+ * an instance reported parameter values: "lichomat-plughost: instance I: frame F: ID=VALUE ...".
+ * Before each process() the output buffers are filled with 0.5, as a host may leave anything in
+ * them.
+ *
+ * Copyright (C) 2026 Tomasz Krzywicki
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * Licensed under the GNU General Public License version 3, with the additional
+ * permission and terms in NOTICE.md. See LICENSE and NOTICE.md in the root of
+ * the repository.
+ */
+#include <chrono>
+#include <cmath>
+#include <csignal>
+#include <cstdio>
+#include <cstring>
+#include <dlfcn.h>
+#include <fstream>
+#include <libproc.h>
+#include <mach/mach.h>
+#include <mach/mach_time.h>
+#include <mach/thread_policy.h>
+#include <map>
+#include <memory>
+#include <set>
+#include <sstream>
+#include <string>
+#include <sys/mman.h>
+#include <sys/proc_info.h>
+#include <sys/stat.h>
+#include <thread>
+#include <unistd.h>
+#include <vector>
+
+#include "host_plan.h"
+#include "plug_archive.h"
+#include "plug_clock.h"
+#include "plug_params.h"
+#include "plug_shm.h"
+#include "plug_time.h"
+#include "plugin_points.h"
+#include "pluginterfaces/base/ustring.h"
+#include "pluginterfaces/vst/ivstaudioprocessor.h"
+#include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "public.sdk/source/common/memorystream.h"
+#include "public.sdk/source/vst/hosting/eventlist.h"
+#include "public.sdk/source/vst/hosting/hostclasses.h"
+#include "public.sdk/source/vst/hosting/module.h"
+#include "public.sdk/source/vst/hosting/parameterchanges.h"
+#include "public.sdk/source/vst/hosting/plugprovider.h"
+#include "public.sdk/source/vst/hosting/processdata.h"
+
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+using namespace hostplan;
+
+namespace {
+
+
+struct Instance
+{
+	IPtr<PlugProvider> provider;
+	IPtr<IComponent> component;
+	FUnknownPtr<IAudioProcessor> processor;
+	HostProcessData data;
+	EventList events {512};
+	ParameterChanges inParams {64};
+	ParameterChanges outParams {64};	/* the Engine parameter and every one of plug_params.h in one block */
+	double engine = 0.0;	/* the Engine parameter: 2/3 running */
+	std::vector<float> l, r, l2, r2;
+	/* per bus: blocks, blocks flagged silent (silenceFlags 3), flagged but not silent, flags other than 0 and 3 */
+	unsigned silence[2][4] = {{0, 0, 0, 0}, {0, 0, 0, 0}};
+	uint32_t latency = 0;
+	plug_params_t mirror {};	/* the plugin's step with its engine, for the script (plug_params.h) */
+	std::vector<std::pair<uint32_t, double>> echo;	/* reported values for the next block */
+};
+
+int memPut (void* ctx, const void* p, size_t n)
+{
+	int32 w = 0;
+	return static_cast<IBStream*> (ctx)->write (const_cast<void*> (p), (int32)n, &w) == kResultOk && w == (int32)n ? 0 : -1;
+}
+
+void readEngineParam (Instance& in)
+{
+	for (int32 i = 0; i < in.outParams.getParameterCount (); i++)
+	{
+		IParamValueQueue* q = in.outParams.getParameterData (i);
+		ParamValue v;
+		int32 off;
+		if (q && q->getParameterId () == 0 && q->getPointCount () > 0 && q->getPoint (q->getPointCount () - 1, off, v) == kResultOk)
+			in.engine = v;
+	}
+}
+
+
+/* getState into a file */
+void saveState (Instance& in, const std::string& path)
+{
+	IPtr<MemoryStream> m = owned (new MemoryStream);
+	if (in.component->getState (m) != kResultOk)
+		die ("getState failed");
+	std::ofstream o (path, std::ios::binary);
+	o.write (m->getData (), (std::streamsize)m->getSize ());
+}
+
+/* The plugin's controller through the SDK's interface, as a host's generic editor uses it: for every parameter
+ * but the Engine's, its info, and for each value 0..steps the normalized value, the plain value back, the text,
+ * and the plain value of that text; and the plain values of values outside 0-1 and between two steps; and the answers
+ * to texts that are no value of it */
+void dumpController (Instance& in, const std::string& path)
+{
+	IPtr<IEditController> c = in.provider->getControllerPtr ();
+	if (!c)
+		die ("the plugin has no controller");
+	FILE* f = fopen (path.c_str (), "w");
+	if (!f)
+		die ("cannot write " + path);
+	auto ascii = [] (const String128 s) {
+		char b[128];
+		UString128 (s).toAscii (b, sizeof b);
+		return std::string (b);
+	};
+	for (int32 k = 0; k < c->getParameterCount (); k++)
+	{
+		ParameterInfo info {};
+		if (c->getParameterInfo (k, info) != kResultOk || info.id == 0)
+			continue;
+		fprintf (f, "info %u steps %d default %.17g flags %d title %s\n", info.id, info.stepCount, info.defaultNormalizedValue,
+		         info.flags, ascii (info.title).c_str ());
+		for (int32 v = 0; v <= info.stepCount; v++)
+		{
+			const ParamValue n = c->plainParamToNormalized (info.id, v);
+			String128 text {};
+			c->getParamStringByValue (info.id, n, text);
+			ParamValue back = -1;
+			const tresult r = c->getParamValueByString (info.id, text, back);
+			fprintf (f, "value %u %d %.17g %.17g %s %.17g\n", info.id, v, n, c->normalizedParamToPlain (info.id, n),
+			         ascii (text).c_str (), r == kResultOk ? c->normalizedParamToPlain (info.id, back) : -1.0);
+		}
+		const double st = info.stepCount;
+		fprintf (f, "edge %u %.17g %.17g %.17g %.17g\n", info.id, c->normalizedParamToPlain (info.id, -0.5),
+		         c->normalizedParamToPlain (info.id, 1.5), c->normalizedParamToPlain (info.id, 3.4 / st),
+		         c->normalizedParamToPlain (info.id, 3.6 / st));
+		for (const char* bad : {"x", "", "9999", "-9999", "St9", "1.5x"})
+		{
+			String128 text {};
+			UString128 (text).fromAscii (bad);
+			ParamValue out = 0;
+			fprintf (f, "bad %u '%s' %d\n", info.id, bad, c->getParamValueByString (info.id, text, out) == kResultOk ? 1 : 0);
+		}
+	}
+	fclose (f);
+}
+
+/* a component at the plan's rate and block, with its state, active and processing */
+void open (Instance& in, const VST3::Hosting::PluginFactory& factory, const VST3::Hosting::ClassInfo& ci, const Plan& p)
+{
+	in.provider = owned (new PlugProvider (factory, ci, true));
+	if (!in.provider->initialize ())
+		die ("the plugin did not initialize");
+	in.component = in.provider->getComponentPtr ();
+	in.processor = FUnknownPtr<IAudioProcessor> (in.component);
+	ProcessSetup setup {p.offline ? kOffline : kRealtime, kSample32, p.block, p.rate};
+	if (in.processor->setupProcessing (setup) != kResultOk)
+		die ("setupProcessing refused");
+	in.component->activateBus (kAudio, kOutput, 0, true);
+	if (p.bus2)
+		in.component->activateBus (kAudio, kOutput, 1, true);
+	in.component->activateBus (kEvent, kInput, 0, true);
+	std::vector<uint8_t> state;
+	if (!p.stateIn.empty ())
+		state = readFile (p.stateIn);
+	else if (!p.card.empty ())
+	{
+		IPtr<MemoryStream> m = owned (new MemoryStream);
+		char err[512];
+		if (plug_archiveWrite (p.card.c_str (), memPut, m.get (), err, sizeof err) != 0)
+			die (err);
+		state.assign (m->getData (), m->getData () + m->getSize ());
+	}
+	if (!state.empty ())
+	{
+		IPtr<MemoryStream> m = owned (new MemoryStream (state.data (), (TSize)state.size ()));
+		if (in.component->setState (m) != kResultOk)
+			die ("setState refused the card");
+		if (!p.stateEarly.empty ())
+			saveState (in, p.stateEarly + ".set");
+	}
+	if (in.component->setActive (true) != kResultOk)
+		die ("setActive refused");
+	if (!p.stateEarly.empty ())
+		saveState (in, p.stateEarly);
+	in.latency = in.processor->getLatencySamples ();
+	in.processor->setProcessing (true);
+	in.data.prepare (*in.component, p.block, kSample32);
+	in.data.inputEvents = &in.events;
+	in.data.inputParameterChanges = &in.inParams;
+	in.data.outputParameterChanges = &in.outParams;
+	in.engine = 0.0;
+	plug_paramsInit (&in.mirror, 0);
+	in.echo.clear ();
+}
+
+/* the parameter values instance i reported in the block at frame: printed, into its mirror (the
+ * plugin's report sets the value it gives the engine), and kept for an echo */
+void readReports (Instance& in, size_t i, uint64_t frame, bool echo)
+{
+	std::string line;
+	for (int32 k = 0; k < in.outParams.getParameterCount (); k++)
+	{
+		IParamValueQueue* q = in.outParams.getParameterData (k);
+		ParamValue v;
+		int32 off;
+		const int idx = q ? plug_paramIndex (q->getParameterId ()) : -1;
+		if (idx < 0 || q->getPointCount () < 1 || q->getPoint (q->getPointCount () - 1, off, v) != kResultOk)
+			continue;
+		const uint8_t plain = plug_paramValue ((unsigned)idx, v);
+		line += " " + std::to_string (plug_params[idx].id) + "=" + std::to_string (plain);
+		in.mirror.p[idx].want = in.mirror.p[idx].sent = plain;
+		in.mirror.p[idx].shown = 1;
+		if (echo)
+			in.echo.push_back ({plug_params[idx].id, v});
+	}
+	if (!line.empty ())
+		printf ("lichomat-plughost: instance %zu: frame %llu:%s\n", i, (unsigned long long)frame, line.c_str ());
+}
+
+void close (Instance& in)
+{
+	in.processor->setProcessing (false);
+	in.component->setActive (false);
+	in.data.unprepare ();
+	in.processor = nullptr;
+	in.component = nullptr;
+	in.provider = nullptr;
+}
+
+/* process() with 0 frames every 10 ms until the instance reports its engine running */
+void waitRunning (Instance& in, ProcessContext& ctx)
+{
+	const auto t0 = std::chrono::steady_clock::now ();
+	while (in.engine < 0.6)
+	{
+		in.outParams.clearQueue ();
+		in.events.clear ();
+		in.data.numSamples = 0;
+		in.data.processContext = &ctx;
+		in.processor->process (in.data);
+		readEngineParam (in);
+		if (std::chrono::steady_clock::now () - t0 > std::chrono::seconds (60))
+			die ("the engine did not run within 60 s");
+		std::this_thread::sleep_for (std::chrono::milliseconds (10));
+	}
+}
+
+
+} // namespace
+
+int main (int argc, char** argv)
+{
+	if (argc != 2)
+		die ("usage: lichomat-plughost PLAN");
+	const Plan p = readPlan (argv[1]);
+	std::string err;
+	auto module = VST3::Hosting::Module::create (p.bundle, err);
+	if (!module)
+		die (err);
+	IPtr<HostApplication> app = owned (new HostApplication);
+	PluginContextFactory::instance ().setPluginContext (app);
+	const auto& factory = module->getFactory ();
+	VST3::Hosting::ClassInfo cls;
+	bool found = false;
+	for (auto& ci : factory.classInfos ())
+		if (ci.category () == kVstAudioEffectClass)
+		{
+			cls = ci;
+			found = true;
+		}
+	if (!found)
+		die ("no audio module class in " + p.bundle);
+	using RtFn = void (*) (int);
+	using RtCount = unsigned long long (*) (void);
+	RtFn rtInside = p.rtcheck ? (RtFn)dlsym (RTLD_DEFAULT, "plug_rtInside") : nullptr;
+	RtCount rtViolations = p.rtcheck ? (RtCount)dlsym (RTLD_DEFAULT, "plug_rtViolations") : nullptr;
+	RtCount rtWrites = p.rtcheck ? (RtCount)dlsym (RTLD_DEFAULT, "plug_rtWrites") : nullptr;
+	if (p.rtcheck && (!rtInside || !rtViolations || !rtWrites))
+		die ("rtcheck: run with DYLD_INSERT_LIBRARIES=libplug_rtcheck.dylib");
+	unsigned long long probe = 0;
+	if (rtInside)
+	{
+		/* the check's own check: an allocation and a free inside count 2 */
+		rtInside (1);
+		void* volatile q = malloc (16);
+		free (q);
+		rtInside (0);
+		probe = rtViolations ();
+		if (probe != 2)
+			die ("rtcheck: the probe counted " + std::to_string (probe) + " calls, not 2");
+	}
+	std::vector<std::unique_ptr<Instance>> inst;
+	RingTap tap;
+	for (int i = 0; i < p.instances; i++)
+	{
+		const std::set<int> before = i == 0 && !p.events.empty () ? shmDescriptors () : std::set<int> ();
+		inst.push_back (std::make_unique<Instance> ());
+		open (*inst.back (), factory, cls, p);
+		if (i == 0 && !p.events.empty ())
+			tap.find (before);
+	}
+	if (!p.controller.empty ())
+		dumpController (*inst[0], p.controller);
+	ProcessContext ctx {};
+	ctx.sampleRate = p.rate;
+	for (auto& in : inst)
+		waitRunning (*in, ctx);
+	/* the timeline */
+	Timeline tl (p);
+	plug_clock_t expect;
+	plug_clockInit (&expect, p.rate);
+	std::map<uint64_t, std::vector<std::string>> script;
+	size_t nextNote = 0, nextKill = 0, nextHang = 0, nextRenew = 0, nextSet = 0, nextParam = 0, nextNull1 = 0, nextAsync = 0, nextNoOut = 0, nextFlush = 0, nextRaw = 0, nextEmpty = 0;
+	std::vector<std::thread> asyncThreads;
+	unsigned long long processCalls = 0;
+	if (p.paced)
+		paceAsDevice (p);
+	const uint64_t wall0 = mach_absolute_time ();
+	for (uint64_t f = 0; f < p.frames; f += (uint64_t)p.block)
+	{
+		if (p.paced)
+			mach_wait_until (machAt (wall0, (double)f / p.rate));
+		const uint32_t n = (uint32_t)std::min<uint64_t> ((uint64_t)p.block, p.frames - f);
+		while (nextKill < p.kills.size () && p.kills[nextKill] <= f)
+		{
+			signalEngines (SIGKILL);
+			nextKill++;
+		}
+		while (nextHang < p.hangs.size () && p.hangs[nextHang] <= f)
+		{
+			signalEngines (SIGSTOP);
+			nextHang++;
+		}
+		while (nextRenew < p.renews.size () && p.renews[nextRenew].first <= f)
+		{
+			Instance& in = *inst[(size_t)p.renews[nextRenew].second];
+			close (in);
+			open (in, factory, cls, p);
+			nextRenew++;
+		}
+		while (nextSet < p.setstates.size () && p.setstates[nextSet].first <= f)
+		{
+			std::vector<uint8_t> st = readFile (p.setstates[nextSet].second);
+			IPtr<MemoryStream> m = owned (new MemoryStream (st.data (), (TSize)st.size ()));
+			const auto w0 = std::chrono::steady_clock::now ();
+			const tresult r = inst[0]->component->setState (m);
+			printf ("lichomat-plughost: setstate at %llu: %s in %.3f s\n", (unsigned long long)f, r == kResultOk ? "ok" : "refused",
+			        std::chrono::duration<double> (std::chrono::steady_clock::now () - w0).count ());
+			nextSet++;
+		}
+		while (nextAsync < p.asyncSets.size () && p.asyncSets[nextAsync].first <= f)
+		{
+			/* as a host's state loading thread does it, while blocks run: each state of the line in turn, the next
+			 * as soon as the last setState returned */
+			auto sts = std::make_shared<std::vector<std::vector<uint8_t>>> ();
+			for (size_t a = 0, b; a <= p.asyncSets[nextAsync].second.size (); a = b + 1)
+			{
+				b = std::min (p.asyncSets[nextAsync].second.find ('+', a), p.asyncSets[nextAsync].second.size ());
+				sts->push_back (readFile (p.asyncSets[nextAsync].second.substr (a, b - a)));
+			}
+			IComponent* comp = inst[0]->component.get ();
+			const uint64_t at = f;
+			asyncThreads.emplace_back ([sts, comp, at] {
+				for (size_t k = 0; k < sts->size (); k++)
+				{
+					IPtr<MemoryStream> m = owned (new MemoryStream ((*sts)[k].data (), (TSize)(*sts)[k].size ()));
+					const auto w0 = std::chrono::steady_clock::now ();
+					const tresult r = comp->setState (m);
+					printf ("lichomat-plughost: setstate-async at %llu (%zu of %zu): %s in %.3f s\n", (unsigned long long)at,
+					        k + 1, sts->size (), r == kResultOk ? "ok" : "refused",
+					        std::chrono::duration<double> (std::chrono::steady_clock::now () - w0).count ());
+				}
+			});
+			nextAsync++;
+		}
+		/* a flush right before the block: the host's changes between blocks, which the plugin sends at the block's
+		 * first frame, after its transport messages (plug_params.h, plug_paramsPending) */
+		plug_paramPoint_t flushPts[64];
+		unsigned nFlush = 0;
+		if (nextFlush < p.flushes.size () && p.flushes[nextFlush].frame <= f)
+		{
+			for (auto& in : inst)
+			{
+				in->inParams.clearQueue ();
+				for (size_t k = nextFlush; k < p.flushes.size () && p.flushes[k].frame <= f; k++)
+				{
+					const ParamCmd& c = p.flushes[k];
+					int32 index = 0, point = 0;
+					if (IParamValueQueue* q = in->inParams.addParameterData (c.id, index))
+						q->addPoint (0, (double)c.value / plug_params[plug_paramIndex (c.id)].max, point);
+				}
+				nFlush = lichomat::pointsOf (&in->inParams, 0, flushPts, 64);
+				in->outParams.clearQueue ();
+				in->events.clear ();
+				in->data.numSamples = 0;
+				in->data.processContext = &ctx;
+				in->processor->process (in->data);
+			}
+			while (nextFlush < p.flushes.size () && p.flushes[nextFlush].frame <= f)
+				nextFlush++;
+			printf ("lichomat-plughost: flush before %llu: %u changes\n", (unsigned long long)f, nFlush);
+		}
+		if (nextEmpty < p.emptyFlushes.size () && p.emptyFlushes[nextEmpty] <= f)
+		{
+			/* a second flush before the same block, with no changes: what the first took waits for the block */
+			for (auto& in : inst)
+			{
+				in->inParams.clearQueue ();
+				in->outParams.clearQueue ();
+				in->events.clear ();
+				in->data.numSamples = 0;
+				in->data.processContext = &ctx;
+				in->processor->process (in->data);
+			}
+			while (nextEmpty < p.emptyFlushes.size () && p.emptyFlushes[nextEmpty] <= f)
+				nextEmpty++;
+			printf ("lichomat-plughost: an empty flush before %llu\n", (unsigned long long)f);
+		}
+		const plug_transport_t t = tl.block (f, n);
+		ctx.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid;
+		if (t.playing)
+			ctx.state |= ProcessContext::kPlaying;
+		if (t.cycle)
+			ctx.state |= ProcessContext::kCycleActive | ProcessContext::kCycleValid;
+		ctx.tempo = t.tempo;
+		ctx.projectTimeMusic = t.ppq;
+		ctx.cycleStartMusic = t.cycleStart;
+		ctx.cycleEndMusic = t.cycleEnd;
+		ctx.projectTimeSamples = (TSamples)f;
+		/* the expected MIDI: the same generator, the same note conversion (plugin_processor.cpp) */
+		plug_midi_t m[1024];
+		const unsigned nm = plug_clockBlock (&expect, &t, n, m, 1024);
+		auto put = [&script, f] (const plug_midi_t& x) {
+			char b[16];
+			snprintf (b, sizeof b, x.len == 3 ? "%02X %02X %02X" : x.len == 2 ? "%02X %02X" : "%02X", x.b[0], x.b[1], x.b[2]);
+			script[f + x.offset].push_back (b);
+		};
+		for (unsigned i = 0; i < nm; i++)
+			put (m[i]);
+		/* the parameters: the plan's changes in this block, and the echo of the last block's reports;
+		 * the MIDI the plugin must give its engine, from instance 0's mirror of its step */
+		for (auto& in : inst)
+		{
+			in->inParams.clearQueue ();
+			for (auto& [id, v] : in->echo)
+			{
+				int32 index = 0, point = 0;
+				if (IParamValueQueue* q = in->inParams.addParameterData (id, index))
+					q->addPoint (0, v, point);
+			}
+			in->echo.clear ();
+		}
+		while (nextParam < p.params.size () && p.params[nextParam].frame < f + n)
+		{
+			const ParamCmd& c = p.params[nextParam++];
+			const double v = (double)c.value / plug_params[plug_paramIndex (c.id)].max;
+			for (auto& in : inst)
+			{
+				int32 index = 0, point = 0;
+				if (IParamValueQueue* q = in->inParams.addParameterData (c.id, index))
+					q->addPoint ((int32)(c.frame - f), v, point);
+			}
+		}
+		while (nextRaw < p.rawPoints.size () && p.rawPoints[nextRaw].frame < f + n)
+		{
+			const Plan::RawPoint& c = p.rawPoints[nextRaw++];
+			for (auto& in : inst)
+			{
+				int32 index = 0, point = 0;
+				if (IParamValueQueue* q = in->inParams.addParameterData (c.id, index))
+					q->addPoint (c.offset, (double)c.value / plug_params[plug_paramIndex (c.id)].max, point);
+			}
+		}
+		{
+			static plug_paramPoint_t pts[1024];
+			static plug_midi_t pm[1024];
+			/* the flush's, at offset 0 after the transport's messages, then the block's own */
+			const unsigned nf = plug_paramsHost (&inst[0]->mirror, flushPts, nFlush, f, (uint8_t)p.channel, pm, 0, 1024);
+			for (unsigned i = 0; i < nf; i++)
+				put (pm[i]);
+			const unsigned np = lichomat::pointsOf (&inst[0]->inParams, (int32)n, pts, 1024);
+			const unsigned nq = plug_paramsHost (&inst[0]->mirror, pts, np, f, (uint8_t)p.channel, pm, 0, 1024);
+			for (unsigned i = 0; i < nq; i++)
+				put (pm[i]);
+		}
+		for (auto& in : inst)
+			in->events.clear ();
+		while (nextNote < p.notes.size () && p.notes[nextNote].frame < f + n)
+		{
+			const NoteCmd& c = p.notes[nextNote++];
+			Event e {};
+			e.sampleOffset = (int32)(c.frame - f);
+			if (c.vel > 0)
+			{
+				e.type = Event::kNoteOnEvent;
+				e.noteOn = {(int16)c.ch, (int16)c.pitch, 0.0f, (float)c.vel / 127.0f, 0, -1};
+			}
+			else
+			{
+				e.type = Event::kNoteOffEvent;
+				e.noteOff = {(int16)c.ch, (int16)c.pitch, 0.0f, -1, 0.0f};
+			}
+			for (auto& in : inst)
+				in->events.addEvent (e);
+			const long v = lrintf ((float)c.vel / 127.0f * 127.0f);
+			char b[16];
+			snprintf (b, sizeof b, "%02X %02X %02X", (unsigned)((v ? 0x90 : 0x80) | (c.ch & 15)), (unsigned)(c.pitch & 0x7F),
+			          (unsigned)v);
+			script[c.frame].push_back (b);
+		}
+		for (auto& in : inst)
+		{
+			in->outParams.clearQueue ();
+			in->data.numSamples = (int32)n;
+			in->data.processContext = &ctx;
+			/* a host's buffers hold anything: the plugin must write every frame (P10_plugin_native) */
+			for (int32 b = 0; b < in->data.numOutputs; b++)
+				for (int32 c = 0; c < in->data.outputs[b].numChannels; c++)
+					for (uint32_t i = 0; i < n; i++)
+						in->data.outputs[b].channelBuffers32[c][i] = 0.5f;
+			/* buffers a plugin must not touch: an inactive bus may have null ones, and so may a channel */
+			Sample32* keep[3] = {nullptr, nullptr, nullptr};
+			const bool blind1 = nextNull1 < p.nullOut1.size () && p.nullOut1[nextNull1] <= f;
+			if ((p.nullOut2 || p.nullOut2Left) && in->data.numOutputs > 1)
+			{
+				keep[0] = in->data.outputs[1].channelBuffers32[0];
+				in->data.outputs[1].channelBuffers32[0] = nullptr;
+				if (p.nullOut2)
+				{
+					keep[1] = in->data.outputs[1].channelBuffers32[1];
+					in->data.outputs[1].channelBuffers32[1] = nullptr;
+				}
+			}
+			const bool noOuts = nextNoOut < p.noOutputs.size () && p.noOutputs[nextNoOut] <= f;
+			const int32 numOuts = in->data.numOutputs;
+			if (noOuts)
+				in->data.numOutputs = 0;
+			if (blind1)
+			{
+				keep[2] = in->data.outputs[0].channelBuffers32[0];
+				in->data.outputs[0].channelBuffers32[0] = nullptr;
+			}
+			for (int32 b = 0; b < in->data.numOutputs; b++)
+				in->data.outputs[b].silenceFlags = 0xFFFF;	/* the plugin sets them every block */
+			if (rtInside)
+				rtInside (1);
+			in->processor->process (in->data);
+			if (rtInside)
+				rtInside (0);
+			if (tap.s && &in == &inst[0])
+				tap.read ();
+			processCalls++;
+			/* the silence of each bus the plugin was given, over the channels it was given (a null one holds what the
+			 * host left in its buffer) */
+			for (int32 b = 0; b < in->data.numOutputs && b < 2; b++)
+			{
+				const AudioBusBuffers& bus = in->data.outputs[b];
+				bool silent = true;
+				for (int32 c = 0; c < bus.numChannels; c++)
+					for (uint32_t i = 0; bus.channelBuffers32[c] && i < n; i++)
+						silent = silent && bus.channelBuffers32[c][i] == 0.0f;
+				unsigned* k = in->silence[b];
+				k[0]++;
+				if (bus.silenceFlags == 3)
+				{
+					k[1]++;
+					k[2] += silent ? 0u : 1u;
+				}
+				else if (bus.silenceFlags != 0)
+					k[3]++;
+			}
+			if (keep[0])
+				in->data.outputs[1].channelBuffers32[0] = keep[0];
+			if (keep[1])
+				in->data.outputs[1].channelBuffers32[1] = keep[1];
+			if (blind1)
+				in->data.outputs[0].channelBuffers32[0] = keep[2];
+			in->data.numOutputs = numOuts;
+			readEngineParam (*in);
+			readReports (*in, (size_t)(&in - &inst[0]), f, p.echo);
+			const float* l = in->data.outputs[0].channelBuffers32[0];
+			const float* r = in->data.outputs[0].channelBuffers32[1];
+			in->l.insert (in->l.end (), l, l + n);
+			in->r.insert (in->r.end (), r, r + n);
+			if (p.bus2)
+			{
+				const float* l2 = in->data.outputs[1].channelBuffers32[0];
+				const float* r2 = in->data.outputs[1].channelBuffers32[1];
+				in->l2.insert (in->l2.end (), l2, l2 + n);
+				in->r2.insert (in->r2.end (), r2, r2 + n);
+			}
+		}
+		if (nextNull1 < p.nullOut1.size () && p.nullOut1[nextNull1] <= f)
+			nextNull1++;
+		if (nextNoOut < p.noOutputs.size () && p.noOutputs[nextNoOut] <= f)
+			nextNoOut++;
+	}
+	for (auto& th : asyncThreads)
+		th.join ();
+	if (!p.stateOut.empty ())
+	{
+		IPtr<MemoryStream> m = owned (new MemoryStream);
+		if (inst[0]->component->getState (m) != kResultOk)
+			die ("getState failed");
+		std::ofstream o (p.stateOut, std::ios::binary);
+		o.write (m->getData (), (std::streamsize)m->getSize ());
+	}
+	for (size_t i = 0; i < inst.size (); i++)
+	{
+		const std::string base = p.out.substr (0, p.out.size () - 4) + (i == 0 ? "" : "-" + std::to_string (i));
+		writeWav (base + ".wav", inst[i]->l, inst[i]->r, p.rate);
+		if (p.bus2)
+			writeWav (base + "-out2.wav", inst[i]->l2, inst[i]->r2, p.rate);
+		static const char* const states[4] = {"stopped", "starting", "running", "failed"};
+		printf ("lichomat-plughost: instance %zu: latency %u, %zu frames, engine %s\n", i, inst[i]->latency,
+		        inst[i]->l.size (), states[std::lround (inst[i]->engine * 3.0) & 3]);
+		printf ("lichomat-plughost: instance %zu: silence: out1 %u blocks, %u flagged, %u flagged but not silent, %u other flags; "
+		        "out2 %u blocks, %u flagged, %u flagged but not silent, %u other flags\n", i, inst[i]->silence[0][0],
+		        inst[i]->silence[0][1], inst[i]->silence[0][2], inst[i]->silence[0][3], inst[i]->silence[1][0],
+		        inst[i]->silence[1][1], inst[i]->silence[1][2], inst[i]->silence[1][3]);
+		close (*inst[i]);
+	}
+	if (!p.script.empty ())
+	{
+		FILE* s = fopen (p.script.c_str (), "w");
+		for (auto& [frame, msgs] : script)
+		{
+			fprintf (s, "%lluf usb", (unsigned long long)frame);
+			for (auto& b : msgs)
+				fprintf (s, " %s", b.c_str ());
+			fputc ('\n', s);
+		}
+		fclose (s);
+	}
+	if (!p.events.empty ())
+	{
+		FILE* s = fopen (p.events.c_str (), "w");
+		if (!s)
+			die ("cannot write " + p.events);
+		for (auto& [frame, msgs] : tap.lines)
+		{
+			fprintf (s, "%lluf usb", (unsigned long long)frame);
+			for (auto& b : msgs)
+				fprintf (s, " %s", b.c_str ());
+			fputc ('\n', s);
+		}
+		fclose (s);
+	}
+	if (rtViolations)
+		printf ("lichomat-plughost: rtcheck: %llu process calls, %llu forbidden calls, %llu writes\n", processCalls,
+		        rtViolations () - probe, rtWrites ());
+	PluginContextFactory::instance ().setPluginContext (nullptr);
+	return 0;
+}

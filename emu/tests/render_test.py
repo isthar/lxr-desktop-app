@@ -825,21 +825,19 @@ def M17_param_engine(t):
 def M17_param_refused(t):
     seed = t.seed()
     out = t.path('o.wav')
-    # the special cases of menu_encoderChangeParameter(), then two that do not exist;
-    # all are refused before power-on, so --out is not made
-    for spec, special in (('voice_lfo1=2', True), ('target_lfo1=3', True), ('vel_dest_1=3', True),
-                          ('nosuch=1', False), ('999=1', False)):
+    # two that do not exist, refused before power-on, so --out is not made
+    for spec in ('nosuch=1', '999=1'):
         name = spec.split('=')[0]
         p = t.run(['--card', seed, '--out', out, '--param', spec], code=1)
         lines = p.stderr.splitlines()
-        check(len(lines) == 1 and lines[0].startswith('lichomat-render: --param: parameter %s: ' % name)
-              and ('special case' in lines[0]) == special, '--param %s: %r' % (spec, p.stderr))
+        check(len(lines) == 1 and lines[0].startswith('lichomat-render: --param: parameter %s: no such' % name),
+              '--param %s: %r' % (spec, p.stderr))
         check(not os.path.exists(out), '--param %s: the WAV was made' % spec)
-    script = t.script('0ms mark a\n0ms param voice_lfo1=2\n')
+    script = t.script('0ms mark a\n0ms param nosuch=2\n')
     p = t.run(['--card', seed, '--out', out, '--events', script], code=1)
     lines = p.stderr.splitlines()
-    check(len(lines) == 1 and lines[0].startswith('lichomat-render: %s:2: ' % script) and 'voice_lfo1' in lines[0]
-          and 'special case' in lines[0], 'the param line: %r' % p.stderr)
+    check(len(lines) == 1 and lines[0].startswith('lichomat-render: %s:2: ' % script) and 'nosuch' in lines[0],
+          'the param line: %r' % p.stderr)
     check(not os.path.exists(out), 'the param line: the WAV was made')
     # a name in upper case, clamped by DTYPE_0B127; then the same parameter by number
     s, _, _ = t.render(seed, ['--seconds', '0.1', '--param', 'SHUFFLE=200'])
@@ -848,6 +846,46 @@ def M17_param_refused(t):
     s, _, _ = t.render(seed, ['--seconds', '0.1', '--param', '%d=5' % n])
     check(s['params'] == {'shuffle': 5} and s['paramNumbers'] == {'shuffle': n},
           '%d=5: params %r, paramNumbers %r' % (n, s['params'], s['paramNumbers']))
+    no_copies_left()
+
+@case
+def M17_param_targets(t):
+    """the menu's special cases: the LFO voices and the velocity and LFO targets (indices
+    into modTargets, menu/Cc2Text.c) by --param and by the param event, kept by save-kit"""
+    seed = t.seed()
+    keep = t.path('K')
+    # LFO 1 on the hihat's closed decay (196) by --param; the velocity of voice 6 to the same.
+    # The param event: LFO 2's target off its voice's range goes to the range's end; vel_dest_4
+    # below voice 4's targets goes to its first (116); LFO 5 on voice 1's filter (22) keeps
+    # the kind on voice 5 (173)
+    params = ['voice_lfo1=6', 'target_lfo1=196', 'vel_dest_6=196']
+    script = t.script('0ms param target_lfo2=250\n+20ms param vel_dest_4=5\n+20ms param target_lfo5=22\n'
+                      '+20ms param voice_lfo5=5\n+100ms save-kit 7\n+200ms save-project 0\n+100ms mark saved\n')
+    args = ['--no-start', '--seconds', '1.5', '--keep-card', keep, '--events', script]
+    for spec in params:
+        args += ['--param', spec]
+    s, _, _ = t.render(seed, args)
+    check(s['params'] == {'voice_lfo1': 6, 'target_lfo1': 196, 'vel_dest_6': 196}, 'params %r' % s['params'])
+    want = {'voice_lfo1': 6, 'target_lfo1': 196, 'vel_dest_6': 196, 'target_lfo2': 39, 'vel_dest_4': 116,
+            'voice_lfo5': 5, 'target_lfo5': 173}
+    names = s['paramNumbers']
+    for p in ('target_lfo2', 'vel_dest_4', 'voice_lfo5', 'target_lfo5'):
+        names[p] = t.render(seed, ['--no-start', '--seconds', '0.1', '--param', p + '=0'])[0]['paramNumbers'][p]
+    k7 = one_file(keep, '07-*.SND')
+    got = {p: k7[8 + names[p]] for p in want}
+    check(got == want, 'kit 7 holds %r, not %r' % (got, want))
+    # the engine takes the target: LFO 1 on voice 1's volume (32) changes the audio, its depth
+    # without a target does not
+    steps = t.script(STEPS)
+    lfo = ['--param', 'amount_lfo1=127', '--param', 'freq_lfo1=100']
+    _, plain, _ = t.render(seed, ['--no-start', '--seconds', '3', '--events', steps])
+    _, idle, _ = t.render(seed, ['--no-start', '--seconds', '3', '--events', steps] + lfo)
+    _, moved, _ = t.render(seed, ['--no-start', '--seconds', '3', '--events', steps, '--param', 'target_lfo1=32']
+                           + lfo)
+    check(samples(idle) == samples(plain), 'the LFO without a target changed the audio')
+    a, b = dbfs(plain, (0, 1), 1.7, 3.0), dbfs(moved, (0, 1), 1.7, 3.0)
+    check(samples(moved) != samples(plain) and a > -60, 'the LFO on vol1: %.1f and %.1f dBFS' % (a, b))
+    print('kit 7 holds %r; voice 1 %.1f dBFS, %.1f dBFS with LFO 1 on its volume' % (got, a, b))
     no_copies_left()
 
 def par_enumerators(header):
@@ -1767,6 +1805,45 @@ def V08_vol(t):
     no_copies_left()
 
 @case
+def V09_perform(t):
+    # v0.9 (plan v0.9 S1, S4): scatter from the performance page's parameters reaches the sequencer,
+    # the kick stays out of the lower-case types, and SHIFT + step 8 in the performance mode puts the
+    # playing pattern back to its last save and scatter off. 120 BPM: a step is 0.125 s, a bar 2 s.
+    # Voice 6 (hats) on steps 1-8, voice 1 on 1, 5, 9, 13, saved; START at 1.5 s. Each change comes
+    # half a bar before the bar it is checked in (scatter takes effect about one step later)
+    seed = t.seed()
+    log = t.path('trig.log')
+    lines = ['0ms press voice6'] + ['%dms press step%d' % (100 * n, n) for n in range(1, 9)]
+    lines += ['900ms press voice1'] + ['%dms press step%d' % (1000 + 100 * k, s) for k, s in enumerate((1, 5, 9, 13))]
+    lines += ['1400ms save-pattern 0', '1500ms press start',
+              '3000ms param scat_type=4', '3000ms param scat_depth=3',	# gat, level 3: the 16ths on the beat
+              '5000ms param scat_type=10', '5000ms param scat_depth=4',	# Gat with the kick, level 4: every 8th 16th
+              '7000ms press mode2', '7020ms down shift', '7040ms press step8', '7100ms up shift',	# undo: scatter off
+              '9250ms down shift', '9270ms press step2', '9330ms up shift',	# the kick one step later
+              '11250ms down shift', '11270ms press step8', '11330ms up shift']	# undo: the kick as saved
+    script = t.script('\n'.join(lines) + '\n')
+    t.render(seed, ['--no-start', '--seconds', '13.6', '--trig-log', log, '--events', script])
+    rate = 44140.625
+    kick = [f / rate for f in trig_frames(log, 0)]
+    hats = [f / rate for f in trig_frames(log, 5)]
+    check(kick, 'no kick at all')
+    t0 = kick[0]
+    def bar(xs, k):
+        return [x - t0 - 2 * k for x in xs if 0 <= x - t0 - 2 * k < 2 - 0.01]
+    want = [(8, 4), (2, 4), (1, 2), (8, 4), (8, 4), (8, 4)]
+    for k, (h, kk) in enumerate(want):
+        got = (len(bar(hats, k)), len(bar(kick, k)))
+        print('bar %d: %d hats, %d kicks, kicks at %s' % (k, got[0], got[1],
+              ' '.join('%.3f' % x for x in bar(kick, k))))
+        check(got == (h, kk), 'bar %d: %r hats and kicks, not %r' % (k, got, (h, kk)))
+    # bar 1 keeps the hats on the beat (steps 1 and 5), bar 2 only step 1, and the kicks of bar 2 on 1 and 9
+    check([round(x / 0.125) for x in bar(hats, 1)] == [0, 4], 'bar 1 hats at %r' % bar(hats, 1))
+    check([round(x / 0.125) for x in bar(kick, 2)] == [0, 8], 'bar 2 kicks at %r' % bar(kick, 2))
+    # bar 4: the rotated kick on 2, 6, 10, 14; bar 5: back on 1, 5, 9, 13 after the undo
+    check([round(x / 0.125) for x in bar(kick, 4)] == [1, 5, 9, 13], 'bar 4 kicks at %r' % bar(kick, 4))
+    check([round(x / 0.125) for x in bar(kick, 5)] == [0, 4, 8, 12], 'bar 5 kicks at %r' % bar(kick, 5))
+
+@case
 def V08_menu(t):
     # the generator's menu paths (quality review of group C). A: und set while the cursor is on den
     # in edit mode: the push only leaves edit mode, voice 6 stays generated. B: src from the encoder
@@ -1933,9 +2010,10 @@ def E413_menu_names(t):
     for name, value in (('past', 14), ('top', 127), ('eighth', 6), ('last', 10)):
         log = t.path(name + '.log')
         t.render(seed, ['--no-start', '--seconds', '1.5', '--panel-log', log, '--events',
-                        t.script('0ms press mode2\n+300ms din B0 63 00 B0 62 77 B0 06 %02X\n+300ms mark %s\n'
-                                 % (value, name))])
+                        t.script('0ms press mode2\n+100ms press mode2\n+300ms din B0 63 00 B0 62 77 B0 06 %02X\n'
+                                 '+300ms mark %s\n' % (value, name))])
         rows.update({x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)})
+    # v0.9: the roll rate is on the performance page's second screen (the mode button again)
     for name, label in (('past', 'One'), ('top', 'One'), ('eighth', '1/8'), ('last', '32 ')):
         check(rows[name][0].lower().startswith('bpm rol'), 'the performance page: %r' % rows[name])
         check(rows[name][1][4:7] == label, '%s: rol reads %r, not %r' % (name, rows[name][1][4:7], label))

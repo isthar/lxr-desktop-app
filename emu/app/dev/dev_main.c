@@ -4,7 +4,8 @@
  * lichomat-emu-dev (plan E1): LICHOMAT Emu without Cocoa. It runs the shell on
  * the terminal: commands on stdin or from a script at wall times, the LCD, the
  * LEDs and the diagnostics as lines on stdout. It is a test tool; the bundle
- * does not hold it.
+ * does not hold it. Built with DEV_SHOT it is lichomat-emu-shot, which also has
+ * `shot FILE.png`: the GUI's panel as an image (dev_shot.h).
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -27,6 +28,12 @@
 
 #include "app_mach.h"
 #include "app_shell.h"
+#ifdef DEV_SHOT
+#include "dev_shot.h"
+#define DEV_NAME "lichomat-emu-shot"
+#else
+#define DEV_NAME "lichomat-emu-dev"
+#endif
 
 #define DEV_DUE_MAX 256u
 #define DEV_LINE 1100u
@@ -64,9 +71,13 @@ static void onSignal(int sig)
 
 static void usage(void)
 {
-	fputs("usage: lichomat-emu-dev [--card DIR] [--home DIR] [--render PATH] [--no-audio] [--no-midi]\n"
+	fputs("usage: " DEV_NAME " [--card DIR] [--home DIR] [--render PATH] [--no-audio] [--no-midi]\n"
 		"                        [--device UID] [--buffer N] [--seconds S] [--script FILE] [--print-diag]\n"
-		"                        [--print-leds] [--after-pid N]\n", stderr);
+		"                        [--print-leds] [--after-pid N]"
+#ifdef DEV_SHOT
+		" [--size WxH] [--scale S]"
+#endif
+		"\n", stderr);
 }
 
 static void message(void *ctx, const char *text)
@@ -92,7 +103,7 @@ static int loadScript(const char *path)
 	FILE *f = fopen(path, "r");
 	if (!f)
 	{
-		fprintf(stderr, "lichomat-emu-dev: %s: %s\n", path, strerror(errno));
+		fprintf(stderr, DEV_NAME ": %s: %s\n", path, strerror(errno));
 		return -1;
 	}
 	char line[DEV_LINE];
@@ -108,7 +119,7 @@ static int loadScript(const char *path)
 		const double at = strtod(p, &end);
 		if (end == p || at < 0.0 || *end == '\0')
 		{
-			fprintf(stderr, "lichomat-emu-dev: %s:%d: expected SECONDS COMMAND\n", path, n);
+			fprintf(stderr, DEV_NAME ": %s:%d: expected SECONDS COMMAND\n", path, n);
 			fclose(f);
 			return -1;
 		}
@@ -526,6 +537,19 @@ static void command(char *line)
 		app_shellTestFault(D.shell);	/* the crash note's check: a SIGSEGV on the firmware thread */
 	else if (!strcmp(c, "diag"))
 		printDiag();
+#ifdef DEV_SHOT
+	else if (!strcmp(c, "shot"))
+	{
+		char path[DEV_LINE], err[256];
+		restOf(raw, 1u, path, sizeof path);	/* a path may hold spaces */
+		if (!path[0])
+			printf("error: shot FILE.png\n");
+		else if (dev_shot(D.shell, path, err, sizeof err) != 0)
+			printf("error: shot: %s\n", err);
+		else
+			printf("shot %.3f %s\n", wallNow(), path);
+	}
+#endif
 	else if (!strcmp(c, "quit"))
 		D.quit = 1;
 	else
@@ -597,6 +621,10 @@ int main(int argc, char **argv)
 	app_shellOptions_t o;
 	const char *script = NULL;
 	int printDiagAtEnd = 0, afterPid = 0;
+#ifdef DEV_SHOT
+	long shotW = 1100, shotH = 730;	/* the app's first window (main.mm) */
+	double shotScale = 2.0;
+#endif
 	char render[PATH_MAX];
 	memset(&o, 0, sizeof o);
 	o.message = message;
@@ -662,6 +690,30 @@ int main(int argc, char **argv)
 		}
 		else if (!strcmp(a, "--relaunched"))
 			;	/* the relaunch adds it; the script was dropped, so it runs once */
+#ifdef DEV_SHOT
+		else if (!strcmp(a, "--size") && i + 1 < argc)
+		{
+			char *x, *end = NULL;
+			errno = 0;
+			shotW = strtol(argv[++i], &x, 10);
+			shotH = *x == 'x' ? strtol(x + 1, &end, 10) : 0;
+			/* bounded here so that the int of dev_shotStart() never wraps; it checks the real range */
+			if (x == argv[i] || *x != 'x' || end == x + 1 || *end != '\0' || errno || shotW < 1 || shotW > 100000
+				|| shotH < 1 || shotH > 100000)
+			{
+				usage();
+				return 1;
+			}
+		}
+		else if (!strcmp(a, "--scale") && i + 1 < argc)
+		{
+			if (parseNum(argv[++i], 1.0, 3.0, &shotScale) != 0)
+			{
+				usage();
+				return 1;
+			}
+		}
+#endif
 		else
 		{
 			usage();
@@ -682,13 +734,23 @@ int main(int argc, char **argv)
 	sigaction(SIGINT, &sa, NULL);
 	sigaction(SIGTERM, &sa, NULL);
 	if (afterPid && app_waitPid(afterPid, 5.0) != 0)	/* E18: the old process holds the endpoints' IDs until it ends */
-		fprintf(stderr, "lichomat-emu-dev: process %d is still running after 5 s\n", afterPid);
+		fprintf(stderr, DEV_NAME ": process %d is still running after 5 s\n", afterPid);
+#ifdef DEV_SHOT
+	{
+		char shotErr[256];
+		if (dev_shotStart((int)shotW, (int)shotH, shotScale, shotErr, sizeof shotErr) != 0)
+		{
+			fprintf(stderr, DEV_NAME ": %s\n", shotErr);
+			return 3;
+		}
+	}
+#endif
 	D.shell = app_shellNew();
 	char err[256] = "";
 	D.t0 = app_wallSeconds();
 	if (!D.shell || app_shellStart(D.shell, &o, err, sizeof err) != 0)
 	{
-		fprintf(stderr, "lichomat-emu-dev: %s\n", err[0] ? err : "out of memory");
+		fprintf(stderr, DEV_NAME ": %s\n", err[0] ? err : "out of memory");
 		return 2;
 	}
 	while (!D.quit && !gSignal && !(D.seconds >= 0.0 && wallNow() >= D.seconds))
@@ -709,5 +771,8 @@ int main(int argc, char **argv)
 	if (printDiagAtEnd)
 		printDiag();
 	app_shellStop(D.shell);
+#ifdef DEV_SHOT
+	dev_shotStop();
+#endif
 	return 0;
 }
