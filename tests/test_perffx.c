@@ -597,4 +597,93 @@ TEST(GU7_no_click_when_one_goes_or_comes)
 	}
 }
 
+TEST(GU8_a_throw_and_a_tail_go_too)
+{
+	/* both are there with the dub knob at 0: 0 there is not the hand that turns it off */
+	for(int tail = 0; tail < 2; tail++) {
+		int flips = 0, last = 0;
+		perfFx_drop();
+		load = 10;
+		for(int k = 0; k < 1500; k++) {
+			noise(9000);
+			perfFx_process(a, b, N);
+		}
+		perfFx_set(PERFFX_DUB, tail ? 120 : 0);
+		perfFx_throw(!tail);
+		for(int k = 0; k < 1000; k++) {
+			noise(9000);
+			perfFx_process(a, b, N);
+		}
+		perfFx_set(PERFFX_DUB, 0);
+		for(int k = 0; k < SECOND; k++) {
+			load = 110;
+			noise(9000);
+			perfFx_process(a, b, N);
+			flips += (perfFx_guarded() != 0) != last;
+			last = perfFx_guarded() != 0;
+			if(k > 40)
+				ASSERT_TRUE(same());
+		}
+		ASSERT_EQ(flips, tail ? 2 : 1);
+		/* and the next throw is a new one */
+		load = 40;
+		perfFx_throw(0);
+		for(int k = 0; k < 40; k++) {
+			noise(9000);
+			perfFx_process(a, b, N);
+		}
+		ASSERT_EQ(perfFx_guarded(), 0);
+		perfFx_throw(1);
+		for(int k = 0; k < SECOND; k++) {
+			noise(9000);
+			perfFx_process(a, b, N);
+		}
+		ASSERT_TRUE(!same());
+		perfFx_throw(0);
+	}
+}
+
+TEST(GU9_the_fade_ends_at_nothing)
+{
+	/* what the effect adds to a sine, at the block after its last: no step from what was left of it */
+	static const uint8_t at[PERFFX_KNOBS] = { 110, 120, 127, 127 };
+	double turn = 0;
+	for(int e = 0; e < PERFFX_KNOBS; e++) {
+		int own = 0, end = -1, last = 0;
+		perfFx_drop();
+		load = 10;
+		for(int k = 0; k < 900; k++) {
+			noise(0);
+			perfFx_process(a, b, N);
+		}
+		perfFx_set((perfFx_knob_t)e, at[e]);
+		for(int k = 0; k < 3100 && end < 0; k++) {
+			load = (k >= 3000) ? 110 : 40;
+			sine(700.0);
+			if(perfFx_voidActive()) {
+				int16_t in[2 * N], bus[2 * N] = { 0 };
+				float w[2][N];
+				perfFx_voidIn(in, bus, a, b, N, 0.f);
+				for(int i = 0; i < N; i++) {
+					w[0][i] = w[1][i] = (float)(0.3 * sin(turn));
+					turn += 2 * 3.14159265358979 * 400.0 / FS;
+				}
+				perfFx_voidReturn(w[0], w[1], N, 0.f);
+			}
+			perfFx_process(a, b, N);
+			const int first = abs(a[0] - a0[0] - last);
+			for(int i = 0; i < N; i++) {
+				const int q = a[2 * i] - a0[2 * i];
+				if(k > 1500 && k < 3000 && abs(q - last) > own)
+					own = abs(q - last);
+				last = q;
+			}
+			if(perfFx_guarded() && same())
+				end = first;
+		}
+		printf("effect %d: its own steps up to %d, the one at its end %d\n", e, own, end);
+		ASSERT_TRUE(own > 100 && end >= 0 && end < own / 20);
+	}
+}
+
 TEST_MAIN()

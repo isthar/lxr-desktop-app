@@ -76,16 +76,17 @@ static struct
 static struct
 {
 	float k, level, levelK, norm;		/* the knob, slewed; its level at levelK; the room's own loudness */
-	float gain, toKit, toMix;		/* the return's gain and the input's two, as the last block left them */
-	float hp1, hp2;				/* the send's low cut */
-	int32_t fir;
+	float gain, toMix;			/* the return's gain and the send's, as the last block left them */
+	float hp1, hp2, busLow;			/* the send's low cut; the bottom of what it does not have of the bus */
+	int32_t fir, toKit, share;		/* the bus on the kit's own way and in the send, 65536 is whole */
 	float lowMean, kickMax, duck;		/* the bottom's mean and loudest; how far the space is down */
-	float open, mixMs, wetMs;		/* the mean squares of what the ducking leaves, of the mix and of the space */
+	float open, mixMs, wetMs, held;		/* the mean squares of what the ducking leaves, of the mix and of the space;
+						 * what they make of the level */
 	uint16_t since;				/* the blocks since a kick */
-	uint8_t on, turn, got;
-	float drift, cl, cr, lp[4];		/* the slow low-pass, left and right */
+	uint8_t on, turn, got, kitIn;		/* kitIn: the kit's bass is in the room */
+	float drift, cl, cr, lp[4], hp[4];	/* the slow low-pass, left and right, and the low cut against that bass */
 	int16_t last[2], out[N_MAX];		/* the return at half the rate, L and R in turn */
-} v = { .norm = 1.f, .levelK = -1.f, .open = 0.5f };
+} v = { .norm = 1.f, .levelK = -1.f, .open = 0.5f, .held = 1.f };
 
 static inline float wrap(float p) { return (p > PI2) ? p - PI2 : (p < -PI2) ? p + PI2 : p; }
 
@@ -175,10 +176,11 @@ static struct
 	uint8_t twice[PERFFX_KNOBS];		/* how often its wait was doubled */
 	uint16_t before;			/* the loads of the blocks it faded in */
 	uint8_t cost[PERFFX_KNOBS];
-	float gate[PERFFX_KNOBS];		/* 1, going to 0 while it fades, 0 away */
+	float gate[PERFFX_KNOBS];		/* 1, going to 0 while it fades, then -1: away */
 } g = { .sinceLate = UINT16_MAX, .back = UINT16_MAX, .gate = { 1.f, 1.f, 1.f, 1.f } };
 
-static inline uint8_t g_away(uint8_t e) { return g.gate[e] <= 0.f; }
+static inline uint8_t g_away(uint8_t e) { return g.gate[e] < 0.f; }
+static inline float g_gain(uint8_t e) { return fmaxf(g.gate[e], 0.f); }
 static inline uint8_t pfx_knobOff(uint8_t e) { return pfx_knob[e] == ((e == PERFFX_WARP) ? PERFFX_WARP_OFF : 0); }
 
 static uint8_t pfx_inUse(uint8_t e)
@@ -211,17 +213,16 @@ static void pfx_guard(void)
 	for(uint8_t e = 0; e < PERFFX_KNOBS; e++)
 		if(g.taken & (1u << e))
 		{
-			if(pfx_knobOff(e))
-			{	/* the hand has turned it off: the next turn is a new one */
+			if(g_away(e) && pfx_knobOff(e) && !((e == PERFFX_DUB) && pfx_throwOn))
+			{	/* out, and the hand has turned it off: the next turn is a new one. Not before it is out: a throw
+				 * and a tail are there with the knob at 0 too */
 				g.taken &= (uint8_t)~(1u << e);
 				g.gate[e] = 1.f;
 				g.twice[e] = 0;
 				g.calm = 0;
 			}
-			else
-				g.gate[e] = fmaxf(g.gate[e] - 1.f / G_FADE, 0.f);
-			if(g.gate[e] < 0.5f / G_FADE)
-				g.gate[e] = 0.f;
+			else	/* a block that ends at 0, then away */
+				g.gate[e] = (g.gate[e] <= 0.f) ? -1.f : (g.gate[e] < 1.5f / G_FADE) ? 0.f : g.gate[e] - 1.f / G_FADE;
 		}
 	if(g.hold)
 	{
@@ -325,6 +326,7 @@ static void pfx_voidOff(void)
 	v.drift = drift;
 	v.levelK = -1.f;
 	v.open = 0.5f;
+	v.held = 1.f;
 }
 
 void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const int16_t *out2, uint32_t frames, float kit)
@@ -337,57 +339,81 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 		v.levelK = v.k;
 		v.level = expf(-2.47f + 3.98f * fminf(v.k, 0.5f) + 1.98f * fmaxf(v.k - 0.5f, 0.f)) * clamp01(127.f * v.k);
 	}
-	/* the kit's own share of the reverb stays what it is: its bus as it was, and the mix beside it with
-	 * the void's level, both in the measure of the louder one, which the output is taken with */
-	const float mine = v.level * v.norm;
+	/* the kit's own reverb stays as it is: its bus goes in as it does without the void, and the bus takes its
+	 * gain of what comes out. The send, the voices and the bus, goes in beside it with the void's level, in the
+	 * measure of the louder of the two gains, which the output is taken with. Past the kit's gain that one
+	 * brings back more of the bus than the kit does, and the send has less of it: it is all there once */
+	const float mine = v.level * v.norm * v.held * g_gain(PERFFX_VOID);
+	const uint8_t own = kit > 0.f;
+	const float toMix = own ? mine / fmaxf(mine, kit) : 1.f;
+	const int32_t toKit = own ? 65536 : 0, share = (own && (mine > kit)) ? (int32_t)(65536.f * kit / mine) : 65536;
 	if(!v.on)
 	{	/* its first block: the reverb had the kit's bus, or nothing */
 		v.on = 1;
-		v.toKit = (kit > 0.f) ? 1.f : 0.f;
-		v.toMix = 1.f - v.toKit;
+		v.toKit = toKit;
+		v.share = share;
+		v.toMix = own ? 0.f : 1.f;
 	}
-	const uint8_t own = (kit > 0.f) || (v.toKit > 0.f);
-	const float most = 1.f / fmaxf(fmaxf(mine, kit), 1e-6f);
-	const float toKit = kit * most, toMix = own ? mine * most : 1.f;
-	const float da = (toKit - v.toKit) * (2.f / (float)frames), db = (toMix - v.toMix) * (2.f / (float)frames);
-	const float b = 1.f - onePole(VOID_LOW_HZ, FS_HALF);
-	float ga = v.toKit, gb = v.toMix, hp1 = v.hp1, hp2 = v.hp2, low = 0.f, ms = 0.f;
-	int32_t fir = v.fir;
+	if(own)
+		v.kitIn = 1;
+	const uint8_t kitIn = v.kitIn;
+	const int32_t dKit = (toKit - v.toKit) * 2 / (int32_t)frames, dShare = (share - v.share) * 2 / (int32_t)frames;
+	const float dMix = (toMix - v.toMix) * (2.f / (float)frames);
+	const float c = onePole(VOID_LOW_HZ, FS_HALF), b = 1.f - c;
+	float gm = v.toMix, hp1 = v.hp1, hp2 = v.hp2, busLow = v.busLow, low = 0.f, ms = 0.f;
+	int32_t fir = v.fir, ga = v.toKit, gb = v.share;
 	for(uint32_t i = 0; i + 1 < frames; i += 2)
 	{
-		/* two frames to one with a cosine cubed, so the hats do not fold over; mono, 1/16 in all */
 		const uint32_t a0 = two(out1 + 2 * i), b0 = two(out2 + 2 * i), c0 = two(bus + 2 * i);
 		const uint32_t a1 = two(out1 + 2 * i + 2), b1 = two(out2 + 2 * i + 2), c1 = two(bus + 2 * i + 2);
-		const int32_t m0 = LO(a0) + HI(a0) + LO(b0) + HI(b0) + LO(c0) + HI(c0);
-		const int32_t m1 = LO(a1) + HI(a1) + LO(b1) + HI(b1) + LO(c1) + HI(c1);
-		const float x = (float)(fir + 3 * m0 + m1) * (1.f / 16.f);
-		fir = m0 + 3 * m1;
-		const float h = lowCut(&hp1, b, x);
-		const float loud = x - 0.4f * hp1;	/* the ear hears a kick's body about 4 dB softer */
-		ms += loud * loud;
-		low = fmaxf(low, fabsf(hp1));
-		float y = lowCut(&hp2, b, h);
-		ga += da;
-		gb += db;
-		y *= gb;
-		if(own)
+		int32_t m0 = LO(a0) + HI(a0) + LO(b0) + HI(b0), k0 = LO(c0) + HI(c0);
+		int32_t m1 = LO(a1) + HI(a1) + LO(b1) + HI(b1), k1 = LO(c1) + HI(c1);
+		float u = 0.f;
+		if(kitIn)
 		{
-			const int32_t l = __SSAT((int32_t)(y + ga * (float)(LO(c0) + HI(c0)) * 0.5f), 16);
-			const int32_t r = __SSAT((int32_t)(y + ga * (float)(LO(c1) + HI(c1)) * 0.5f), 16);
-			put2(in + 2 * i, l, l);
-			put2(in + 2 * i + 2, r, r);
+			ga += dKit;
+			gb += dShare;
+			const int32_t s0 = (k0 * (gb >> 8)) >> 8, s1 = (k1 * (gb >> 8)) >> 8;
+			u = (float)(k0 - s0 + k1 - s1) * 0.25f;	/* the kick and the loudness are those of the whole mix */
+			busLow += c * (u - busLow);
+			m0 += s0;
+			m1 += s1;
+			k0 = (k0 * (ga >> 8)) >> 8;
+			k1 = (k1 * (ga >> 8)) >> 8;
 		}
 		else
 		{
-			const int32_t m = __SSAT((int32_t)y, 16);
+			m0 += k0;
+			m1 += k1;
+		}
+		/* two frames to one with a cosine cubed, so the hats do not fold over; mono, 1/16 in all */
+		const float x = (float)(fir + 3 * m0 + m1) * (1.f / 16.f);
+		fir = m0 + 3 * m1;
+		const float h = lowCut(&hp1, b, x);
+		const float body = hp1 + busLow;
+		const float loud = x + u - 0.4f * body;	/* the ear hears a kick's body about 4 dB softer */
+		ms += loud * loud;
+		low = fmaxf(low, fabsf(body));
+		gm += dMix;
+		const int32_t y = (int32_t)(lowCut(&hp2, b, h) * gm);
+		if(kitIn)
+		{
+			put2(in + 2 * i, __SSAT(y + (k0 >> 1), 16), __SSAT(y + k0 - (k0 >> 1), 16));
+			put2(in + 2 * i + 2, __SSAT(y + (k1 >> 1), 16), __SSAT(y + k1 - (k1 >> 1), 16));
+		}
+		else
+		{
+			const int32_t m = __SSAT(y, 16);
 			put2(in + 2 * i, m, m);
 			put2(in + 2 * i + 2, m, m);
 		}
 	}
 	v.toKit = toKit;
+	v.share = share;
 	v.toMix = toMix;
 	v.hp1 = hp1;
 	v.hp2 = hp2;
+	v.busLow = busLow;
 	v.fir = fir;
 	v.mixMs += VOID_SLOW * (ms * (2.f / 1073741824.f) / (float)frames - v.mixMs);
 
@@ -431,12 +457,14 @@ void perfFx_voidReturn(const float *wetL, const float *wetR, uint32_t frames, fl
 	v.open += VOID_SLOW * (air * air - v.open);
 	/* one that is nearly all middle, with little under and over it, gives no more than the others; and what
 	 * the kit's own return has in the mix already is not added again */
-	const float full = v.norm * air * sqrtf(fminf(1.f, VOID_MOST * v.mixMs / (v.wetMs + 1e-9f)) / fmaxf(v.open, 0.3f));
-	const float aim = fmaxf(v.level * full - kit, 0.f) * g.gate[PERFFX_VOID];
+	v.held = sqrtf(fminf(1.f, VOID_MOST * v.mixMs / (v.wetMs + 1e-9f)) / fmaxf(v.open, 0.3f));
+	const float aim = fmaxf(v.level * v.norm * air * v.held - kit, 0.f) * g_gain(PERFFX_VOID);
 	const float to = ((v.k > 0.f) && (g.gate[PERFFX_VOID] >= 1.f)) ? v.gain + 0.35f * (aim - v.gain) : aim;
 	const float dg = (to - v.gain) * (2.f / (float)frames);
-	const float cl = v.cl, cr = v.cr;
+	const float cl = v.cl, cr = v.cr, b = 1.f - onePole(VOID_LOW_HZ, FS_HALF);
+	const uint8_t cut = v.kitIn;		/* the kit's bass stays in the bus, before the DJ filter and beside the kick */
 	float ms = 0.f, gain = v.gain, l0 = v.lp[0], l1 = v.lp[1], r0 = v.lp[2], r1 = v.lp[3];
+	float h0 = v.hp[0], h1 = v.hp[1], h2 = v.hp[2], h3 = v.hp[3];
 	for(uint32_t i = 0; i + 1 < frames; i += 2)
 	{
 		/* the reverb runs at half the rate: its odd samples are the real ones */
@@ -445,14 +473,21 @@ void perfFx_voidReturn(const float *wetL, const float *wetR, uint32_t frames, fl
 		r0 += cr * (wetR[i + 1] - r0);
 		l1 += cl * (l0 - l1);
 		r1 += cr * (r0 - r1);
-		ms += l1 * l1;
-		ms += r1 * r1;
-		const int32_t l = pfx_half(gain * l1), r = pfx_half(gain * r1);
+		float xl = l1, xr = r1;
+		if(cut)
+		{
+			xl = lowCut(&h1, b, lowCut(&h0, b, xl));
+			xr = lowCut(&h3, b, lowCut(&h2, b, xr));
+		}
+		ms += xl * xl;
+		ms += xr * xr;
+		const int32_t l = pfx_half(gain * xl), r = pfx_half(gain * xr);
 		put2(&v.out[i], l, r);
 	}
 	v.wetMs += VOID_SLOW * (ms * (v.norm * v.norm) * air * air / (fmaxf(v.open, 0.3f) * (float)frames) - v.wetMs);
 	v.gain = to;
 	v.lp[0] = l0; v.lp[1] = l1; v.lp[2] = r0; v.lp[3] = r1;
+	v.hp[0] = h0; v.hp[1] = h1; v.hp[2] = h2; v.hp[3] = h3;
 	v.got = 1;
 }
 
@@ -715,7 +750,7 @@ static void pfx_echo(const float *in, float *wet, uint32_t n, float shiftHz, flo
 	e2 *= 0.5f * n1 * step1 * step1;
 	s.echoMs += ((e2 > s.echoMs) ? 0.02f : 0.004f) * (e2 - s.echoMs);
 	const float most = (0.4f + 0.6f * s.fling) * s.ref + 1e-6f;
-	const float to = step1 * ((s.echoMs > most) ? sqrtf(most / s.echoMs) : 1.f) * g.gate[PERFFX_DUB];
+	const float to = step1 * ((s.echoMs > most) ? sqrtf(most / s.echoMs) : 1.f) * g_gain(PERFFX_DUB);
 	const float dw = (to - s.wet) * n1;
 	float gain = s.wet, pL = s.upL, pR = s.upR;
 	for(uint32_t i = 0; i + 1 < n; i += 2)
@@ -759,7 +794,7 @@ static void pfx_warpOff(void)
  * further from the centre, the more it takes the mix's place */
 static void pfx_warp(const float *in, float *wet, uint32_t n)
 {
-	const float w = fabsf(s.warp), gate = g.gate[PERFFX_WARP];
+	const float w = fabsf(s.warp), gate = g_gain(PERFFX_WARP);
 	if(s.warpAt != s.warp)
 	{
 		const float step = PI2 * ((s.warp < 0.f) ? -0.12f : 0.12f) * expf(7.4f * w) / REAL_FS;
@@ -918,7 +953,7 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 	const float dirt0 = s.dirt;
 	s.dub = noDub ? 0.f : glide(s.dub, pfx_knob[PERFFX_DUB] / 127.f);
 	s.warp = noWarp ? 0.f : glide(s.warp, clamp01(((float)pfx_knob[PERFFX_WARP] - 1.f) / 126.f) * 2.f - 1.f);
-	const float dirtG = g.gate[PERFFX_DIRT];
+	const float dirtG = g_gain(PERFFX_DIRT);
 	s.dirt = (dirtG < 1.f) ? s.dirt * dirtG / (dirtG + 1.f / G_FADE) : glide(s.dirt, pfx_knob[PERFFX_DIRT] / 127.f);
 	const uint8_t warp = (s.warp != 0.f) || (s.warpG != 0.f);
 	const uint8_t echo = !noDub && !s.clear && ((s.dub > 0.f) || pfx_throwOn || s.echoOn);

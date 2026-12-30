@@ -6,7 +6,9 @@
  * adds, under a bound, and in silence nothing (test_perffx PF6: over a silent room bit for bit); VO2 the kit's own reverb stays
  * as it is; VO3 the first hit after silence is no burst; VO4 a cut is no click, and the mix is itself
  * again; VO5 its level follows the knob evenly and stays under the mix; VO6 with the transport stopped the
- * tail only fades; VO7 at 0 it is gone within half a second and the reverb rests; VO8 the kick ducks it.
+ * tail only fades; VO7 at 0 it is gone within half a second and the reverb rests; VO8 the kick ducks it; VO9 a
+ * kit with the kick in its own reverb keeps its bottom, and the DJ filter still takes it away; VO10 it hears the voices in the FX bus with the
+ * kit's reverb up as well.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -39,10 +41,11 @@ static long wrongSide;
 static int lastActive;			/* the last block the reverb was computed in */
 
 typedef struct { int at; enum { VOID, CUT, DJ, MIX } what; int v; } Move;
-enum { TAIL, BEAT, KICK };
+enum { TAIL, BEAT, KICK, RUMBLE, BUS };
 
 /** the main output's left side over BLOCKS blocks. TAIL: 1.2 s of 300 Hz into the kit's reverb, then nothing
- * at all but its tail; BEAT: a kick, a hat and a stab; KICK: the kick on a noise that goes on */
+ * at all but its tail; BEAT: a kick, a hat and a stab; KICK: the kick on a noise that goes on; RUMBLE: the kick is in
+ * the kit's reverb, and a hat off the beat on the output; BUS: a stab in the bus and nothing beside it */
 static void play(int16_t *to, int sound, int kitLevel, const Move *m, int moves)
 {
 	int16_t o1[2 * N], o2[2 * N], direct[2 * N], bus[2 * N];
@@ -82,7 +85,13 @@ static void play(int16_t *to, int sound, int kitLevel, const Move *m, int moves)
 					x += 0.12 * exp(-60 * off) * ((rnd >> 16) / 32768.0 - 1);
 					y = 0.3 * exp(-12 * off) * sin(2 * PI * 300 * n / FS);
 				}
-			} else if (sound == KICK)
+			} else if (sound == RUMBLE) {
+				y = 0.4 * exp(-9 * t) * sin(2 * PI * 50 * t);
+				if (off >= 0)
+					x = 0.12 * exp(-60 * off) * ((rnd >> 16) / 32768.0 - 1);
+			} else if (sound == BUS)
+				y = 0.3 * exp(-12 * t) * sin(2 * PI * 300 * n / FS);
+			else if (sound == KICK)
 				x = 0.6 * exp(-9 * t) * sin(2 * PI * 50 * t) + 0.05 * ((rnd >> 16) / 32768.0 - 1);
 			else if (k >= 0 && k < 800)
 				y = 0.3 * sin(2 * PI * 300 * n / FS);
@@ -303,6 +312,73 @@ TEST(VO8_it_breathes_with_the_kick)
 	const double deep = 10 * log10(over / under);
 	printf("the space under the kick is %.1f dB down\n", deep);
 	ASSERT_TRUE(deep > 4);
+}
+
+/** the level under 120 Hz from 0.35 s after a kick on, where the kick itself is over: the room's bottom */
+static double bottom(const int16_t *x, int from, int to)
+{
+	double p[3] = { 0 }, e = 0;
+	long n = 0;
+	for (int i = from * N; i < to * N; i++) {
+		double y = x[i];
+		for (int k = 0; k < 3; k++)
+			y = p[k] += 0.017 * (y - p[k]);
+		if (fmod(i + 9000.0 * N, 22070.0) > 0.35 * FS) {
+			e += y * y;
+			n++;
+		}
+	}
+	return dB(sqrt(e / n));
+}
+
+TEST(VO9_a_kits_rumble_stays)
+{
+	/* the kick in the kit's own reverb: its bottom is the kit's, however far the knob, not the void's to duck or
+	 * to thin. And the void does not bring it back behind the DJ filter */
+	static const uint8_t v[] = { 1, 40, 64, 100, 127 };
+	PLAY(plain, RUMBLE, 80, { 0, MIX, 1 });
+	const double was = bottom(plain, 2 * SECOND, BLOCKS);
+	for (unsigned k = 0; k < sizeof v; k++) {
+		PLAY(out, RUMBLE, 80, { 10, VOID, v[k] });
+		const double is = bottom(out, 2 * SECOND, BLOCKS);
+		printf("void %3d: the bottom %+.2f dB\n", v[k], is - was);
+		ASSERT_TRUE(is - was > -1.2 && is - was < 1.5);
+	}
+	PLAY(plain, RUMBLE, 80, { 0, DJ, 110 });
+	const double thin = bottom(plain, 2 * SECOND, BLOCKS);
+	PLAY(out, RUMBLE, 80, { 0, DJ, 110 }, { 10, VOID, 127 });
+	printf("the bass filtered out: %.1f dB, with the void at 127 %.1f\n", thin - was, bottom(out, 2 * SECOND, BLOCKS) - was);
+	ASSERT_TRUE(bottom(out, 2 * SECOND, BLOCKS) < was - 12);
+}
+
+TEST(VO10_it_hears_the_bus_too)
+{
+	/* a kit that plays through its FX bus, with its reverb up: the room grows with every step of the knob, and never
+	 * falls under what the kit has by itself; at the end it is about as loud as with the kit's reverb off */
+	static const uint8_t v[] = { 1, 32, 64, 96, 127 };
+	double alone = 0;
+	for (int level = 0; level <= 80; level += 40) {
+		double last = 0;
+		PLAY(plain, BUS, level, { 0, MIX, 1 });
+		for (unsigned k = 0; k < sizeof v; k++) {
+			double e = 0, w = 0;
+			PLAY(out, BUS, level, { 10, VOID, v[k] });
+			for (int i = 2 * SECOND * N; i < BLOCKS * N; i++)
+				if (fmod(i + 9000.0 * N, 22070.0) > 0.3 * FS) {	/* the stab is over: the room */
+					e += (double)out[i] * out[i];
+					w += (double)plain[i] * plain[i];
+				}
+			e = sqrt(e / 1e6);
+			w = sqrt(w / 1e6);
+			printf("kit reverb %d, void %3d: the room %.1f, the kit's own %.1f\n", level, v[k], e, w);
+			ASSERT_TRUE(e > w && e > last);
+			ASSERT_TRUE(v[k] != 32 || e > 1.04 * w);
+			last = e;
+		}
+		if (level == 0)
+			alone = last;
+		ASSERT_TRUE(fabs(dB(last) - dB(alone)) < 3);
+	}
 }
 
 TEST_MAIN()

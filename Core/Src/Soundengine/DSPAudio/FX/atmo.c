@@ -217,6 +217,7 @@ void atmo_setParam(uint16_t paramNr, float v)
 			__disable_irq();
 			Reverb_setFreeze(&atmo_reverb, atmo_u7(v) >= 1);
 			__set_PRIMASK(primask);
+			perfFx_voidRoom(atmo_reverb.feedback, atmo_reverb.frozen);	//LICHOMAT v0.12: the room it was turned to meanwhile
 		}
 		break;
 	case PAR_REV_DECAY:
