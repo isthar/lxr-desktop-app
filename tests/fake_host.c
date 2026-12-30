@@ -211,6 +211,12 @@ static bool cb_muted(void *ctx, uint8_t track)
 	return h->muted[track];
 }
 //------------------------------------------------------------------------------
+static bool cb_silent(void *ctx, uint8_t track)
+{
+	fake_host_t *h = ctx;
+	return fake_validTrack(h, "silent", track) && h->silent[track];
+}
+//------------------------------------------------------------------------------
 static uint8_t cb_rollRate(void *ctx, uint8_t track)
 {
 	fake_host_t *h = ctx;
@@ -573,6 +579,7 @@ void fake_reset(fake_host_t *h)
 		.trackLength = cb_trackLength,
 		.shuffle = cb_shuffle,
 		.muted = cb_muted,
+		.silent = cb_silent,
 		.rollRate = cb_rollRate,
 		.activePattern = cb_activePattern,
 		.patternEnd = cb_patternEnd,

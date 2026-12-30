@@ -122,6 +122,7 @@ void led_resetBlinkTimer(void) {}
 static int chaseCalls;			/* led_setActive_step() */
 static uint8_t chaseStep[64];
 static int noteOns;			/* voiceControl_noteOn() */
+float adc_getFaderVolume(uint8_t idx) { (void)idx; return 1.f; }	/* v0.12: every fader is up */
 static uint8_t noteOnVoice[64];
 static seqc_time_t noteOnAt[64];
 void led_setActive_step(uint8_t stepNr)

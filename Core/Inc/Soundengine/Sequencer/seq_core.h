@@ -442,7 +442,7 @@ typedef struct seqc_host
 	uint8_t		(*trackLength)(void *ctx, uint8_t pattern, uint8_t track);
 	/** PAR_SHUFFLE, 0..127; read at every step boundary. Larger values count as 127 */
 	uint8_t		(*shuffle)(void *ctx);
-	/** true if the track is muted; read when one of its events fires */
+	/** true if the track is muted; read when one of its events fires, and by scatter at every boundary */
 	bool		(*muted)(void *ctx, uint8_t track);
 	/** 0 = no roll; otherwise SEQC_ROLL(span, hits). Read at every step boundary of the
 	 * track. The one-shot roll stays in seq_setRoll() */
@@ -550,6 +550,10 @@ typedef struct seqc_host
 	 * timing ids 8..11 and the velocity ids 5..8. The host writes a template with interrupts
 	 * masked. NULL: all 0 */
 	const UserTemplate	*userTemplates;
+	/* -- v0.12 -- */
+	/** true if a track that is not muted cannot be heard all the same: its fader is down. Scatter
+	 * gives it nothing to play. NULL: every track can be heard */
+	bool		(*silent)(void *ctx, uint8_t track);
 } seqc_host_t;
 
 //------------------------------------------------------------------------------
@@ -820,22 +824,29 @@ void seqc_skipOnce(uint8_t track, uint8_t step);
  * evaluated from the next call on. Ignored inside a callback, like the other mutating calls */
 void seqc_setFill(bool on);
 //------------------------------------------------------------------------------
-/** v0.11: scatter: four parts a drummer might add to the pattern, one knob each (0..127), written
- * out over a phrase of 4 bars. A knob only ever fades hits in and out: every hit of a part has
- * its own start on the knob and is at full loudness 24 further on, so each step of the knob moves
- * a few hits by a little; the same knobs always play the same, and turning back takes the hits
- * away in the reverse order. The bars fill from the phrase's end to its start. The parts add up:
- * - GHOST: soft snare hits around the backbeat, then the percussion answers the snare three
- *   16ths later, then hats on the empty off 16ths; from 97 all of them louder;
- * - ROLL: a pickup of the snare into the phrase's one, then one into bar 3, then hats in 32nds,
- *   at last a roll that grows over the last half bar;
- * - TRI: three against four in bars 1 to 3: first as an accent of what is there, then the missing
- *   hits come in, at last only they are left of the percussion; bar 4 stays straight;
- * - GAP: holes in the second half of bar 4, then of bar 2: the hats sink, then the percussion,
- *   at the end the kick. It does not touch what the other three add.
- * The first 16th of a bar is never touched. An added hit takes the sound (note, p-locks) of the
- * track's last programmed hit, and the timing of its own place. Tracks on their own grid (tempo
- * not x1) play as they are. A setting applies from the next step whose first hit is not out yet.
+/** v0.11, rules of v0.12: scatter: four parts a drummer might add to the pattern, one knob each
+ * (0..127). Every part is there in every bar, from the knob's first steps on, and only grows: a hit
+ * comes in at 60 % of its track's normal velocity or more, never from nothing, and more knob takes
+ * nothing back; at 0 the pattern plays as it is written, from the next 16th on:
+ * - GHOST: quiet 16ths, one voice in each. A hat in every beat, then the snare around the backbeat,
+ *   the other off 16ths, the percussion between; all of them grow louder;
+ * - ROLL: the last 16th of every beat in 32nds and, from 9, a run of the snare into every one, one
+ *   16th longer every 10; from 33 the 32nds grow back from the bar's end, from 97 the run doubles
+ *   too. In bar 4 of the phrase the run is 16 knob steps ahead;
+ * - TRI: three against four, through the bars: the percussion comes in on every third 16th and
+ *   leaves the others, from 25 a hat too, then all hats and cymbals leave them, at last the snare
+ *   comes in. The kick, voice 2 and the backbeat stay;
+ * - GAP: every beat is eaten from its end back, the bar's last beat first, then from 73 the backbeat
+ *   and from 85 the kick, from the bar's end; the kick of the bar's first half stays.
+ * Together: a roll plays through the holes; the holes take the ghosts and the threes; a ghost off
+ * the threes steps back, to half at most.
+ * The parts go to the tracks that can be heard now: not muted, not silent(), with hits, on the master
+ * grid. A track that is missing, busy there or written very softly hands its job to the next one; a
+ * closed hat is never added within a beat after an open one, which it would cut. The kick gets no
+ * hit, and the first 16th of a bar is never touched. Where a written hit does not play, by its
+ * probability or condition, the part's own hit does. An added hit takes the sound (note, p-locks) of
+ * the track's last programmed hit, the velocity from the loudest of its last four, without the
+ * velocity template, and the timing of its own place.
  * Ignored inside a callback, like the other mutating calls */
 enum
 {

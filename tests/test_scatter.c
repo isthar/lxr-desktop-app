@@ -1,12 +1,15 @@
 /*
  * test_scatter.c
  *
- * Scatter of LICHOMAT v0.11 in seq_core: four written parts, one knob each, and the landing.
- * SC1 a knob at 0 leaves the pattern as it is; SC2 every step of a knob moves the hits by a
- * little, the same knob plays the same and the way back is the way there; SC3 what each part
- * plays; SC4 the parts add up, tracks on their own grid stay out; SC5 early hits play once;
- * SC6 the landing; SC7 its lines, stop and start; SC8 the held roll's ramp; SC9 the cost;
- * SC10 to SC13 the landing with empty voices, other tempos, 12 steps, called off.
+ * Scatter of LICHOMAT v0.11 in seq_core, with the rules of v0.12: four parts, one knob each, and
+ * the landing. SC1 a knob at 0 leaves the pattern as it is; SC2 a knob is heard from its first step
+ * on, in every bar, no hit comes in from nothing, more knob never does less, the same knob plays the
+ * same; SC3 what each part plays; SC4 the parts add up, tracks on their own grid stay out; SC5 early
+ * hits play once; SC6 the landing; SC7 its lines, stop and start; SC8 the held roll's ramp; SC9 the
+ * cost; SC10 to SC13 the landing with empty voices, other tempos, 12 steps, called off; SC14 every
+ * knob on the patterns that starve it; SC15 the open hat rings; SC16 mutes and faders; SC17 steps
+ * with a chance; SC18 a turn in the middle of a bar; SC19 who wins where; SC20 the added hit itself;
+ * SC21 a song.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -125,36 +128,81 @@ TEST(SC1_zero_leaves_the_pattern_as_it_is)
 			ASSERT_EQ(a.n[t][s] == dry.n[t][s] && a.vel[t][s] == dry.vel[t][s], 1);
 }
 
-TEST(SC2_every_step_of_a_knob_is_small_and_comes_back)
+/* four bars of any pattern: the tracks' 16 steps, NULL for none */
+typedef const char *pat_t[7];
+static fake_host_t *host(const pat_t steps)
+{
+	fake_host_t *h = fake_init();
+	h->logMask = FAKE_LOG_BIT(FAKE_TRIGGER) | FAKE_LOG_BIT(FAKE_STEP_BOUNDARY);
+	for (uint8_t t = 0; t < 7; t++)
+		if (steps[t] != NULL)
+			on(h, t, steps[t]);
+	return h;
+}
+static void playHost(fake_host_t *h, const uint8_t amount[4], grid_t *g)
+{
+	seqc_setScatter(amount);
+	start(h);
+	run(h, 63);
+	read(h, g);
+	ASSERT_EQ(h->errors, 0);
+}
+/* the cells of a bar that a listener notices against the dry grid: a hit that came in at 60 % or
+ * more, one that went, one 6 dB away, a second stroke at 60 % or more */
+static int noticed(const grid_t *wet, const grid_t *plain, uint32_t bar)
+{
+	int n = 0;
+	for (uint8_t t = 0; t < 7; t++)
+		for (uint32_t s = 16 * bar; s < 16 * bar + 16; s++)
+		{
+			const int w = wet->vel[t][s], d = plain->vel[t][s];
+			n += (d == 0 && w >= 76) || (d != 0 && 2 * w <= d) || (wet->n[t][s] > plain->n[t][s] && wet->rat[t][s] >= 76);
+		}
+	return n;
+}
+
+TEST(SC2_a_knob_is_there_from_the_first_step_and_only_grows)
 {
 	static grid_t at[128];
 	readDry();
 	for (uint8_t k = 0; k < 4; k++)
 	{
-		uint32_t first = 0;
 		for (uint32_t v = 0; v < 128; v++)
 		{
 			uint8_t amount[4] = { 0, 0, 0, 0 };
 			amount[k] = (uint8_t)v;
 			play(amount, &at[v]);
 			if (v == 0)
+			{
+				ASSERT_EQ(memcmp(&at[0], &dry, sizeof dry), 0);
 				continue;
-			int changed = 0;
+			}
+			for (uint32_t bar = 0; bar < 4; bar++)	/* one change a beat, in every bar of the phrase */
+				ASSERT_TRUE(noticed(&at[v], &dry, bar) >= 3);
 			for (uint8_t t = 0; t < 7; t++)
 				for (uint32_t s = 0; s < 64; s++)
 				{
-					const int d = abs((int)at[v].vel[t][s] - (int)at[v - 1].vel[t][s]);
-					ASSERT_TRUE(d <= 9);		/* 7 % of full scale: no hit jumps in */
-					changed += (d != 0) ? 1 : 0;
-					if (s % 16 == 0)		/* the one is never touched */
-						ASSERT_EQ(at[v].vel[t][s], dry.vel[t][s]);
-					if (k != SEQC_SCAT_GAP && k != SEQC_SCAT_TRI)
-						ASSERT_TRUE(at[v].vel[t][s] >= at[v - 1].vel[t][s]);	/* these two only add */
+					const int w = at[v].vel[t][s], before = at[v - 1].vel[t][s], d = dry.vel[t][s];
+					if (d == 0 && w != 0)
+						ASSERT_TRUE(w >= 76);		/* 60 % of the track's 127: never from nothing */
+					if (s % 16 == 0 || (t == KICK && (k != SEQC_SCAT_GAP || v < 85)))
+						ASSERT_TRUE(w == d && at[v].n[t][s] == dry.n[t][s]);	/* the one, the kick */
+					if (k == SEQC_SCAT_GAP)
+						ASSERT_TRUE(w <= before && at[v].n[t][s] <= at[v - 1].n[t][s]);
+					else if (k == SEQC_SCAT_TRI && s % 3 != 0)
+						ASSERT_TRUE(w <= before);
+					else
+						ASSERT_TRUE(w >= before && w >= d && at[v].n[t][s] >= at[v - 1].n[t][s]
+								&& (at[v - 1].n[t][s] < 2 || at[v].rat[t][s] >= at[v - 1].rat[t][s]));
 				}
-			if (changed && !first)
-				first = v;
 		}
-		ASSERT_EQ(first, 1u);		/* the knob's first step is there already */
+		/* further is more: the changes grow over every third of the travel */
+		int sum[4] = { 0, 0, 0, 0 };
+		static const uint8_t third[4] = { 5, 48, 88, 127 };
+		for (int i = 0; i < 4; i++)
+			for (uint32_t bar = 0; bar < 4; bar++)
+				sum[i] += noticed(&at[third[i]], &dry, bar);
+		ASSERT_TRUE(sum[0] < sum[1] && sum[1] < sum[2] && sum[2] < sum[3]);
 		/* the same knob plays the same, whatever came before */
 		const uint8_t probe[3] = { 20, 64, 110 };
 		for (int i = 0; i < 3; i++)
@@ -170,46 +218,87 @@ TEST(SC2_every_step_of_a_knob_is_small_and_comes_back)
 TEST(SC3_what_each_part_plays)
 {
 	readDry();
-	/* ghosts: around the backbeat, softer than it; bar 4 first */
-	play((const uint8_t[4]){ 12, 0, 0, 0 }, &a);
-	ASSERT_TRUE(a.vel[SNARE][48 + 9] > 0 && a.vel[SNARE][48 + 9] < 40);
-	ASSERT_EQ(a.vel[SNARE][0 + 9], 0);
-	play((const uint8_t[4]){ 96, 0, 0, 0 }, &a);
+	/* ghosts: here the hat has room in the beat's second 16th only, before the open one; a quiet hit
+	 * in every beat of every bar, all bars alike */
+	play((const uint8_t[4]){ 5, 0, 0, 0 }, &a);
+	for (uint32_t s = 0; s < 64; s++)
+	{
+		ASSERT_EQ(a.n[HAT][s], (s % 4 == 0 || s % 4 == 1) ? 1 : 0);
+		if (s % 4 == 1)
+			ASSERT_TRUE(a.vel[HAT][s] >= 90 && a.vel[HAT][s] < 127);
+	}
+	ASSERT_EQ(memcmp(a.vel[SNARE], dry.vel[SNARE], 64), 0);
+	/* then the snare's around the backbeat, in what is left the others; softer than the backbeat */
+	play((const uint8_t[4]){ 64, 0, 0, 0 }, &a);
 	for (uint32_t bar = 0; bar < 4; bar++)
 	{
-		ASSERT_TRUE(a.vel[SNARE][16 * bar + 3] > 0 && a.vel[SNARE][16 * bar + 6] > 0 && a.vel[SNARE][16 * bar + 9] > 0);
-		ASSERT_TRUE(a.vel[SNARE][16 * bar + 9] < 64);
+		ASSERT_EQ(memcmp(a.vel[SNARE], a.vel[SNARE] + 16 * bar, 16), 0);
+		ASSERT_TRUE(a.vel[SNARE][16 * bar + 6] >= 76 && a.vel[SNARE][16 * bar + 6] < 115);
+		ASSERT_TRUE(a.vel[SNARE][16 * bar + 14] >= 76 && a.vel[SNARE][16 * bar + 14] < 115);
 		ASSERT_EQ(a.vel[SNARE][16 * bar + 4], 127);
-		ASSERT_EQ(a.vel[KICK][16 * bar + 1], 0);
 	}
-	/* the pickup: three rising hits of the snare into the phrase's one, bars 1 and 3 stay */
-	play((const uint8_t[4]){ 0, 45, 0, 0 }, &a);
-	ASSERT_TRUE(a.vel[SNARE][61] > 0 && a.vel[SNARE][61] < a.vel[SNARE][62] && a.vel[SNARE][62] < a.vel[SNARE][63]);
-	ASSERT_EQ(memcmp(a.vel[SNARE], dry.vel[SNARE], 16), 0);
-	ASSERT_EQ(memcmp(a.vel[SNARE] + 32, dry.vel[SNARE] + 32, 16), 0);
-	play((const uint8_t[4]){ 0, 127, 0, 0 }, &a);
-	ASSERT_EQ(a.n[SNARE][63], 2);
-	/* three against four: at the end only every third 16th of the percussion in bars 1 to 3 */
-	play((const uint8_t[4]){ 0, 0, 127, 0 }, &a);
-	for (uint32_t s = 1; s < 48; s++)
-		if (s % 16 != 0)
-			ASSERT_EQ(a.n[PERC][s], (s % 3 == 0) ? 1 : 0);
-	ASSERT_EQ(memcmp(a.vel[PERC] + 48, dry.vel[PERC] + 48, 16), 0);
-	ASSERT_EQ(memcmp(a.vel[KICK], dry.vel[KICK], 64), 0);
-	/* the holes: the second half of bar 4, the hats before the snare before the kick */
-	play((const uint8_t[4]){ 0, 0, 0, 40 }, &a);
-	ASSERT_EQ(a.n[OPEN][58] + a.n[OPEN][62] + a.n[HAT][56], 0);
-	ASSERT_EQ(a.vel[KICK][56], 127);
-	ASSERT_EQ(a.vel[SNARE][60], 127);
-	play((const uint8_t[4]){ 0, 0, 0, 127 }, &a);
-	for (uint32_t s = 56; s < 64; s++)
-		for (uint8_t t = 0; t < 7; t++)
-			ASSERT_EQ(a.n[t][s], 0);
-	for (uint8_t t = 0; t < 7; t++)
+	/* one voice in each 16th until the percussion joins in from 81 */
+	play((const uint8_t[4]){ 80, 0, 0, 0 }, &a);
+	for (uint32_t s = 0; s < 64; s++)
 	{
-		ASSERT_EQ(memcmp(a.vel[t], dry.vel[t], 24), 0);
-		ASSERT_EQ(memcmp(a.vel[t] + 32, dry.vel[t] + 32, 24), 0);
+		int added = 0;
+		for (uint8_t t = 0; t < 7; t++)
+			added += a.n[t][s] - dry.n[t][s];
+		ASSERT_TRUE(added <= 1);
 	}
+	/* the roll: 32nds in the last 16th of every beat, by a voice that may */
+	play((const uint8_t[4]){ 0, 5, 0, 0 }, &a);
+	for (uint32_t s = 0; s < 64; s++)
+	{
+		int doubles = 0;
+		for (uint8_t t = 0; t < 7; t++)
+			doubles += (a.n[t][s] == 2) ? 1 : 0;
+		ASSERT_EQ(doubles, (s % 4 == 3) ? 1 : 0);
+	}
+	/* the run into every one: it rises, and is the longer the further the knob is */
+	play((const uint8_t[4]){ 0, 45, 0, 0 }, &a);
+	for (uint32_t bar = 0; bar < 4; bar++)
+	{
+		const uint32_t s = 16 * bar;
+		ASSERT_TRUE(a.vel[SNARE][s + 13] >= 76 && a.vel[SNARE][s + 13] < a.vel[SNARE][s + 14] && a.vel[SNARE][s + 14] < a.vel[SNARE][s + 15]);
+		ASSERT_EQ(a.n[SNARE][s + 9], 0);
+		ASSERT_EQ(a.n[SNARE][s + 10] != 0, bar == 3);	/* a little longer into the phrase's one */
+	}
+	play((const uint8_t[4]){ 0, 127, 0, 0 }, &a);
+	for (uint32_t bar = 0; bar < 4; bar++)
+		for (uint32_t s = 4; s < 16; s++)
+			ASSERT_EQ(a.n[SNARE][16 * bar + s], (s >= 12) ? 2 : 1);
+	/* three against four: at once the missing hits of the percussion, at the end only they are left */
+	play((const uint8_t[4]){ 0, 0, 1, 0 }, &a);
+	for (uint32_t s = 1; s < 64; s++)
+		if (s % 16 != 0 && s % 3 == 0)
+			ASSERT_TRUE(a.vel[PERC][s] >= 88);
+	play((const uint8_t[4]){ 0, 0, 127, 0 }, &a);
+	for (uint32_t s = 1; s < 64; s++)
+		if (s % 16 != 0)
+		{
+			ASSERT_EQ(a.n[PERC][s], (s % 3 == 0) ? 1 : 0);
+			if (s % 3 != 0)
+				ASSERT_EQ(a.n[HAT][s] + a.n[OPEN][s], 0);
+		}
+	ASSERT_EQ(memcmp(a.vel[KICK], dry.vel[KICK], 64), 0);
+	ASSERT_EQ(memcmp(a.vel[BASS], dry.vel[BASS], 64), 0);
+	for (uint32_t s = 4; s < 64; s += 8)
+		ASSERT_EQ(a.vel[SNARE][s], 127);
+	/* the holes: what is written last in a beat goes first; the backbeat and the kick late */
+	play((const uint8_t[4]){ 0, 0, 0, 9 }, &a);
+	for (uint32_t s = 0; s < 64; s++)
+		ASSERT_EQ(a.n[PERC][s], (s % 4 == 3) ? 0 : dry.n[PERC][s]);
+	play((const uint8_t[4]){ 0, 0, 0, 60 }, &a);
+	for (uint32_t s = 0; s < 64; s++)
+	{
+		ASSERT_EQ(a.n[PERC][s] + a.n[OPEN][s] + a.n[BASS][s], 0);
+		ASSERT_EQ(a.vel[KICK][s] == dry.vel[KICK][s] && a.vel[SNARE][s] == dry.vel[SNARE][s], 1);
+	}
+	play((const uint8_t[4]){ 0, 0, 0, 127 }, &a);
+	for (uint32_t s = 0; s < 64; s++)
+		for (uint8_t t = 0; t < 7; t++)
+			ASSERT_EQ(a.n[t][s], (s % 16 == 0) ? dry.n[t][s] : (t == KICK && s % 16 == 4) ? 1 : 0);
 }
 
 TEST(SC4_the_parts_add_up_and_leave_free_tracks_alone)
@@ -260,9 +349,7 @@ TEST(SC5_early_hits_play_once_while_the_knobs_move)
 	for (uint8_t t = 0; t < 7; t++)
 		for (uint32_t s = 0; s < 126; s++)
 		{
-			ASSERT_TRUE(a.n[t][s] <= 2);
-			if (a.n[t][s] == 2)
-				ASSERT_TRUE(t == SNARE || t == HAT);	/* the rolls' */
+			ASSERT_TRUE(a.n[t][s] <= ((t == KICK) ? 1 : 2));	/* the rolls' */
 			if (s % 16 == 0)
 				ASSERT_EQ(a.n[t][s], (t == KICK || t == HAT) ? 1 : 0);
 		}
@@ -365,7 +452,7 @@ TEST(SC7_lines_and_stop)
 	fake_process(h, t0);
 	fake_runUntil(h, t0 + fake_msToCycles(15.5 * STEP_MS), fake_msToCycles(2.0));
 	ASSERT_EQ(fake_triggers(h, KICK, trig, 256) - kicks, 4u);
-	ASSERT_EQ(fake_triggers(h, SNARE, trig, 256) - snares, 5u);	/* two and three ghosts */
+	ASSERT_EQ(fake_triggers(h, SNARE, trig, 256) - snares, 2u + 6u);	/* two, and in the last 16ths of the beats, on 6 and on 14 a ghost */
 	ASSERT_EQ(h->errors, 0);
 }
 
@@ -381,10 +468,11 @@ TEST(SC9_long_and_empty_tracks_cost_no_scans)
 	seqc_setScatter((const uint8_t[4]){ 90, 90, 90, 90 });
 	start(h);
 	run(h, 63);
-	const uint32_t steps = h->reads[FAKE_READ_STEP_ON], tracks = h->reads[FAKE_READ_TRACK_STEPS];
+	const uint32_t steps = h->reads[FAKE_READ_STEP_ON], tracks = h->reads[FAKE_READ_TRACK_STEPS], data = h->reads[FAKE_READ_STEP];
 	run(h, 127);
 	ASSERT_TRUE(h->reads[FAKE_READ_STEP_ON] - steps <= 64u * 14u);
-	ASSERT_TRUE(h->reads[FAKE_READ_TRACK_STEPS] - tracks <= 64u * 14u * 16u);
+	ASSERT_TRUE(h->reads[FAKE_READ_TRACK_STEPS] - tracks <= 64u * 14u * 3u);
+	ASSERT_TRUE(h->reads[FAKE_READ_STEP] - data <= 64u * 14u * 4u);
 	/* and a host without trackSteps() plays the same */
 	play((const uint8_t[4]){ 90, 80, 70, 60 }, &a);
 	h = groove();
@@ -546,6 +634,299 @@ TEST(SC8_a_held_roll_comes_up)
 			ASSERT_TRUE(trig[i]->ev.vel >= trig[i - 1]->ev.vel);
 		ASSERT_EQ(trig[n - 2]->ev.vel, ramp ? 45 : SEQC_ROLL_VELOCITY);	/* let go: it starts again */
 	}
+}
+
+/* the patterns that starved a knob in v0.11 or in a prototype */
+static const struct { const char *name; pat_t p; } hard[] = {
+	{ "a kick and a closed hat",	{ "x...x...x...x...", NULL, NULL, NULL, NULL, "..x...x...x...x.", NULL } },
+	{ "the hat on the beat",	{ "x...x...x...x...", NULL, NULL, NULL, NULL, "x...x...x...x...", NULL } },
+	{ "straight 16ths",		{ "x...x...x...x...", NULL, NULL, NULL, NULL, "xxxxxxxxxxxxxxxx", NULL } },
+	{ "the open hat alone",		{ "x...x...x...x...", NULL, NULL, NULL, NULL, NULL, "..x...x...x...x." } },
+	{ "open hat, hat and snare",	{ "x...x...x...x...", NULL, NULL, "....x.......x...", NULL, "x...x...x...x...", "..x...x...x...x." } },
+	{ "a kick and a snare",		{ "x...x...x...x...", NULL, NULL, "....x.......x...", NULL, NULL, NULL } },
+	{ "one hit a bar",		{ "x...x...x...x...", NULL, "......x.........", NULL, NULL, NULL, NULL } },
+	{ "all of them, always",	{ "x...x...x...x...", "xxxxxxxxxxxxxxxx", "xxxxxxxxxxxxxxxx", "xxxxxxxxxxxxxxxx", "xxxxxxxxxxxxxxxx", "xxxxxxxxxxxxxxxx", "xxxxxxxxxxxxxxxx" } },
+};
+#define HARD (sizeof hard / sizeof hard[0])
+
+TEST(SC14_no_pattern_starves_a_knob)
+{
+	static const uint8_t none[4] = { 0, 0, 0, 0 };
+	for (size_t i = 0; i < HARD; i++)
+	{
+		playHost(host(hard[i].p), none, &dry);
+		for (uint8_t k = 0; k < 4; k++)
+		{
+			int last = 0;
+			for (uint32_t v = 5; v < 128; v += (v == 5) ? 11 : 16)	/* 5, 16, 32 .. */
+			{
+				uint8_t amount[4] = { 0, 0, 0, 0 };
+				amount[k] = (uint8_t)v;
+				playHost(host(hard[i].p), amount, &a);
+				int all = 0;
+				for (uint32_t bar = 0; bar < 4; bar++)
+				{
+					const int n = noticed(&a, &dry, bar);
+					if (n == 0)
+						printf("%s: knob %u at %u, bar %u\n", hard[i].name, k, (unsigned)v, (unsigned)bar);
+					ASSERT_TRUE(n > 0);
+					all += n;
+				}
+				ASSERT_TRUE(all >= last);
+				last = all;
+			}
+		}
+	}
+}
+
+TEST(SC15_an_added_hat_never_cuts_the_open_one)
+{
+	static const char *open[4] = { "..x...x...x...x.", "...x.......x....", "x.......x.......", "..x..x..x..x..x." };
+	static const char *shut[3] = { "x...x...x...x...", "x...............", "x.x.....x.x....." };
+	for (int o = 0; o < 4; o++)
+		for (int c = 0; c < 3; c++)
+			for (uint8_t k = 0; k < 3; k++)
+				for (uint32_t v = 7; v < 128; v += 24)
+				{
+					const pat_t p = { "x...x...x...x...", NULL, "..xx..xx..xx.x.x", "....x.......x...", NULL, shut[c], open[o] };
+					uint8_t amount[4] = { 0, 0, 0, 0 };
+					amount[k] = (uint8_t)v;
+					playHost(host(p), amount, &a);
+					for (uint32_t s = 0; s < 64; s++)
+					{
+						const bool written = shut[c][s % 16] == 'x';
+						if (a.n[HAT][s] <= (written ? 1 : 0))
+							continue;
+						/* a closed hat of scatter's: back to the open one there is a written closed hat, or a beat */
+						for (uint32_t back = 0; back < 4 && back <= s; back++)
+						{
+							ASSERT_EQ(a.n[OPEN][s - back], 0);
+							if (shut[c][(s - back) % 16] == 'x')
+								break;
+						}
+					}
+				}
+}
+
+TEST(SC16_a_muted_track_hands_its_job_on)
+{
+	static const uint8_t mutes[3] = { 1u << SNARE, (1u << PERC) | (1u << HAT), (uint8_t)(0x7Fu & ~((1u << KICK) | (1u << HAT))) };
+	static const uint8_t none[4] = { 0, 0, 0, 0 };
+	for (int fader = 0; fader < 2; fader++)
+		for (int m = 0; m < 3; m++)
+			for (uint8_t k = 0; k < 4; k++)
+				for (uint32_t v = 5; v < 128; v += 61)	/* 5, 66, 127 */
+				{
+					uint8_t amount[4] = { 0, 0, 0, 0 };
+					amount[k] = (uint8_t)v;
+					for (int wet = 0; wet < 2; wet++)
+					{
+						fake_host_t *h = groove();
+						for (uint8_t t = 0; t < 7; t++)
+							(fader ? h->silent : h->muted)[t] = (mutes[m] >> t) & 1u;
+						playHost(h, wet ? amount : none, wet ? &a : &dry);
+					}
+					for (uint8_t t = 0; t < 7; t++)
+						if ((mutes[m] >> t) & 1u)
+						{	/* a fader that is down: the track plays what is written, nobody hears it */
+							memset(a.vel[t], 0, sizeof a.vel[t]); memset(a.n[t], 0, sizeof a.n[t]); memset(a.rat[t], 0, sizeof a.rat[t]);
+							memset(dry.vel[t], 0, sizeof dry.vel[t]); memset(dry.n[t], 0, sizeof dry.n[t]);
+						}
+					for (uint32_t bar = 0; bar < 4; bar++)
+						ASSERT_TRUE(noticed(&a, &dry, bar) > 0);
+				}
+	/* a mute in the middle of a bar: the next voice takes over from the next 16th on */
+	fake_host_t *h = groove();
+	seqc_setScatter((const uint8_t[4]){ 0, 90, 0, 0 });
+	start(h);
+	run(h, 9);
+	h->muted[SNARE] = true;
+	run(h, 31);
+	read(h, &a);
+	ASSERT_TRUE(a.n[SNARE][8] == 1 && a.n[SNARE][9] == 1 && a.n[SNARE][10] == 0);
+	ASSERT_TRUE(a.n[PERC][12] >= 1 && a.n[PERC][14] >= 1 && a.n[PERC][15] >= 1);
+}
+
+TEST(SC17_a_hit_that_did_not_play_does_not_block)
+{
+	static const uint8_t none[4] = { 0, 0, 0, 0 };
+	/* every 16th of the only hat has a hit that never plays, or one bar in four */
+	static const uint8_t chance[2] = { 0, STEP_COND_1_2 + 5 };	/* 1:4 */
+	const pat_t p = { "x...x...x...x...", NULL, NULL, NULL, NULL, "xxxxxxxxxxxxxxxx", NULL };
+	for (int c = 0; c < 2; c++)
+		for (uint8_t k = 0; k < 3; k++)
+		{
+			uint8_t amount[4] = { 0, 0, 0, 0 };
+			amount[k] = 40;
+			for (int wet = 0; wet < 2; wet++)
+			{
+				fake_host_t *h = host(p);
+				for (uint8_t s = 0; s < 16; s++)
+					fake_setStepData(h, 0, HAT, s, 127, 60, chance[c]);
+				playHost(h, wet ? amount : none, wet ? &a : &dry);
+			}
+			for (uint32_t bar = 0; bar < 4; bar++)
+			{
+				ASSERT_EQ(dry.n[HAT][16 * bar + 3], (c == 1 && bar == 0) ? 1 : 0);
+				if (c == 0 || bar != 0 || k != SEQC_SCAT_GHOST)	/* in a bar where all 16 play there is no room */
+					ASSERT_TRUE(noticed(&a, &dry, bar) >= 3);
+			}
+			if (k == SEQC_SCAT_GHOST)
+				for (uint32_t s = 3; s < 64; s += 4)	/* the ghost, or the written hit: one of them */
+					ASSERT_EQ(a.n[HAT][s], 1);
+		}
+	/* the chances of the written hits stay the same: scatter draws no numbers of its own */
+	uint32_t draws[2];
+	for (int wet = 0; wet < 2; wet++)
+	{
+		fake_host_t *h = groove();
+		for (uint8_t s = 0; s < 16; s++)
+			fake_setStepData(h, 0, PERC, s, 127, 60, 60);
+		playHost(h, wet ? (const uint8_t[4]){ 100, 100, 0, 0 } : none, wet ? &a : &dry);
+		draws[wet] = h->reads[FAKE_READ_RANDOM];
+	}
+	ASSERT_EQ(draws[0], draws[1]);
+	for (uint32_t s = 0; s < 64; s++)
+		if (dry.n[PERC][s])
+			ASSERT_EQ(a.vel[PERC][s], dry.vel[PERC][s]);
+}
+
+TEST(SC18_a_turn_is_heard_from_the_next_16th)
+{
+	readDry();
+	for (uint8_t k = 0; k < 4; k++)
+		for (uint32_t at = 17; at < 33; at++)
+		{
+			static grid_t full;
+			uint8_t amount[4] = { 0, 0, 0, 0 };
+			amount[k] = 100;
+			play(amount, &full);
+			fake_host_t *h = groove();
+			start(h);
+			run(h, at);
+			seqc_setScatter(amount);
+			run(h, at + 8);
+			seqc_setScatter((const uint8_t[4]){ 0, 0, 0, 0 });
+			run(h, 63);
+			read(h, &a);
+			for (uint8_t t = 0; t < 7; t++)
+				for (uint32_t s = 0; s < 64; s++)
+				{
+					const grid_t *w = (s > at && s <= at + 8) ? &full : &dry;
+					ASSERT_TRUE(a.n[t][s] == w->n[t][s] && a.vel[t][s] == w->vel[t][s] && a.rat[t][s] == w->rat[t][s]);
+				}
+		}
+}
+
+TEST(SC19_who_wins_where)
+{
+	readDry();
+	static grid_t roll, both;
+	/* the roll plays through the holes, all of it, and between it is empty */
+	play((const uint8_t[4]){ 0, 100, 0, 0 }, &roll);
+	play((const uint8_t[4]){ 0, 100, 0, 127 }, &both);
+	for (uint32_t s = 0; s < 64; s++)
+		for (uint8_t t = 0; t < 7; t++)
+			if (roll.vel[t][s] != dry.vel[t][s] || roll.n[t][s] != dry.n[t][s])
+				ASSERT_TRUE(both.n[t][s] >= 1 && both.vel[t][s] >= 76);
+	/* the holes take the ghosts and the threes */
+	play((const uint8_t[4]){ 127, 0, 127, 127 }, &a);
+	play((const uint8_t[4]){ 0, 0, 0, 127 }, &b);
+	ASSERT_EQ(memcmp(&a, &b, sizeof a), 0);
+	/* a ghost off the threes steps back, to half at most; on them it stays */
+	play((const uint8_t[4]){ 100, 0, 0, 0 }, &a);
+	play((const uint8_t[4]){ 100, 0, 127, 0 }, &b);
+	int quieter = 0;
+	for (uint32_t s = 0; s < 64; s++)
+		for (uint8_t t = 0; t < 7; t++)
+			if (dry.n[t][s] == 0 && a.n[t][s] != 0)
+			{
+				ASSERT_TRUE(b.vel[t][s] >= a.vel[t][s] / 2 - 1);
+				if (s % 3 == 0)
+					ASSERT_TRUE(b.vel[t][s] >= a.vel[t][s]);
+				else
+					quieter += (b.vel[t][s] < a.vel[t][s]) ? 1 : 0;
+			}
+	ASSERT_TRUE(quieter > 16);
+	/* all four at the end: still a bar with its one, its kick and the roll into the next */
+	play((const uint8_t[4]){ 127, 127, 127, 127 }, &a);
+	for (uint32_t bar = 0; bar < 4; bar++)
+	{
+		ASSERT_EQ(a.n[KICK][16 * bar] + a.n[KICK][16 * bar + 4] + a.n[KICK][16 * bar + 8] + a.n[KICK][16 * bar + 12], 2);
+		ASSERT_EQ(a.n[SNARE][16 * bar + 15], 2);
+	}
+}
+
+TEST(SC20_the_added_hit)
+{
+	/* the sound of the last written hit, the level of the loudest, no ratchet left over in an empty
+	 * step, no slide, not the velocity template */
+	fake_useDynamics(true, (TrackTemplate){ 0, 0 }, NULL);
+	fake_host_t *h = host((const pat_t){ "x...x...x...x...", NULL, NULL, NULL, NULL, "x...x...x...x...", NULL });
+	for (uint8_t s = 0; s < 16; s += 4)
+	{
+		fake_setStepData(h, 0, HAT, s, (s == 8) ? 100 : 60, (uint8_t)(40 + s), 100);
+		h->steps[0][HAT][s].prob |= STEP_SLIDE_FLAG;
+		fake_setTiming(h, 0, HAT, (uint8_t)(s + 3), 4, 0);
+	}
+	h->vtpl[0][HAT] = (TrackTemplate){ .id = 3, .amount = 0 };	/* dep: the last 16ths 19 dB down */
+	seqc_setScatter((const uint8_t[4]){ 1, 0, 0, 0 });
+	start(h);
+	run(h, 31);
+	const fake_rec_t *trig[256];
+	const size_t n = fake_triggers(h, HAT, trig, 256);
+	int ghosts = 0;
+	for (size_t i = 0; i < n; i++)
+	{
+		const seqc_event_t *e = &trig[i]->ev;
+		if (e->absStep % 4 != 3)
+			continue;
+		ghosts++;
+		ASSERT_EQ(e->vel, 75);
+		ASSERT_EQ(e->note, 40 + e->absStep % 16 - 3);
+		ASSERT_EQ(e->flags & SEQC_EVF_SLIDE, 0);
+	}
+	ASSERT_EQ(ghosts, 8);
+	ASSERT_EQ(h->errors, 0);
+	fake_useDynamics(false, (TrackTemplate){ 0, 0 }, NULL);
+}
+
+TEST(SC21_a_song_of_two_patterns)
+{
+	/* the pattern changes at every bar: each bar has the change, from its own hits, and its one stays */
+	static const uint8_t none[4] = { 0, 0, 0, 0 };
+	for (uint8_t k = 0; k < 4; k++)
+		for (uint32_t v = 5; v < 128; v += 61)
+		{
+			uint8_t amount[4] = { 0, 0, 0, 0 };
+			amount[k] = (uint8_t)v;
+			for (int wet = 0; wet < 2; wet++)
+			{
+				fake_host_t *h = groove();
+				for (uint8_t s = 0; s < 16; s++)
+				{
+					fake_setStep(h, 1, KICK, s, s % 4 == 0);
+					fake_setStep(h, 1, HAT, s, s % 4 == 2);
+				}
+				h->songMode = true;
+				h->song[0] = 0;
+				h->song[1] = 1;
+				h->song[2] = FAKE_SONG_LOOP;
+				playHost(h, wet ? amount : none, wet ? &a : &dry);
+				ASSERT_TRUE(h->patternChanges >= 3);
+			}
+			for (uint32_t bar = 0; bar < 4; bar++)
+			{
+				ASSERT_TRUE(noticed(&a, &dry, bar) > 0);
+				for (uint8_t t = 0; t < 7; t++)
+				{
+					ASSERT_TRUE(a.n[t][16 * bar] == dry.n[t][16 * bar] && a.vel[t][16 * bar] == dry.vel[t][16 * bar]);
+					if ((bar & 1u) && t != KICK && t != HAT)	/* no hit of the other pattern's voices */
+						for (uint32_t s = 16 * bar; s < 16 * bar + 16; s++)
+							ASSERT_EQ(a.n[t][s], 0);
+				}
+			}
+		}
 }
 
 TEST_MAIN()

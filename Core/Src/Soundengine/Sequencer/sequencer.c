@@ -42,6 +42,7 @@
 #include "Preset/PresetManager.h"
 #include "Soundengine/vsched.h"	//LICHOMAT v0.5: sample-accurate triggering (plan v0.5)
 #include "Soundengine/Sequencer/PatternGen.h"	//LICHOMAT v0.8: the pattern generator
+#include "IO/adcPots.h"	//LICHOMAT v0.12: the faders
 
 void seq_setPendingPatternActive();
 
@@ -1923,6 +1924,14 @@ static bool seq_cbMuted(void *ctx, uint8_t track)
 	return (seq_mutedTracks & (1 << track)) != 0;
 }
 //------------------------------------------------------------------------------
+/** LICHOMAT v0.12: the voice's fader is down (its volume goes with the square: below a tenth of the
+ * travel, 40 dB): a scatter part would play for nobody. The two hats share a fader */
+static bool seq_cbSilent(void *ctx, uint8_t track)
+{
+	(void)ctx;
+	return adc_getFaderVolume((track < 6) ? track : 5) < 0.01f;
+}
+//------------------------------------------------------------------------------
 /** the periodic roll rate in steps; 0 when the track's roll is off or in one-shot mode */
 static uint8_t seq_cbRollRate(void *ctx, uint8_t track)
 {
@@ -2426,6 +2435,7 @@ static const seqc_host_t seq_host =
 	.tmpl = seq_cbTmpl,
 	.vtmpl = seq_cbVtmpl,	//LICHOMAT v0.7
 	.userTemplates = seq_userTemplates,
+	.silent = seq_cbSilent,	//LICHOMAT v0.12
 };
 //------------------------------------------------------------------------------
 static void seq_initCore(void)
