@@ -46,6 +46,7 @@ uint8_t saveScreenPots[4]; //hold absolute pot position for save page name editi
 
 #include "Soundengine/DSPAudio/modulationNode.h"
 #include "Soundengine/DSPAudio/FX/atmo.h"	// LICHOMAT v0.4: atmo_setParam() (plan D34)
+#include "Soundengine/DSPAudio/FX/Delay.h"	// LICHOMAT v0.9: Delay_setSend() (plan v0.9 S3)
 
 // uppercase 3 letters in buf
 static void upr_three(char *buf);
@@ -289,6 +290,9 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_GEN_UND, CAT_PATTERN, LONG_GEN_UND},/*TEXT_GEN_UND*/
 		{SHORT_GEN_SRC, CAT_PATTERN, LONG_GEN_SRC},/*TEXT_GEN_SRC*/
 		{SHORT_GEN_SHF, CAT_PATTERN, LONG_GEN_SHF},/*TEXT_GEN_SHF*/
+		{SHORT_ECHO_SEND, CAT_FX, LONG_ECHO_SEND},/*TEXT_ECHO_SEND, LICHOMAT v0.9*/
+		{SHORT_SCAT_TYPE, CAT_PATTERN, LONG_SCAT_TYPE},/*TEXT_SCAT_TYPE*/
+		{SHORT_SCAT_DEPTH, CAT_PATTERN, LONG_SCAT_DEPTH},/*TEXT_SCAT_DEPTH*/
 
 
 };
@@ -628,6 +632,9 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_GEN_UND*/	DTYPE_MENU | (MENU_GEN_UND<<8),
 		/*PAR_GEN_SRC*/	DTYPE_MENU | (MENU_GEN_SRC<<8),
 		/*PAR_GEN_SHF*/	DTYPE_MENU | (MENU_GEN_SHF<<8),
+		/*PAR_ECHO_SEND*/	DTYPE_0B127,	// LICHOMAT v0.9 (plan v0.9 S2)
+		/*PAR_SCAT_TYPE*/	DTYPE_MENU | (MENU_SCAT_TYPE<<8),
+		/*PAR_SCAT_DEPTH*/	DTYPE_MENU | (MENU_SCAT_DEPTH<<8),
 };
 
 
@@ -828,6 +835,8 @@ void menu_init()
 	//frontPanel_sendData(SEQ_CC,SEQ_ROLL_RATE,8); //value is initialized in cortex firmware
 
 	activeParameters[PAR_BPM] = 120;
+
+	activeParameters[PAR_ECHO_SEND] = 127;	//LICHOMAT v0.9: the delay's send open, as fw 1.7 (plan v0.9 S3)
 
 
 	// todo I tried to move everything below here to main.c before the call
@@ -1730,6 +1739,11 @@ void menu_repaintGeneric()
 				}
 				else if((menuId == MENU_TPL_SAVE) && curParmVal && (curParmVal <= USER_TEMPLATES))	// LICHOMAT v0.7 (V7-11)
 					memcpy(&editDisplayBuffer[1][0], "push: save", 10);
+				else if(menuId == MENU_SCAT_TYPE)	// LICHOMAT v0.9: the scatter type's long name
+				{
+					const char *n = scatTypeLongNames[(curParmVal < scatTypeNames[0][0]) ? curParmVal : 0];
+					memcpy(&editDisplayBuffer[1][0], n, strlen(n));
+				}
 				else if(menuId == MENU_GEN_TYP)		// LICHOMAT v0.8: the type's long name
 				{
 					const char *n = genTypeLongNames[(curParmVal < genTypeNames[0][0]) ? curParmVal : 0];
@@ -2826,6 +2840,8 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_GEN_UND: return genUndoNames[0][0];
 	case MENU_GEN_SRC: return PG_TRACKS;
 	case MENU_GEN_SHF: return 2 * PG_SHF_MAX + 1;
+	case MENU_SCAT_TYPE: return scatTypeNames[0][0];	// LICHOMAT v0.9 (S1)
+	case MENU_SCAT_DEPTH: return scatDepthNames[0][0];
 
 	default:
 		return 0;
@@ -3000,6 +3016,8 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		break;
 	case MENU_GEN_TYP: p = MENU_NAME(genTypeNames); break;	// LICHOMAT v0.8 (G2): past prp ---, as patternGen_checked()
 	case MENU_GEN_UND: p = MENU_NAME(genUndoNames); break;
+	case MENU_SCAT_TYPE: p = MENU_NAME(scatTypeNames); break;	// LICHOMAT v0.9 (S1)
+	case MENU_SCAT_DEPTH: p = MENU_NAME(scatDepthNames); break;
 	case MENU_GEN_STY:
 	case MENU_GEN_DEN:
 	case MENU_GEN_SED: numtostrpu(buf, curParmVal, ' '); return;
@@ -3918,6 +3936,16 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 
 	case PAR_SCENE_QUANT:	// LICHOMAT v0.3: mute scenes at the bar or the step (plan D19)
 		seq_setMuteSceneQuant(value);
+		break;
+
+	case PAR_ECHO_SEND:	// LICHOMAT v0.9: the delay's send; a throw holds it open meanwhile (plan v0.9 S3)
+		Delay_setSend(value / 127.f);
+		break;
+
+	case PAR_SCAT_TYPE:	// LICHOMAT v0.9: scatter (plan v0.9 S1)
+	case PAR_SCAT_DEPTH:
+		seq_setScatterMenu((paramNr == PAR_SCAT_TYPE) ? value : activeParameters[PAR_SCAT_TYPE],
+				(paramNr == PAR_SCAT_DEPTH) ? value : activeParameters[PAR_SCAT_DEPTH]);
 		break;
 
 	case PAR_REV_SIZE:	// LICHOMAT v0.4: the kit block's settings go to the FX bus directly (plan D34)

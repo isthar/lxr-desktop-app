@@ -389,7 +389,11 @@ enum ParamEnums
 	PAR_GEN_UND,
 	PAR_GEN_SRC,
 	PAR_GEN_SHF,
-	NUM_PARAMS	// 324
+	// LICHOMAT v0.9: the performance page's first screen, menu only, not saved (plan v0.9 S2)
+	PAR_ECHO_SEND,		// 324
+	PAR_SCAT_TYPE,
+	PAR_SCAT_DEPTH,
+	NUM_PARAMS	// 327
 */
 };
 #endif

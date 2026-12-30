@@ -27,6 +27,7 @@
 #include "Preset/PresetManager.h"
 #include "Soundengine/FxBus.h"
 #include "Soundengine/DSPAudio/FX/atmo.h"	//LICHOMAT v0.4: atmo_toggleFreeze() (plan D37)
+#include "Soundengine/DSPAudio/FX/Delay.h"	//LICHOMAT v0.9: Delay_setThrow() (plan v0.9 S3)
 
 //used to remember the last active page when entering the sequencer mode
 //needed to return to the previously shown page when seq mode button is released
@@ -57,6 +58,8 @@ volatile struct {
 static uint8_t buttonHandler_mutedVoices = 0;
 //LICHOMAT v0.3: step 8 is held as fill in the performance mode (plan D16)
 static uint8_t buttonHandler_fillHeld = 0;
+//LICHOMAT v0.9: SHIFT + step 4 in the performance mode throws into the delay while step 4 is held (plan v0.9 S3)
+static uint8_t buttonHandler_throwHeld = 0;
 //LICHOMAT v0.4: step 3 is held with its roll on, which SHIFT's release shows on its LED (v0.4 review, plan D37)
 static uint8_t buttonHandler_step3Rolls = 0;
 //LICHOMAT v0.3: the step LED of a recalled mute scene that waits, and the applied scenes seen (plan D17)
@@ -850,6 +853,21 @@ static void buttonHandler_setTrackRotation(uint8_t seqButtonPressed)
 }
 */
 //--------------------------------------------------------
+/** LICHOMAT v0.9 (plan v0.9 S4): back to the last save after too much: the playing pattern's tracks
+ * as saved or loaded, the DJ filter flat, scatter off, freeze off; the mutes stay */
+static void buttonHandler_performUndo(void)
+{
+	seq_undoAll();
+	activeParameters[PAR_DJ_FILTER] = 64;	/* flat, as atmo.c's ATMO_DJ_FLAT */
+	atmo_setParam(PAR_DJ_FILTER, 64 / 127.f);
+	activeParameters[PAR_SCAT_DEPTH] = 0;
+	seq_setScatterMenu(activeParameters[PAR_SCAT_TYPE], 0);
+	if(activeParameters[PAR_REV_FREEZE])
+		atmo_toggleFreeze();
+	led_updateSeqLeds();
+	menu_repaintAll();
+}
+//--------------------------------------------------------
 static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 {
 
@@ -880,6 +898,14 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			}
 			break;
 		case SEQ_SNARE:
+			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+			{
+				//LICHOMAT v0.9: SHIFT + step 4 opens the delay's send fully until step 4 is up (plan v0.9 S3)
+				buttonHandler_throwHeld = 1;
+				Delay_setThrow(1);
+				led_setValue(1, ledNr);
+			}
+			break;
 		case SEQ_CLP:
 		case SEQ_CL_HH:
 		case SEQ_OP_HH:
@@ -887,6 +913,9 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			break;
 
 		case SEQ_KIT: //kit
+			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+				buttonHandler_performUndo();	//LICHOMAT v0.9: SHIFT + step 8 (plan v0.9 S4)
+			break;
 		case SEQ_MORPH: //morph
 
 			break;
@@ -1356,6 +1385,15 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 	//LICHOMAT v0.4: step 3 is up, in any mode: its roll ends below (plan D37)
 	if(seqButtonPressed == SEQ_DRUM3)
 		buttonHandler_step3Rolls = 0;
+
+	//LICHOMAT v0.9: the release of step 4 ends the throw whatever is held now (plan v0.9 S3)
+	if((seqButtonPressed == SEQ_SNARE) && buttonHandler_throwHeld)
+	{
+		buttonHandler_throwHeld = 0;
+		Delay_setThrow(0);
+		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+			led_setValue(0, ledNr);
+	}
 
 	//LICHOMAT v0.3: the release of step 8 ends fill mode whatever is held now (plan D16)
 	if((seqButtonPressed == 7) && buttonHandler_fillHeld)

@@ -83,6 +83,11 @@ void Delay_setFilter(Delay* d, float f);
 void Delay_setSync(Delay* d, float samples);
 //LICHOMAT v0.4: Delay_setRange() and Delay_setDelayTime() with interrupts masked, for the main loop
 void Delay_setRangeAndTime(Delay* d, float r, float t);
+/** LICHOMAT v0.9 (plan v0.9 S3): how much of the FX bus goes into the delay line, 0..1 (1 is fw 1.7),
+ * the echoes already in the line ring out; and the throw, which holds it at 1 while on. The
+ * change ramps over one audio block */
+void Delay_setSend(float send);
+void Delay_setThrow(uint8_t on);
 
 
 

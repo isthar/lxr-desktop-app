@@ -1805,6 +1805,45 @@ def V08_vol(t):
     no_copies_left()
 
 @case
+def V09_perform(t):
+    # v0.9 (plan v0.9 S1, S4): scatter from the performance page's parameters reaches the sequencer,
+    # the kick stays out of the lower-case types, and SHIFT + step 8 in the performance mode puts the
+    # playing pattern back to its last save and scatter off. 120 BPM: a step is 0.125 s, a bar 2 s.
+    # Voice 6 (hats) on steps 1-8, voice 1 on 1, 5, 9, 13, saved; START at 1.5 s. Each change comes
+    # half a bar before the bar it is checked in (scatter takes effect about one step later)
+    seed = t.seed()
+    log = t.path('trig.log')
+    lines = ['0ms press voice6'] + ['%dms press step%d' % (100 * n, n) for n in range(1, 9)]
+    lines += ['900ms press voice1'] + ['%dms press step%d' % (1000 + 100 * k, s) for k, s in enumerate((1, 5, 9, 13))]
+    lines += ['1400ms save-pattern 0', '1500ms press start',
+              '3000ms param scat_type=4', '3000ms param scat_depth=3',	# gat, level 3: the 16ths on the beat
+              '5000ms param scat_type=10', '5000ms param scat_depth=4',	# Gat with the kick, level 4: every 8th 16th
+              '7000ms press mode2', '7020ms down shift', '7040ms press step8', '7100ms up shift',	# undo: scatter off
+              '9250ms down shift', '9270ms press step2', '9330ms up shift',	# the kick one step later
+              '11250ms down shift', '11270ms press step8', '11330ms up shift']	# undo: the kick as saved
+    script = t.script('\n'.join(lines) + '\n')
+    t.render(seed, ['--no-start', '--seconds', '13.6', '--trig-log', log, '--events', script])
+    rate = 44140.625
+    kick = [f / rate for f in trig_frames(log, 0)]
+    hats = [f / rate for f in trig_frames(log, 5)]
+    check(kick, 'no kick at all')
+    t0 = kick[0]
+    def bar(xs, k):
+        return [x - t0 - 2 * k for x in xs if 0 <= x - t0 - 2 * k < 2 - 0.01]
+    want = [(8, 4), (2, 4), (1, 2), (8, 4), (8, 4), (8, 4)]
+    for k, (h, kk) in enumerate(want):
+        got = (len(bar(hats, k)), len(bar(kick, k)))
+        print('bar %d: %d hats, %d kicks, kicks at %s' % (k, got[0], got[1],
+              ' '.join('%.3f' % x for x in bar(kick, k))))
+        check(got == (h, kk), 'bar %d: %r hats and kicks, not %r' % (k, got, (h, kk)))
+    # bar 1 keeps the hats on the beat (steps 1 and 5), bar 2 only step 1, and the kicks of bar 2 on 1 and 9
+    check([round(x / 0.125) for x in bar(hats, 1)] == [0, 4], 'bar 1 hats at %r' % bar(hats, 1))
+    check([round(x / 0.125) for x in bar(kick, 2)] == [0, 8], 'bar 2 kicks at %r' % bar(kick, 2))
+    # bar 4: the rotated kick on 2, 6, 10, 14; bar 5: back on 1, 5, 9, 13 after the undo
+    check([round(x / 0.125) for x in bar(kick, 4)] == [1, 5, 9, 13], 'bar 4 kicks at %r' % bar(kick, 4))
+    check([round(x / 0.125) for x in bar(kick, 5)] == [0, 4, 8, 12], 'bar 5 kicks at %r' % bar(kick, 5))
+
+@case
 def V08_menu(t):
     # the generator's menu paths (quality review of group C). A: und set while the cursor is on den
     # in edit mode: the push only leaves edit mode, voice 6 stays generated. B: src from the encoder
@@ -1971,9 +2010,10 @@ def E413_menu_names(t):
     for name, value in (('past', 14), ('top', 127), ('eighth', 6), ('last', 10)):
         log = t.path(name + '.log')
         t.render(seed, ['--no-start', '--seconds', '1.5', '--panel-log', log, '--events',
-                        t.script('0ms press mode2\n+300ms din B0 63 00 B0 62 77 B0 06 %02X\n+300ms mark %s\n'
-                                 % (value, name))])
+                        t.script('0ms press mode2\n+100ms press mode2\n+300ms din B0 63 00 B0 62 77 B0 06 %02X\n'
+                                 '+300ms mark %s\n' % (value, name))])
         rows.update({x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)})
+    # v0.9: the roll rate is on the performance page's second screen (the mode button again)
     for name, label in (('past', 'One'), ('top', 'One'), ('eighth', '1/8'), ('last', '32 ')):
         check(rows[name][0].lower().startswith('bpm rol'), 'the performance page: %r' % rows[name])
         check(rows[name][1][4:7] == label, '%s: rol reads %r, not %r' % (name, rows[name][1][4:7], label))
