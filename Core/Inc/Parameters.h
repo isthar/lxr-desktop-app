@@ -469,7 +469,10 @@ enum ParamEnums
 	PAR_FX_DIRT,
 	PAR_SCT_TRI,		// LICHOMAT v0.11
 	PAR_SCT_GAP,
-	NUM_PARAMS	/*332*/
+	// LICHOMAT v0.11: the rhythm page, menu only; its len, dst and rot are PAR_EUKLID_LENGTH..ROTATION
+	PAR_RHY_CLAVE,		/*332*/
+	PAR_RHY_SWING,
+	NUM_PARAMS	/*334*/
 };
 
 extern uint8_t parameterOrder[END_OF_SOUND_PARAMETERS];

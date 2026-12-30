@@ -158,6 +158,7 @@ void atmo_process(int16_t *bus, uint32_t frames)
 	if(frames > OUTPUT_DMA_SIZE)
 		frames = OUTPUT_DMA_SIZE;
 	const uint8_t inVoid = perfFx_voidActive();
+	const uint8_t voidStarts = perfFx_voidStarts();
 	if(inVoid)
 	{	/* LICHOMAT v0.10: the void: the whole mix into the reverb, and its output back to the mix */
 		const float *send = perfFx_voidSend();
@@ -171,6 +172,17 @@ void atmo_process(int16_t *bus, uint32_t frames)
 		Reverb_processWet(&atmo_reverb, in, wetL, wetR, (uint16_t)frames);
 		/* it comes back after the send is taken, the kit's own share too: in the bus it would feed itself */
 		perfFx_voidReturn(wetL, wetR, frames, target * duck);
+		/* LICHOMAT v0.11: its first block: in the bus the kit's reverb goes out while the void's comes in */
+		if(voidStarts)
+		{
+			const float g0 = atmo_gain * duckLast * 32768.f, dg = -g0 / (float)frames;
+			for(uint32_t i = 0; i < frames; i++)
+			{
+				const float g = g0 + dg * (float)(i + 1);
+				bus[2 * i] = (int16_t)__SSAT((int32_t)bus[2 * i] + (int32_t)fminf(fmaxf(wetL[i] * g, -65536.f), 65536.f), 16);
+				bus[2 * i + 1] = (int16_t)__SSAT((int32_t)bus[2 * i + 1] + (int32_t)fminf(fmaxf(wetR[i] * g, -65536.f), 65536.f), 16);
+			}
+		}
 		atmo_gain = target;
 		return;
 	}

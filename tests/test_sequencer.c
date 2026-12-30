@@ -2452,4 +2452,236 @@ TEST(gen_glue_mask_kept_with_the_last_step)
 	ASSERT_EQ(seamOwnIn, 0u);
 }
 
+TEST(rhythm_glue_the_page_writes_the_track)
+{
+	reset();
+	for (int b = 0; b < NUM_BARS; b++)
+		seq_patternSet.seq_mainSteps[b][2][1] = (b == 0) ? 0x8441 : 0;
+	seq_patternSet.length[2][1] = 0;
+	seq_loadGrooveParams(1, 2);
+	ASSERT_EQ(activeParameters[PAR_RHY_CLAVE], 0);
+	ASSERT_EQ(activeParameters[PAR_EUKLID_LENGTH], 16);
+	ASSERT_EQ(activeParameters[PAR_EUKLID_STEPS], 4);
+	ASSERT_EQ(activeParameters[PAR_RHY_SWING], 0);
+	patTouches = 0;
+	seq_setRhythm(1, 2, PAR_RHY_CLAVE, 8);			/* tresillo, in all four bars */
+	ASSERT_EQ(patTouches, 1);				/* saved by itself */
+	for (int b = 0; b < NUM_BARS; b++)
+		ASSERT_EQ(seq_patternSet.seq_mainSteps[b][2][1], 0x4949);
+	ASSERT_EQ(seq_patternSet.length[2][1], 16);		/* the last step page shows this byte */
+	ASSERT_EQ(activeParameters[PAR_RHY_CLAVE], 8);
+	ASSERT_EQ(activeParameters[PAR_EUKLID_STEPS], 6);
+	seq_setRhythm(1, 2, PAR_EUKLID_LENGTH, 12);
+	ASSERT_EQ(seq_patternSet.length[2][1], 12);
+	ASSERT_EQ(activeParameters[PAR_RHY_CLAVE], 8);
+	seq_setRhythm(1, 2, PAR_EUKLID_STEPS, 3);
+	ASSERT_EQ(activeParameters[PAR_RHY_CLAVE], 0);
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][2][1], 0x0111);
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[1][2][1], 0);
+	seq_loadGrooveParams(0, 2);				/* another track and back */
+	seq_loadGrooveParams(1, 2);
+	ASSERT_EQ(activeParameters[PAR_EUKLID_STEPS], 3);
+	seq_setRhythm(1, 2, PAR_RHY_CLAVE, 0);
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][2][1], 0x8441);
+	seq_setRhythm(NUM_TRACKS, 2, PAR_RHY_CLAVE, 1);		/* out of range: nothing */
+	seq_setRhythm(1, NUM_PATTERN, PAR_RHY_CLAVE, 1);
+	/* swg: even swing without a template, the strength of one that is there */
+	patTouches = 0;
+	seq_setGrooveParam(1, 2, PAR_RHY_SWING, 30);
+	ASSERT_EQ(patTouches, 1);
+	ASSERT_EQ(seq_patternSet.tmpl[2][1].id, 1);
+	ASSERT_EQ(seq_patternSet.tmpl[2][1].amount, -40);
+	for (int v = 100; v >= 0; v--) {
+		seq_setGrooveParam(1, 2, PAR_RHY_SWING, (uint8_t)v);
+		seq_loadGrooveParams(1, 2);
+		ASSERT_EQ(activeParameters[PAR_RHY_SWING], v);
+	}
+	ASSERT_EQ(seq_patternSet.tmpl[2][1].id, 0);
+	seq_setGrooveParam(1, 2, PAR_RHY_SWING, 0);		/* once more at 0 */
+	seq_setGrooveParam(1, 2, PAR_TRACK_TPL, 4);		/* a template after that is there in full */
+	ASSERT_EQ(activeParameters[PAR_RHY_SWING], 50);
+	ASSERT_EQ(activeParameters[PAR_TRACK_TPL_AMT], 100);
+	seq_setGrooveParam(1, 2, PAR_RHY_SWING, 50);
+	ASSERT_EQ(seq_patternSet.tmpl[2][1].id, 4);
+	ASSERT_EQ(activeParameters[PAR_TRACK_TPL_AMT], 100);
+}
+
+TEST(rhythm_glue_every_hit_of_a_clave_plays)
+{
+	/* a ghost on step 1 and a hit with a chance on step 4, both on the tresillo; a ghost beside it */
+	reset();
+	Step *s = seq_patternSet.seq_subStepPattern[0][2];
+	for (int i = 0; i < NUM_STEPS; i++) {
+		s[i].volume = 100;
+		s[i].prob = 100;
+	}
+	s[0].volume = 20;
+	s[3].prob = 101 | STEP_SLIDE_FLAG;
+	s[5].volume = 30;
+	for (int b = 0; b < NUM_BARS; b++)
+		seq_patternSet.seq_mainSteps[b][0][2] = (b == 0) ? 0x0029 : 0;
+	seq_loadGrooveParams(2, 0);
+	seq_setRhythm(2, 0, PAR_RHY_CLAVE, 8);
+	ASSERT_EQ(s[0].volume, 127);
+	ASSERT_EQ(s[3].volume, 100);
+	ASSERT_EQ(s[3].prob, 100 | STEP_SLIDE_FLAG);
+	ASSERT_EQ(s[5].volume, 30);			/* not on the clave */
+	seq_setRhythm(2, 0, PAR_RHY_CLAVE, 2);		/* the offbeat: neither of them plays */
+	ASSERT_EQ(s[0].volume, 20);
+	seq_setRhythm(2, 0, PAR_EUKLID_STEPS, 16);
+	ASSERT_EQ(s[5].volume, 127);
+	seq_loadGrooveParams(1, 0);
+	seq_setRhythm(2, 0, PAR_RHY_CLAVE, 0);		/* your own, as it was */
+	ASSERT_EQ(s[0].volume, 20);
+	ASSERT_EQ(s[3].prob, 101 | STEP_SLIDE_FLAG);
+	ASSERT_EQ(s[5].volume, 30);
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][0][2], 0x0029);
+	seq_setRhythm(2, 0, PAR_EUKLID_LENGTH, 32);	/* the length alone changes no level */
+	ASSERT_EQ(s[0].volume, 20);
+}
+
+/** track 4 of pattern 0: the 16ths between the 8ths in all bars, a ghost on step 2, a chance on 4 */
+static Step *ghostHats(void)
+{
+	Step *s = seq_patternSet.seq_subStepPattern[0][4];
+	reset();
+	for (int i = 0; i < NUM_STEPS; i++) {
+		s[i].volume = 100;
+		s[i].prob = 100;
+	}
+	s[1].volume = 40;
+	s[3].prob = 50;
+	for (int b = 0; b < NUM_BARS; b++)
+		seq_patternSet.seq_mainSteps[b][0][4] = 0xAAAA;
+	seq_patternSet.length[0][4] = 16;
+	seq_forgetRhythm(0);
+	seq_loadGrooveParams(4, 0);
+	return s;
+}
+
+TEST(rhythm_glue_accents_stay)
+{
+	Step *s = ghostHats();
+	ASSERT_EQ(activeParameters[PAR_RHY_CLAVE], 4);	/* the page knows it */
+	seq_setRhythm(4, 0, PAR_EUKLID_LENGTH, 17);	/* and the length is only the length */
+	seq_setRhythm(4, 0, PAR_EUKLID_LENGTH, 16);
+	ASSERT_EQ(s[1].volume, 40);
+	ASSERT_EQ(s[3].prob, 50);
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 8);		/* try the tresillo and go back */
+	ASSERT_EQ(s[3].prob, 100);
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 0);
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][0][4], 0xAAAA);
+	ASSERT_EQ(s[1].volume, 40);
+	ASSERT_EQ(s[3].prob, 50);
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 4);		/* chosen: all in full; a ghost made after that stays */
+	ASSERT_EQ(s[1].volume, 127);
+	s[5].volume = 30;
+	seq_setRhythm(4, 0, PAR_EUKLID_LENGTH, 20);
+	seq_setRhythm(4, 0, PAR_EUKLID_ROTATION, 2);	/* onto the same steps */
+	ASSERT_EQ(s[5].volume, 30);
+}
+
+TEST(rhythm_glue_the_end_of_a_knob_changes_nothing)
+{
+	Step *s = ghostHats();
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 20);
+	seq_setRhythm(4, 0, PAR_EUKLID_ROTATION, 3);
+	const uint16_t bar = seq_patternSet.seq_mainSteps[0][0][4];
+	s[0].volume = 40;				/* 0x2521: a hit softened by hand */
+	ASSERT_TRUE(bar & 1u);
+	patTouches = 0;
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 20);		/* the last clave, one more click */
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][0][4], bar);
+	ASSERT_EQ(activeParameters[PAR_EUKLID_ROTATION], 3);
+	ASSERT_EQ(s[0].volume, 40);
+	ASSERT_EQ(patTouches, 0);
+	seq_setRhythm(4, 0, PAR_EUKLID_STEPS, 16);
+	s[7].volume = 40;
+	seq_setRhythm(4, 0, PAR_EUKLID_STEPS, 17);
+	ASSERT_EQ(s[7].volume, 40);
+	ASSERT_EQ(activeParameters[PAR_RHY_CLAVE], 0);	/* dst took the clave out; clv left once: your own */
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 0);
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][0][4], 0xAAAA);
+	ASSERT_EQ(s[1].volume, 40);
+}
+
+TEST(rhythm_glue_a_length_from_the_last_step_page)
+{
+	Step *s = ghostHats();
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 6);
+	ASSERT_EQ(s[1].volume, 127);
+	seq_patternSet.length[0][4] = 12;
+	seq_loadGrooveParams(4, 0);
+	ASSERT_EQ(activeParameters[PAR_RHY_CLAVE], 6);
+	ASSERT_EQ(activeParameters[PAR_EUKLID_LENGTH], 12);
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 0);
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][0][4], 0xAAAA);
+	ASSERT_EQ(seq_patternSet.length[0][4], 12);
+	ASSERT_EQ(s[1].volume, 40);
+}
+
+TEST(rhythm_glue_the_generator_knows_its_hits_after_a_clave)
+{
+	/* prc from a hat of style 3 takes its own style 1; if the hat's hits were the user's, 0 */
+	for (int detour = 0; detour < 2; detour++) {
+		reset();
+		seq_setGenParam(2, 0, PAR_GEN_TYP, PG_TYPE_HAT);
+		seq_loadGrooveParams(2, 0);
+		seq_setGenParam(2, 0, PAR_GEN_STY, 3);
+		if (detour) {
+			seq_setRhythm(2, 0, PAR_RHY_CLAVE, 1);
+			seq_setRhythm(2, 0, PAR_RHY_CLAVE, 5);
+			seq_setRhythm(2, 0, PAR_RHY_CLAVE, 0);
+		}
+		seq_setGenParam(2, 0, PAR_GEN_TYP, PG_TYPE_PRC);
+		ASSERT_EQ(activeParameters[PAR_GEN_STY], 1);
+	}
+}
+
+TEST(rhythm_glue_another_project_is_not_the_last_one)
+{
+	Step *s = ghostHats();
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 6);
+	ASSERT_EQ(s[1].volume, 127);
+	seq_forgetRhythm(0);				/* loaded: the very same steps and length */
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 1);
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 0);
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][0][4], 0xEEEE);
+	ASSERT_EQ(s[1].volume, 127);
+	/* a copy over the track: that is its own rhythm now */
+	seq_patternSet.seq_mainSteps[0][0][2] = 0x0421;
+	seq_copyTrack(2, 4, 0);
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 1);
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 0);
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][0][4], 0x0421);
+}
+
+static int rhythmIrqs;
+static uint16_t rhythmAtUnmask;
+static void rhythmPatternChange(void)			/* the page follows to pattern 3, as at a bar line */
+{
+	rhythmIrqs++;
+	rhythmAtUnmask = seq_patternSet.seq_mainSteps[3][0][4];
+	host_irqAtUnmask = NULL;
+	seq_loadGrooveParams(4, 3);
+}
+
+TEST(rhythm_glue_a_pattern_change_comes_before_or_after)
+{
+	ghostHats();
+	seq_patternSet.seq_mainSteps[0][3][4] = 0x0003;
+	rhythmIrqs = 0;
+	host_irqAtUnmask = rhythmPatternChange;
+	seq_setRhythm(4, 0, PAR_RHY_CLAVE, 8);
+	host_irqAtUnmask = NULL;
+	ASSERT_EQ(rhythmIrqs, 1);
+	ASSERT_EQ(rhythmAtUnmask, 0x4949);		/* not before the last bar is written */
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][0][4], 0x4949);
+	ASSERT_EQ(seq_patternSet.seq_mainSteps[0][3][4], 0x0003);
+	ASSERT_EQ(host_primask, 0u);
+	const uint32_t locks = host_irqDisables;
+	ASSERT_EQ(seq_nextLine(16, 4), seqc_nextLine(16, 4));
+	ASSERT_EQ(host_irqDisables - locks, 1u);	/* the landing's line: no step boundary inside */
+}
+
 TEST_MAIN()

@@ -338,7 +338,7 @@ def E413_lfo_voice_0(t):
     blank = os.path.join(t.work, 'card-blank')
     os.makedirs(blank, exist_ok=True)
     # voice 1, the LFO sub-page (select 7 = button 10), its second screen, DST with knob 4, then the encoder
-    script = t.script(['1.5 press 1', '1.8 press 10', '2.1 enc 8', '2.5 knob 4 60', '2.9 knob 4 -60',
+    script = t.script(['1.8 press 10', '2.1 enc 8', '2.5 knob 4 60', '2.9 knob 4 -60',
                        '3.3 push', '3.6 enc 2', '3.9 enc -2', '4.2 push'])
     dst = {}
     for name, card in (('blank', blank), ('init', t.card())):

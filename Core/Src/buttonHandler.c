@@ -59,6 +59,16 @@ volatile struct {
 static uint8_t buttonHandler_mutedVoices = 0;
 //LICHOMAT v0.3: step 8 is held as fill in the performance mode (plan D16)
 static uint8_t buttonHandler_fillHeld = 0;
+//LICHOMAT v0.11: what a step's release may do hangs on its press: the steps pressed without SHIFT, LOAD or SAVE on
+//the voice pages and on the rhythm page, and those that roll
+static uint16_t buttonHandler_stepVoice, buttonHandler_stepRhythm, buttonHandler_stepRolls;
+//LICHOMAT v0.11: the selected track has changed: its LEDs, and the rhythm page if that is shown
+static void buttonHandler_showTrack(void)
+{
+	led_updateSeqLeds();
+	if(menu_activePage == EUKLID_PAGE)
+		menu_repaint();
+}
 //LICHOMAT v0.9: SHIFT + step 4 in the performance mode throws into the delay while step 4 is held (plan v0.9 S3)
 static uint8_t buttonHandler_throwHeld = 0;
 static uint8_t buttonHandler_landHeld = 0;	//LICHOMAT v0.11: SHIFT + step 6
@@ -645,7 +655,16 @@ static void buttonHandler_handleSelectButton(uint8_t buttonNr) {
 
 		case SELECT_MODE_PERF:
 			//switch menu back to voice editing
-			menu_switchPage(menu_getActiveVoice());
+			if(menu_activePage != menu_getActiveVoice())
+			{	//LICHOMAT v0.11: always the first screen of that sub-page, wherever PLAY was
+				menu_switchPage(menu_getActiveVoice());
+				menu_switchSubPage(buttonNr, 0);
+				menu_firstScreen();
+				led_setActiveSelectButton(buttonNr);
+				menu_repaintAll();
+				break;
+			}
+			/* fall through */
 		case SELECT_MODE_VOICE:
 
 			//change sub page -> osc, filter, mod etc...
@@ -870,6 +889,18 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 
 	uint8_t ledNr = led_idx2StepLed(seqButtonPressed);
 
+	//LICHOMAT v0.11: SHIFT or the page may be another by the time the step is up
+	const uint16_t stepBit = (uint16_t)(1u << (seqButtonPressed & 15u));
+	buttonHandler_stepVoice &= (uint16_t)~stepBit;
+	buttonHandler_stepRhythm &= (uint16_t)~stepBit;
+	if(!buttonHandler_getShift() && !buttonHandler_getLoad() && !buttonHandler_getSave())
+	{
+		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_VOICE)
+			buttonHandler_stepVoice |= stepBit;
+		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PAT_GEN)
+			buttonHandler_stepRhythm |= stepBit;
+	}
+
 	if (buttonHandler_getShift()) {
 
 		switch(seqButtonPressed)
@@ -881,14 +912,14 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
 				break;
 			seq_rotateTrack(menu_getActiveVoice(), menu_getViewedPattern(), -1);
-			led_updateSeqLeds();
+			buttonHandler_showTrack();
 			break;
 		case SEQ_DRUM2:
 			//LICHOMAT v0.2: SHIFT + step 2 one step later (both within the track length)
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
 				break;
 			seq_rotateTrack(menu_getActiveVoice(), menu_getViewedPattern(), 1);
-			led_updateSeqLeds();
+			buttonHandler_showTrack();
 			break;
 		case SEQ_DRUM3:
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
@@ -1316,6 +1347,7 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 				//turn roll on
 				frontPanel_sendData(SEQ_CC, SEQ_ROLL_ON_OFF,
 						(uint8_t) ((seqButtonPressed & 0xf) + 0x10));
+				buttonHandler_stepRolls |= stepBit;
 				//turn button led on
 				led_setValue(1, ledNr);
 				if(seqButtonPressed == SEQ_DRUM3)
@@ -1395,6 +1427,14 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 {
 
 	uint8_t ledNr = led_idx2StepLed(seqButtonPressed);
+	const uint16_t stepBit = (uint16_t)(1u << (seqButtonPressed & 15u));
+
+	//LICHOMAT v0.11: a step that is up ends its automation and its roll, whatever page is shown by now
+	const uint8_t acted = buttonHandler_TimerActionOccured();
+	if((buttonHandler_stepRolls & stepBit) && ((buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF)
+		|| buttonHandler_getLoad() || buttonHandler_getSave()))
+		frontPanel_sendData(SEQ_CC, SEQ_ROLL_ON_OFF, (seqButtonPressed & 0xf));
+	buttonHandler_stepRolls &= (uint16_t)~stepBit;
 
 	//LICHOMAT v0.4: step 3 is up, in any mode: its roll ends below (plan D37)
 	if(seqButtonPressed == SEQ_DRUM3)
@@ -1473,17 +1513,28 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 	switch (buttonHandler_stateMemory.selectButtonMode) {
 	case SELECT_MODE_STEP:
 		//do nothing if timer action occurred - its already handled in the timer
-		if (buttonHandler_TimerActionOccured())
+		if (acted)
 			return;
 		break;
 		//--- edit the pattern -> button sets and removes a step ---
 	case SELECT_MODE_VOICE:
 
 		//do nothing if timer action occured
-		if (buttonHandler_TimerActionOccured())
+		if (acted)
+			return;
+		//LICHOMAT v0.11: a press with SHIFT, or on another page, has done its own thing
+		if(!(buttonHandler_stepVoice & stepBit))
 			return;
 		buttonHandler_setRemoveStep(ledNr, seqButtonPressed);
 
+		break;
+	case SELECT_MODE_PAT_GEN:
+		//LICHOMAT v0.11: the rhythm page: a hit by hand on top of the clave or the spread; clv and dst follow
+		if(!(buttonHandler_stepRhythm & stepBit))
+			return;
+		buttonHandler_setRemoveStep(ledNr, seqButtonPressed);
+		led_updateSeqLeds();
+		menu_repaint();
 		break;
 	case SELECT_MODE_PERF:
 		if (seqButtonPressed < 7) {
@@ -1586,6 +1637,20 @@ static void buttonHandler_partButtonReleased(uint8_t partNr)
 // one of the 7 voice buttons pressed
 static void buttonHandler_voiceButtonPressed(uint8_t voiceNr)
 {
+	//LICHOMAT v0.11: the selected voice again: from its sound to its rhythm, and from there back
+	const uint8_t again = (voiceNr == menu_getActiveVoice()) && !buttonHandler_getShift() && (copyClear_Mode < MODE_COPY_PATTERN);
+	//(its sound page may also have come from PLAY by a select button, which leaves the performance mode on)
+	if(again && ((buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_VOICE) || (buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF))
+		&& (menu_activePage == voiceNr))
+	{
+		buttonHandler_handleModeButtons(SELECT_MODE_PAT_GEN);
+		return;
+	}
+	if(again && (buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PAT_GEN) && (menu_activePage == EUKLID_PAGE))
+	{
+		buttonHandler_handleModeButtons(SELECT_MODE_VOICE);
+		return;
+	}
 
 	//if in step mode, return to voice/edit mode
 	if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_STEP)
@@ -1782,6 +1847,7 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 					//for(int i=0;i<NUM_TRACKS;i++)
 					//{
 						seq_patternSet.seq_mainSteps[menu_activeBar][seq_activePattern][menu_getActiveVoice()] = seq_patternSet.seq_mainSteps[menu_activeBar - 1][seq_activePattern][menu_getActiveVoice()];
+						seq_forgetTrackRhythm(menu_getActiveVoice(), seq_activePattern);	//LICHOMAT v0.11
 					//}
 				}
 
@@ -1810,7 +1876,7 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 			}
 			else
 			{
-				led_updateSeqLeds();
+				buttonHandler_showTrack();
 			}
 		}
 		break;
@@ -1864,7 +1930,7 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 			}
 			else
 			{
-				led_updateSeqLeds();
+				buttonHandler_showTrack();
 			}
 		}
 		break;

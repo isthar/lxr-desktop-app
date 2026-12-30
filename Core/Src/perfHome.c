@@ -140,7 +140,7 @@ void perfHome_release(void)
 	ph.hand = 0;
 	ph.cut = 1;
 	ph.from = ph_place();
-	ph.to = seqc_nextLine(BAR, 4);
+	ph.to = seq_nextLine(BAR, 4);
 	ph.moving = PH_LANDING;
 	seq_landAt(ph.to, 4);
 }
@@ -166,7 +166,7 @@ void perfHome_morph(void)
 	if(ph.held || (ph.moving == PH_LANDING))
 		return;
 	const uint8_t again = (ph.moving == PH_GLIDE) && (ph.to != 0);
-	if(again && seq_isRunning() && (seqc_nextLine(BAR, 4) >= ph.to))
+	if(again && seq_isRunning() && (seq_nextLine(BAR, 4) >= ph.to))
 		return;			/* it lands there or sooner */
 	const uint8_t far = ph_distance();
 	if(!again)
@@ -177,7 +177,7 @@ void perfHome_morph(void)
 	if(seq_isRunning())
 	{
 		ph.from = ph_place();
-		ph.to = again ? seqc_nextLine(BAR, 4) : seqc_nextLine(PHRASE, 2u * BAR);
+		ph.to = again ? seq_nextLine(BAR, 4) : seq_nextLine(PHRASE, 2u * BAR);
 		seq_landAt(ph.to, (far < 32) ? 0 : (far < 80) ? 2 : 4);
 	}
 	else

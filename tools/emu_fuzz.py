@@ -131,7 +131,7 @@ STEP_PARAMETERS = ['step_volume', 'step_prob', 'step_note', 'step_slide', 'step_
                    'step_micro']
 TRACK_PARAMETERS = ['track_tempo', 'human_time', 'human_vol', 'track_delay', 'track_length',
                     'track_rotation', 'shuffle', 'roll', 'scene_quant', 'euklid_length',
-                    'euklid_steps', 'euklid_rotation', 'bpm', 'track_tpl', 'track_tpl_amt',
+                    'euklid_steps', 'euklid_rotation', 'rhy_clave', 'rhy_swing', 'bpm', 'track_tpl', 'track_tpl_amt',
                     'track_vtp', 'track_vdp', 'track_tpl_save',
                     'gen_typ', 'gen_sty', 'gen_den', 'gen_lev', 'gen_var', 'gen_not', 'gen_sed', 'gen_und', 'gen_src', 'gen_shf']
 

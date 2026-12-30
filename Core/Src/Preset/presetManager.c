@@ -478,6 +478,7 @@ static void preset_readPatternExt(uint8_t patternNr)
 	uint8_t head[6];
 	TrackGroove g[NUM_TRACKS];
 
+	seq_forgetRhythm(patternNr);	//LICHOMAT v0.11: its steps are read
 	memset(seq_patternSet.groove[patternNr], 0, sizeof seq_patternSet.groove[patternNr]);
 	memset(seq_patternSet.seq_stepFine[patternNr], 0, sizeof seq_patternSet.seq_stepFine[patternNr]);	//LICHOMAT v0.6: block 2's defaults
 	memset(seq_patternSet.tmpl[patternNr], 0, sizeof seq_patternSet.tmpl[patternNr]);

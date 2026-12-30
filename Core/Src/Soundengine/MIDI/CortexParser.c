@@ -887,18 +887,6 @@ static void frontParser_handleSeqCC()
 
 	case FRONT_SEQ_REQUEST_EUKLID_PARAMS:
 
-//	case SEQ_EUKLID_LENGTH:
-		activeParameters[PAR_EUKLID_LENGTH] = euklid_getLength(cortex_midiMsg.data2);//frontParser_midiMsg.data2;
-//		menu_repaint();
-//		break;
-
-//	case SEQ_EUKLID_STEPS:
-		activeParameters[PAR_EUKLID_STEPS] = euklid_getSteps(cortex_midiMsg.data2);//frontParser_midiMsg.data2;
-//		menu_repaint();
-//		break;
-
-//	case SEQ_EUKLID_ROTATION:
-		activeParameters[PAR_EUKLID_ROTATION] = euklid_getRotation(cortex_midiMsg.data2);// frontParser_midiMsg.data2;
 		seq_loadGrooveParams(cortex_midiMsg.data2, frontParser_shownPattern); //LICHOMAT v0.2: the track page's second screen
 		menu_repaint();
 

@@ -121,6 +121,7 @@ set(LXR_SOURCES_MIDI
 set(LXR_SOURCES_SEQUENCER
     Src/Soundengine/Sequencer/EuklidGenerator.c
     Src/Soundengine/Sequencer/PatternGen.c
+    Src/Soundengine/Sequencer/rhythm.c
     Src/Soundengine/Sequencer/seq_core.c
     Src/Soundengine/Sequencer/seq_platform.c
     Src/Soundengine/Sequencer/seq_syncq.c

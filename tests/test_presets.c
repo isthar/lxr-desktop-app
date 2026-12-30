@@ -2379,6 +2379,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 	(void)msg; (void)updateOriginalValue; (void)isFloatModulator; (void)v;
 }
 void seq_clearPattern(uint8_t pattern) { (void)pattern; }
+void seq_forgetRhythm(uint8_t pattern) { (void)pattern; }	/* LICHOMAT v0.11 */
 void seq_copyPattern(uint8_t src, uint8_t dst) { (void)src; (void)dst; }
 void seq_copyPatternToBackupBuffer(uint8_t patternNr) { (void)patternNr; }
 void seq_setNextPattern(const uint8_t patNr) { (void)patNr; }

@@ -40,6 +40,8 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames);
 /* the void's side of the reverb stage (atmo.c), all in the audio interrupt */
 /** whether the void needs the reverb in this block */
 uint8_t perfFx_voidActive(void);
+/** LICHOMAT v0.11: and this is its first block: the kit's reverb leaves the bus in it */
+uint8_t perfFx_voidStarts(void);
 /** the mono send of the last block, OUTPUT_DMA_SIZE samples, full scale 32768 */
 const float *perfFx_voidSend(void);
 /** what is left of the FX bus's own way into the reverb: the send carries it with the rest of the mix */

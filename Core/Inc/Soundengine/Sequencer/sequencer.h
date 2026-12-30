@@ -191,6 +191,12 @@ void seq_init();
 //------------------------------------------------------------------------------
 void seq_loadGrooveParams(uint8_t trackNr, uint8_t pattern);	//LICHOMAT v0.2: the track page's second screen
 void seq_setGrooveParam(uint8_t trackNr, uint8_t pattern, uint16_t paramNr, uint8_t value);
+/** LICHOMAT v0.11: a knob of the rhythm page: PAR_RHY_CLAVE, PAR_EUKLID_LENGTH, _STEPS (hits) or
+ * _ROTATION as the menu's value; the track plays it at once and the other three follow */
+void seq_setRhythm(uint8_t trackNr, uint8_t pattern, uint16_t paramNr, uint8_t value);
+/** LICHOMAT v0.11: pattern was loaded: what the rhythm page kept of its tracks is another pattern's */
+void seq_forgetRhythm(uint8_t pattern);
+void seq_forgetTrackRhythm(uint8_t trackNr, uint8_t pattern);
 void seq_rotateTrack(uint8_t trackNr, uint8_t pattern, int8_t dir);	//LICHOMAT v0.2: SHIFT + step 1/2
 void seq_loadStepMicro(uint8_t pattern, uint8_t track, uint8_t step);	//LICHOMAT v0.6: the step page's mic (spec v0.6 6.1)
 void seq_setStepMicro(uint8_t pattern, uint8_t track, uint8_t step, uint8_t value);
@@ -218,6 +224,8 @@ uint8_t seq_undoAll(void);
 void seq_setScatter(uint8_t knob, uint8_t amount);
 void seq_landHold(void);
 void seq_landOff(void);
+/** LICHOMAT v0.11: seqc_nextLine() for the main loop */
+uint32_t seq_nextLine(uint8_t unit, uint8_t least);
 void seq_landAt(uint32_t absStep, uint8_t hole);
 //LICHOMAT v0.3: the step page's slide flag and probability, each keeping the other (plan D23, D26)
 void seq_setStepSlide(uint8_t pattern, uint8_t track, uint8_t step, uint8_t on);

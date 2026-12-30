@@ -67,6 +67,8 @@
 #define MENU_GEN_UND		48
 #define MENU_GEN_SRC		49
 #define MENU_GEN_SHF		50
+#define MENU_CLAVE		51	// LICHOMAT v0.11: the rhythm page
+#define MENU_HITS		52
 
 //-----------------------------------------------------------------
 // Shared texts. Reduce mem usage by pooling common text
@@ -190,6 +192,19 @@ const char genTypeNames[][4] =
 const char genTypeLongNames[][12] =
 {
 	{"off"}, {"hat ghosts"}, {"ghost kick"}, {"percussion"}, {"rare hits"}, {"propagate"},
+};
+// LICHOMAT v0.11: the claves (PAR_RHY_CLAVE), in the order of rhythm.h; --- is the track's own rhythm
+const char claveNames[][4] =
+{
+	{21},		//number of entries
+	{"---"}, {"4x4"}, {"ofb"}, {"bck"}, {"o16"}, {"gal"}, {"rlb"}, {"3o4"}, {"tre"}, {"cin"}, {"s32"},
+	{"s23"}, {"r32"}, {"r23"}, {"bos"}, {"shi"}, {"suk"}, {"gah"}, {"sam"}, {"dem"}, {"hrd"},
+};
+const char claveLongNames[][12] =
+{
+	{"your own"}, {"four floor"}, {"offbeat"}, {"backbeat"}, {"off 16ths"}, {"gallop"}, {"rolling"},
+	{"3 over 4"}, {"tresillo"}, {"cinquillo"}, {"son 3-2"}, {"son 2-3"}, {"rumba 3-2"}, {"rumba 2-3"},
+	{"bossa"}, {"shiko"}, {"soukous"}, {"gahu"}, {"samba"}, {"dembow"}, {"hard groove"},
 };
 const char genUndoNames[][4] =
 {
@@ -598,6 +613,7 @@ const char shortNames[][4]  =
 	{"vtp"}, {"vdp"}, {"sav"},	// LICHOMAT v0.7
 	{"typ"}, {"sty"}, {"den"}, {"lev"}, {"var"}, {"not"}, {"sed"}, {"und"}, {"src"}, {"shf"},	// LICHOMAT v0.8
 	{"dub"}, {"gst"}, {"rol"}, {"wrp"}, {"voi"}, {"drt"}, {"tri"}, {"gap"},	// LICHOMAT v0.9
+	{"clv"}, {"dst"}, {"swg"},	// LICHOMAT v0.11
 
 };
 //-----------------------------------------------------------------
@@ -738,6 +754,7 @@ const char longNames[][16] =
 	{"Vel tpl"}, {"Vel dpth"}, {"Save tpl"},	// LICHOMAT v0.7
 	{"Gen type"}, {"Style"}, {"Density"}, {"Ghost dB"}, {"Variant"}, {"Note ofs"}, {"Seed"}, {"Undo"}, {"Source"}, {"Copy shf"},	// LICHOMAT v0.8
 	{"Dub echo"}, {"Ghosts"}, {"Roll in"}, {"Warp"}, {"Void"}, {"Dirt"}, {"3 over 4"}, {"Gaps"},	// LICHOMAT v0.9
+	{"Clave"}, {"Hits"}, {"Swing"},	// LICHOMAT v0.11
 };
 
 

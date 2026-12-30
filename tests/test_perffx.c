@@ -116,8 +116,10 @@ TEST(PF3_everything_full_stays_in_bounds)
 	}
 	ASSERT_TRUE(late == late);
 	perfFx_drop();
-	noise(5000);
-	perfFx_process(a, b, N);
+	for(int k = 0; k < 2; k++) {		/* one block to go over to the mix, then the mix */
+		noise(5000);
+		perfFx_process(a, b, N);
+	}
 	ASSERT_TRUE(same());
 }
 

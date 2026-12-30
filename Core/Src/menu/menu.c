@@ -299,6 +299,9 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_FX_DIRT, CAT_FX, LONG_FX_DIRT},/*TEXT_FX_DIRT*/
 		{SHORT_SCT_TRI, CAT_PATTERN, LONG_SCT_TRI},/*TEXT_SCT_TRI, LICHOMAT v0.11*/
 		{SHORT_SCT_GAP, CAT_PATTERN, LONG_SCT_GAP},/*TEXT_SCT_GAP*/
+		{SHORT_RHY_CLAVE, CAT_PATTERN, LONG_RHY_CLAVE},/*TEXT_RHY_CLAVE*/
+		{SHORT_RHY_HITS, CAT_PATTERN, LONG_RHY_HITS},/*TEXT_RHY_HITS*/
+		{SHORT_RHY_SWING, CAT_PATTERN, LONG_RHY_SWING},/*TEXT_RHY_SWING*/
 
 
 };
@@ -565,8 +568,8 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_STEP_VOLUME*/ 	DTYPE_0B127,
 	    /*PAR_STEP_PROB*/ 		DTYPE_MENU | (MENU_STEP_PROB<<8),	// LICHOMAT v0.2: 0..100, then the trig conditions
 	    /*PAR_STEP_NOTE*/ 		DTYPE_NOTE_NAME,
-	    /*PAR_EUKLID_LENGTH*/ 	DTYPE_1B16,
-	    /*PAR_EUKLID_STEPS*/ 	DTYPE_1B16,
+	    /*PAR_EUKLID_LENGTH*/ 	DTYPE_1B64,		// LICHOMAT v0.11: the rhythm page
+	    /*PAR_EUKLID_STEPS*/ 	DTYPE_MENU | (MENU_HITS<<8),
 	    /*PAR_EUKLID_ROTATION*/	DTYPE_0B15,
 	    /*PAR_AUTOM_TRACK*/ 	DTYPE_0b1,
 	    /*PAR_P1_DEST*/ 		DTYPE_AUTOM_TARGET,
@@ -646,6 +649,8 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_FX_DIRT*/	DTYPE_0B127,
 		/*PAR_SCT_TRI*/	DTYPE_0B127,	// LICHOMAT v0.11
 		/*PAR_SCT_GAP*/	DTYPE_0B127,
+		/*PAR_RHY_CLAVE*/	DTYPE_MENU | (MENU_CLAVE<<8),	// LICHOMAT v0.11
+		/*PAR_RHY_SWING*/	DTYPE_0B100,
 };
 
 
@@ -1755,6 +1760,11 @@ void menu_repaintGeneric()
 					const char *n = genTypeLongNames[(curParmVal < genTypeNames[0][0]) ? curParmVal : 0];
 					memcpy(&editDisplayBuffer[1][0], n, strlen(n));
 				}
+				else if(menuId == MENU_CLAVE)		// LICHOMAT v0.11: the clave's long name
+				{
+					const char *n = claveLongNames[(curParmVal < claveNames[0][0]) ? curParmVal : 0];
+					memcpy(&editDisplayBuffer[1][0], n, strlen(n));
+				}
 				else if((menuId == MENU_GEN_UND) && (curParmVal == 1))	// LICHOMAT v0.8 (G13)
 				{
 					const char *n = (menu_getViewedPattern() == seq_activePattern) ? "push: undo" : "not playing";
@@ -2846,6 +2856,8 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_GEN_UND: return genUndoNames[0][0];
 	case MENU_GEN_SRC: return PG_TRACKS;
 	case MENU_GEN_SHF: return 2 * PG_SHF_MAX + 1;
+	case MENU_CLAVE: return claveNames[0][0];	// LICHOMAT v0.11
+	case MENU_HITS: return NUM_STEPS + 1;
 
 	default:
 		return 0;
@@ -3020,6 +3032,8 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		break;
 	case MENU_GEN_TYP: p = MENU_NAME(genTypeNames); break;	// LICHOMAT v0.8 (G2): past prp ---, as patternGen_checked()
 	case MENU_GEN_UND: p = MENU_NAME(genUndoNames); break;
+	case MENU_CLAVE: p = MENU_NAME(claveNames); break;	// LICHOMAT v0.11
+	case MENU_HITS:
 	case MENU_GEN_STY:
 	case MENU_GEN_DEN:
 	case MENU_GEN_SED: numtostrpu(buf, curParmVal, ' '); return;
@@ -3601,6 +3615,14 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 }
 
 //-----------------------------------------------------------------
+/** LICHOMAT v0.11: the first screen of the sub-page shown */
+void menu_firstScreen(void)
+{
+	DISABLE_CONV_WARNING
+	menuIndex &= ~MASK_PARAMETER;
+	END_DISABLE_CONV_WARNING
+}
+//-----------------------------------------------------------------
 void menu_resetActiveParameter()
 {
 	uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT;
@@ -3634,8 +3656,9 @@ void menu_switchPage(uint8_t pageNr)
 	led_clearSequencerLeds();
 
 	//LICHOMAT v0.6: the track page's third screen is its sub-page 1; the page opened from there
-	//starts on its first sub-page, as from the track page's first two screens (M15)
-	if((menu_activePage == EUKLID_PAGE) && (pageNr != EUKLID_PAGE) && (menu_getSubPage() != 0))
+	//starts on its first sub-page, as from the track page's first two screens (M15). v0.11: so does the
+	//one opened from the performance page's third screen
+	if(((menu_activePage == EUKLID_PAGE) || (menu_activePage == PERF_PAGE)) && (pageNr != menu_activePage) && (menu_getSubPage() != 0))
 		menu_switchSubPage(0,0);
 
 	switch(pageNr) {
@@ -3866,6 +3889,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_TRACK_TPL_AMT:
 	case PAR_TRACK_VTP:	// LICHOMAT v0.7: the fourth screen
 	case PAR_TRACK_VDP:
+	case PAR_RHY_SWING:	// LICHOMAT v0.11
 		seq_setGrooveParam(menu_getActiveVoice(), menu_getViewedPattern(), paramNr, value);
 		break;
 
@@ -4026,60 +4050,14 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 
 
 
-	case PAR_EUKLID_LENGTH: {
-		// set the length of the currently active track
-		uint8_t length = (uint8_t)(value-1);
-		uint8_t pattern = menu_shownPattern;
-	//	uint8_t msg = (uint8_t)((pattern&0x7) | (length<<3));
-		//select the track nr
+	case PAR_RHY_CLAVE:	// LICHOMAT v0.11: the rhythm page, the selected voice in the shown pattern
+	case PAR_EUKLID_LENGTH:
+	case PAR_EUKLID_STEPS:
+	case PAR_EUKLID_ROTATION:
 		frontPanel_sendData(SEQ_CC,SEQ_SET_ACTIVE_TRACK,menu_getActiveVoice());
-	//	frontPanel_sendData(SEQ_CC,SEQ_EUKLID_LENGTH,msg);
-
-		//uint8_t length 	= cortex_midiMsg.data2 >> 3;
-		//length += 1;
-		euklid_setLength(menu_getActiveVoice(), length+1);
-
-
-		uint8_t steps = (uint8_t)(activeParameters[PAR_EUKLID_STEPS]); // max 16
-		//uint8_t pattern = menu_shownPattern; //max 7
-		//msg = (uint8_t)((pattern&0x7) | (steps<<3));
-		//frontPanel_sendData(SEQ_CC,SEQ_EUKLID_STEPS,msg);
-
-		euklid_setSteps(menu_getActiveVoice(),steps,pattern);
+		seq_setRhythm(menu_getActiveVoice(), menu_getViewedPattern(), paramNr, value);
 		led_updateSeqLeds();
-	}
-	break;
-
-	case PAR_EUKLID_STEPS:	{
-		uint8_t steps =(uint8_t)( value);
-		uint8_t pattern = menu_shownPattern;
-		//uint8_t msg =(uint8_t)( (pattern&0x7) | (steps<<3));
-
-		//select the track nr
-		frontPanel_sendData(SEQ_CC,SEQ_SET_ACTIVE_TRACK,menu_getActiveVoice());
-
-
-		//activeParameters[PAR_EUKLID_STEPS] = frontParser_midiMsg.data2;
-		//							menu_repaint();
-		//frontPanel_sendData(SEQ_CC,SEQ_EUKLID_STEPS,msg);
-		euklid_setSteps(menu_getActiveVoice(),steps,pattern);
-		led_updateSeqLeds();
-	}
-	break;
-	case PAR_EUKLID_ROTATION:	{
-		uint8_t rotation =(uint8_t)(value);
-		uint8_t pattern = menu_shownPattern;
-		//uint8_t msg =(uint8_t)( (pattern&0x7) | (rotation<<3));
-
-		//select the track nr
-		frontPanel_sendData(SEQ_CC,SEQ_SET_ACTIVE_TRACK,menu_getActiveVoice());
-
-		//frontPanel_sendData(SEQ_CC,SEQ_EUKLID_ROTATION,msg);
-		euklid_setRotation(menu_getActiveVoice(),rotation,pattern);
-		//frontParser_updateTrackLeds(frontParser_activeTrack, pattern);
-		led_updateSeqLeds();
-	}
-	break;
+		break;
 /*
 	case PAR_PATTERN_BEAT:
 		frontPanel_sendData(SEQ_CC,SEQ_SET_PAT_BEAT,value);

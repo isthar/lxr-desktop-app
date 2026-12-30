@@ -183,6 +183,9 @@ seqc_add_test(test_dynamics  IDS vel_scale vel_templates own_templates EXTRA que
 # LICHOMAT v0.8 (plan v0.8 Tasks 2-3, G15): the pattern generator, plain C11, against the
 # prototype's golden vectors, tools/gen/vectors.json, turned into a C header here
 set(PGEN_SOURCE ${LXR_ROOT}/Core/Src/Soundengine/Sequencer/PatternGen.c)
+# LICHOMAT v0.11: the rhythm page's claves and spreads
+set(RHYTHM_SOURCE ${LXR_ROOT}/Core/Src/Soundengine/Sequencer/rhythm.c)
+seqc_add_test(test_rhythm IDS RH1 RH2 RH3 RH4 RH5 RH6 RH7 RH8 EXTRA ${RHYTHM_SOURCE})
 set(PGEN_VECTORS ${LXR_ROOT}/tools/gen/vectors.json)
 if(NOT EXISTS "${PGEN_VECTORS}")
     message(FATAL_ERROR "${PGEN_VECTORS} is missing: the pattern generator's tests need it")
@@ -246,7 +249,7 @@ if(TARGET test_perfhome)
     target_include_directories(test_perfhome SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
     # the test's own, beside those of the core every test links
     target_compile_definitions(test_perfhome PRIVATE seqc_currentBpm=test_currentBpm
-        seqc_landings=test_landings seqc_nextLine=test_nextLine)
+        seqc_landings=test_landings)
 endif()
 
 seqc_add_test(test_usbtx     IDS usbtx EXTRA ${LXR_ROOT}/Core/Src/Soundengine/USB/usb_midiTx.c)  # E2.8  USB MIDI out packets and ring
@@ -271,7 +274,7 @@ endif()
 # is forced into sequencer.c: its probability draw, SEQ_RANDOM(), becomes the
 # test's seqTest_random() (stage 1b F5). LICHOMAT v0.8 (plan v0.8 Task 4): with the pattern
 # generator, PatternGen.c, which keeps its warnings (-w is sequencer.c's only).
-seqc_add_test(test_sequencer IDS sequencer record_micro own_capture gen_glue EXTRA ${LXR_ROOT}/Core/Src/Soundengine/Sequencer/sequencer.c ${PGEN_SOURCE})  # E4.6  song page position, automation step; stage 1b F5 SEQ_RANDOM(); v0.8 Task 4 the generator's glue
+seqc_add_test(test_sequencer IDS sequencer record_micro own_capture gen_glue rhythm_glue EXTRA ${LXR_ROOT}/Core/Src/Soundengine/Sequencer/sequencer.c ${PGEN_SOURCE} ${RHYTHM_SOURCE})  # E4.6  song page position, automation step; stage 1b F5 SEQ_RANDOM(); v0.8 Task 4 the generator's glue
 if(TARGET test_sequencer)
     target_include_directories(test_sequencer BEFORE PRIVATE stubs)
     target_include_directories(test_sequencer SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
@@ -349,11 +352,18 @@ if(TARGET test_fxsync)
     target_compile_definitions(test_fxsync PRIVATE _DEFAULT_SOURCE)	# M_PI, as test_atmo
 endif()
 # LICHOMAT v0.10: the macro effects of the PLAY screen
-seqc_add_test(test_perffx    IDS PF1 PF2 PF3 PF4 PF5 PF6 PF7 PF8 PF9 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c)
+seqc_add_test(test_perffx    IDS PF1 PF2 PF3 PF4 PF5 PF6 PF7 PF8 PF9 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/DjFilter.c)
 if(TARGET test_perffx)
     target_include_directories(test_perffx BEFORE PRIVATE stubs)
     target_include_directories(test_perffx SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
     target_compile_definitions(test_perffx PRIVATE _DEFAULT_SOURCE)
+endif()
+# LICHOMAT v0.11: the void with the kit's reverb and the DJ filter, all of them the real ones
+seqc_add_test(test_void      IDS VO1 VO2 VO3 VO4 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/atmo.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/DjFilter.c ${ATMO_REVERB_SOURCES} ${ATMO_DSP_SOURCES})
+if(TARGET test_void)
+    target_include_directories(test_void BEFORE PRIVATE stubs)
+    target_include_directories(test_void SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
+    target_compile_definitions(test_void PRIVATE _DEFAULT_SOURCE)	# M_PI, as test_atmo
 endif()
 # LICHOMAT v0.4 (plan A3): the preset manager calls the kit block's defaults and checks in
 # atmo.c, which brings the reverb with it; built without warnings as presetManager.c is.

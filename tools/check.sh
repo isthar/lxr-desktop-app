@@ -66,7 +66,8 @@ if cmake --preset release -DARM_TOOLCHAIN_DIR="$ARM_TOOLCHAIN_DIR" -S "$ROOT" >>
   # LICHOMAT v0.6 (plan v0.6 V6-2, spec M24): + 15488 B "E6.2/E6.4 pattern timing" (the fine
   # nibbles 14336, the templates 896, the backup buffer 238, two parameters), sum 471032
   # LICHOMAT v0.10: + 26416 B, the macro effects' echo line (24576) and state; RAM's own limit holds
-  arm-none-eabi-size -A "$B/LXR_V2_STM32F765.elf" | awk -v maxsum=497448 -v maxdtcm=107900 -v maxram=389120 '
+  # LICHOMAT v0.11: + 1120 B of DTCM, the rhythm page's view of the tracks and the steps it lifted
+  arm-none-eabi-size -A "$B/LXR_V2_STM32F765.elf" | awk -v maxsum=498568 -v maxdtcm=109020 -v maxram=389120 '
     $1==".dtcm"||$1==".dtcmz"{dtcm+=$2} $1==".data"||$1==".bss"||$1=="._user_heap"{ram+=$2}
     END{ok = (dtcm+ram <= maxsum && dtcm <= maxdtcm && ram <= maxram)
         printf "budget: DTCM+RAM %d/%d B, DTCM %d/%d B, RAM %d/%d B %s\n", dtcm+ram, maxsum, dtcm, maxdtcm, ram, maxram, ok ? "OK" : "OVER"

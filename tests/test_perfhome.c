@@ -50,7 +50,7 @@ void seq_landOff(void) { offs++; landStep = 0; }
 void seq_landAt(uint32_t absStep, uint8_t hole) { landStep = absStep; landHole = hole; }
 float seqc_currentBpm(void) { return 120.f; }
 uint8_t seqc_landings(void) { return landings; }
-uint32_t seqc_nextLine(uint8_t unit, uint8_t least) { return (now + least + unit - 1u) / unit * unit; }
+uint32_t seq_nextLine(uint8_t unit, uint8_t least) { return (now + least + unit - 1u) / unit * unit; }
 
 static const struct { uint16_t par; uint8_t home; } knob[] = {
 	{ PAR_DJ_FILTER, 64 }, { PAR_FX_DUB, 0 }, { PAR_FX_VOID, 0 }, { PAR_FX_DIRT, 0 }, { PAR_FX_WARP, PERFFX_WARP_OFF },

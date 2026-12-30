@@ -20,6 +20,8 @@
 /* plan A7: atmo.c is linked now and defines REVERB_RAM; the stand-ins of what it uses outside
  * the reverb files */
 void djFilter_set(uint8_t pos, uint8_t reso) { (void)pos; (void)reso; }
+void djFilter_kit(float *l, float *r, uint32_t frames, uint8_t fromRest) { (void)l; (void)r; (void)frames; (void)fromRest; }	/* LICHOMAT v0.11 */
+void djFilter_kitEnd(uint8_t pair, float gain) { (void)pair; (void)gain; }
 uint8_t fxBus_delaySync;
 uint8_t activeParameters[NUM_PARAMS];
 

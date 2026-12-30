@@ -465,15 +465,17 @@ const Page menuPages[NUM_PAGES][NUM_SUB_PAGES] =
 	/* shown when in 'mute mode' and the seq edit button is pressed. button toggles between modes*/
 	{
 		{
-			TEXT_PAT_LENGTH,	TEXT_NUM_STEPS,	TEXT_ROTATION,	TEXT_X_FADE,	TEXT_TRACK_TEMPO,	TEXT_HUMAN_TIME,	TEXT_HUMAN_VOL,	TEXT_TRACK_DELAY,
-			PAR_EUKLID_LENGTH,	PAR_EUKLID_STEPS,	PAR_EUKLID_ROTATION,	PAR_MORPH,		PAR_TRACK_TEMPO, PAR_HUMAN_TIME,	PAR_HUMAN_VOL,	PAR_TRACK_DELAY
+			// LICHOMAT v0.11: a voice's rhythm: a clave, its length, or hits spread over it, and the swing;
+			// then the wobble and the rotation
+			TEXT_RHY_CLAVE,	TEXT_PAT_LENGTH,	TEXT_RHY_HITS,	TEXT_RHY_SWING,	TEXT_HUMAN_TIME,	TEXT_HUMAN_VOL,	TEXT_TRACK_DELAY,	TEXT_ROTATION,
+			PAR_RHY_CLAVE,	PAR_EUKLID_LENGTH,	PAR_EUKLID_STEPS,	PAR_RHY_SWING,	PAR_HUMAN_TIME,	PAR_HUMAN_VOL,	PAR_TRACK_DELAY,	PAR_EUKLID_ROTATION
 		},
-		// LICHOMAT v0.6: the third screen, the groove template (spec v0.6 M15); v0.7: the fourth
-		// screen, the velocity template and the own template's save slot (plan v0.7 V7-16); v0.8: the
-		// last slot a skip, so the encoder goes on to the generator (plan v0.8 G3)
+		// LICHOMAT v0.6: the third screen, the groove template (spec v0.6 M15), v0.11: with the track's
+		// tempo; v0.7: the fourth screen, the velocity template and the own template's save slot (plan
+		// v0.7 V7-16); v0.8: the last slot a skip, so the encoder goes on to the generator (plan v0.8 G3)
 		{
-			TEXT_TRACK_TPL,	TEXT_TRACK_TPL_AMT,	TEXT_SKIP,	TEXT_SKIP,	TEXT_TRACK_VTP,	TEXT_TRACK_VDP,	TEXT_TPL_SAVE,	TEXT_SKIP,
-			PAR_TRACK_TPL,	PAR_TRACK_TPL_AMT,	PAR_NONE,	PAR_NONE,	PAR_TRACK_VTP,	PAR_TRACK_VDP,	PAR_TRACK_TPL_SAVE,	PAR_NONE
+			TEXT_TRACK_TPL,	TEXT_TRACK_TPL_AMT,	TEXT_TRACK_TEMPO,	TEXT_SKIP,	TEXT_TRACK_VTP,	TEXT_TRACK_VDP,	TEXT_TPL_SAVE,	TEXT_SKIP,
+			PAR_TRACK_TPL,	PAR_TRACK_TPL_AMT,	PAR_TRACK_TEMPO,	PAR_NONE,	PAR_TRACK_VTP,	PAR_TRACK_VDP,	PAR_TRACK_TPL_SAVE,	PAR_NONE
 		},
 		// LICHOMAT v0.8: the pattern generator's three screens (spec E10.2 §3, plan v0.8 G3)
 		{

@@ -49,6 +49,7 @@ static uint8_t lastSubPage;		/* LICHOMAT v0.4: menu_switchSubPage(), read back b
 static uint8_t blinking[256];		/* led_setBlinkLed() per LED number */
 static int armCalls;			/* ARM_AUTOMATION_STEP sent with the arm bit */
 static uint8_t armedStep;		/* the step of the last one */
+static uint8_t armedNow;		/* and it has not been disarmed */
 
 //------------------------------------------------------------------------------
 // Firmware state that buttonHandler.c reads and writes
@@ -98,7 +99,8 @@ void seq_setSongModeEnabled(uint8_t onOff) { (void)onOff; }
 PatternSet *get_seq_patternSet_p(void) { return &seq_patternSet; }
 
 void menu_switchPage(uint8_t pageNr) { menu_activePage = pageNr; }
-void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle) { (void)toggle; lastSubPage = subPageNr; switchSubPageCalls++; }
+static uint8_t lastToggle;
+void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle) { lastToggle = toggle; lastSubPage = subPageNr; switchSubPageCalls++; }
 uint8_t menu_getSubPage(void) { return lastSubPage; }
 uint8_t menu_getActivePage(void) { return menu_activePage; }
 uint8_t menu_getActiveVoice(void) { return menu_activeVoice; }
@@ -107,7 +109,12 @@ uint8_t menu_getViewedPattern(void) { return 0; }
 void menu_setShownPattern(uint8_t patternNr) { (void)patternNr; }
 void menu_setLoadSaveCategory(uint8_t cat) { (void)cat; }
 void menu_parseGlobalParam(uint16_t paramNr, uint8_t value) { (void)paramNr; (void)value; }
-void menu_repaint(void) {}
+static int repaintCalls;
+void menu_repaint(void) { repaintCalls++; }
+static int firstScreenCalls;		/* LICHOMAT v0.11 */
+void menu_firstScreen(void) { firstScreenCalls++; }
+static int forgetCalls;
+void seq_forgetTrackRhythm(uint8_t trackNr, uint8_t pattern) { (void)trackNr; (void)pattern; forgetCalls++; }
 void menu_repaintAll(void) {}
 void menu_resetActiveParameter(void) {}
 
@@ -141,6 +148,8 @@ void frontPanel_sendData(uint8_t status, uint8_t data1, uint8_t data2)
 		rollCalls++;
 		lastRoll = data2;
 	}
+	if (status == ARM_AUTOMATION_STEP)
+		armedNow = (data2 & 0x40) != 0;
 	if (status == ARM_AUTOMATION_STEP && (data2 & 0x40)) {	/* buttonHandler.c ARM_AUTOMATION */
 		armCalls++;
 		armedStep = data1;
@@ -283,6 +292,129 @@ TEST(buttons_voice_mode_after_the_global_menu)
 	press(BUT_SEQ5);
 	ASSERT_EQ(toggleMainStepCalls, 2);
 	ASSERT_EQ(setTrackLengthCalls, 0);
+}
+
+TEST(buttons_the_selected_voice_again_is_its_rhythm)
+{
+	reset();
+	press(BUT_VOICE_3);
+	ASSERT_EQ(menu_activePage, 2);
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_VOICE);
+	press(BUT_VOICE_3);			/* the rhythm of voice 3 */
+	ASSERT_EQ(menu_activePage, EUKLID_PAGE);
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_PAT_GEN);
+	ASSERT_EQ(menu_activeVoice, 2);
+	press(BUT_VOICE_5);			/* another voice: its rhythm */
+	ASSERT_EQ(menu_activePage, EUKLID_PAGE);
+	ASSERT_EQ(menu_activeVoice, 4);
+	press(BUT_VOICE_5);			/* and its sound */
+	ASSERT_EQ(menu_activePage, 4);
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_VOICE);
+	pressWith(BUT_SHIFT, BUT_VOICE_5);	/* SHIFT still mutes */
+	ASSERT_EQ(menu_activePage, 4);
+	press(BUT_MODE1);			/* the step page: the voice button goes back to the sound */
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_STEP);
+	press(BUT_VOICE_5);
+	ASSERT_EQ(menu_activePage, 4);
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_VOICE);
+}
+
+TEST(buttons_a_step_is_a_hit_only_if_it_was_pressed_as_one)
+{
+	reset();
+	press(BUT_VOICE_3);
+	press(BUT_VOICE_3);
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_PAT_GEN);
+	press(BUT_SEQ5);			/* the rhythm page: a hit by hand */
+	ASSERT_EQ(toggleMainStepCalls, 1);
+	down(BUT_SHIFT);			/* SHIFT + step 1 rotates; SHIFT goes up first */
+	down(BUT_SEQ1);
+	up(BUT_SHIFT);
+	up(BUT_SEQ1);
+	ASSERT_EQ(toggleMainStepCalls, 1);
+	press(BUT_VOICE_3);			/* on the sound page the same */
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_VOICE);
+	down(BUT_SHIFT);
+	down(BUT_SEQ1);
+	up(BUT_SHIFT);
+	up(BUT_SEQ1);
+	ASSERT_EQ(toggleMainStepCalls, 1);
+	down(BUT_SEQ5);				/* held until its automation is armed, then the rhythm page */
+	systick_ticks += 10000;
+	buttonHandler_tick();
+	ASSERT_TRUE(armedNow);
+	press(BUT_VOICE_3);
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_PAT_GEN);
+	up(BUT_SEQ5);
+	ASSERT_EQ(toggleMainStepCalls, 1);
+	ASSERT_TRUE(!armedNow);
+	press(BUT_SEQ5);
+	ASSERT_EQ(toggleMainStepCalls, 2);
+	/* pressed on PLAY, up on the sound page: no hit, and its roll ends */
+	press(BUT_MODE2);
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_PERF);
+	down(BUT_SEQ5);
+	ASSERT_EQ(lastRoll, 0x14);
+	press(BUT_MODE1);
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_VOICE);
+	up(BUT_SEQ5);
+	ASSERT_EQ(toggleMainStepCalls, 2);
+	ASSERT_EQ(lastRoll, 0x04);
+}
+
+TEST(buttons_a_step_that_is_up_ends_its_automation_on_any_page)
+{
+	reset();
+	down(BUT_SEQ5);				/* tapped while the page changes: nothing is armed later */
+	press(BUT_MODE2);
+	up(BUT_SEQ5);
+	systick_ticks += 10000;
+	buttonHandler_tick();
+	ASSERT_EQ(armCalls, 0);
+	press(BUT_MODE1);
+	down(BUT_SEQ5);				/* armed, and up on PLAY; armed, and up under SHIFT */
+	systick_ticks += 10000;
+	buttonHandler_tick();
+	ASSERT_TRUE(armedNow);
+	press(BUT_MODE2);
+	up(BUT_SEQ5);
+	ASSERT_TRUE(!armedNow);
+	press(BUT_MODE1);
+	down(BUT_SEQ5);
+	systick_ticks += 10000;
+	buttonHandler_tick();
+	down(BUT_SHIFT);
+	up(BUT_SEQ5);
+	up(BUT_SHIFT);
+	ASSERT_TRUE(!armedNow);
+	ASSERT_EQ(toggleMainStepCalls, 0);
+}
+
+TEST(buttons_a_select_button_from_play)
+{
+	reset();
+	press(BUT_VOICE_3);
+	press(BUT_MODE2);
+	ASSERT_EQ(menu_activePage, PERF_PAGE);
+	firstScreenCalls = 0;
+	press(BUT_SELECT1);			/* the sound page, its first screen */
+	ASSERT_EQ(menu_activePage, 2);
+	ASSERT_EQ(lastToggle, 0);
+	ASSERT_EQ(firstScreenCalls, 1);
+	press(BUT_SELECT1);			/* again: the other screen */
+	ASSERT_EQ(lastToggle, 1);
+	press(BUT_VOICE_3);			/* the selected voice again: its rhythm, from here too */
+	ASSERT_EQ(menu_activePage, EUKLID_PAGE);
+	ASSERT_EQ(buttonHandler_getMode(), SELECT_MODE_PAT_GEN);
+	repaintCalls = 0;
+	pressWith(BUT_SHIFT, BUT_SEQ2);		/* the page shows what SHIFT did to the track */
+	ASSERT_TRUE(repaintCalls >= 1);
+	repaintCalls = 0;
+	pressWith(BUT_SHIFT, BUT_PAGE_UP);
+	ASSERT_TRUE(repaintCalls >= 1);
+	forgetCalls = 0;
+	pressWith(BUT_COPY, BUT_PAGE_UP);	/* a copied bar is the track's own */
+	ASSERT_EQ(forgetCalls, 1);
 }
 
 TEST(buttons_load_or_save_with_step_12_does_nothing)

@@ -1019,6 +1019,7 @@ def V02_ui(t):
     log = t.path('p.log')
     script = t.script('0ms press voice2\n+100ms param track_tempo=4\n+100ms down shift\n+20ms press mode2\n'
                       '+100ms up shift\n+200ms mark euklid\n+100ms encoder +4\n+200ms mark track\n'
+                      '+100ms encoder +6\n+200ms mark tempo\n'
                       # NRPN 134 (PAR_TRACK_TEMPO - 128) = 50 on DIN: the front's NRPN parser sets the
                       # shown value to 50, past the 11 tempo names (display only, as in fw 1.7)
                       '+100ms din B0 63 01 B0 62 06 B0 06 32\n+300ms mark nrpn\n'
@@ -1026,15 +1027,17 @@ def V02_ui(t):
                       '+200ms param active_step=0\n+100ms param step_prob=101\n'
                       # the edit path does not repaint; asking for the step's data again does
                       # (FRONT_SEQ_REQUEST_STEP_PARAMS sends the stored 101 back, frontPanelParser.c SEQ_PROB)
-                      '+100ms param active_step=0\n+300ms mark prob\n')
-    t.render(seed, ['--no-start', '--seconds', '3', '--panel-log', log, '--events', script])
+                      '+100ms param active_step=0\n+100ms encoder -4\n+300ms mark prob\n')
+    t.render(seed, ['--no-start', '--seconds', '4', '--panel-log', log, '--events', script])
     rows = {x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)}
-    check(re.match(r'LEN.stp.rot.mrp', rows['euklid'][0]), 'the Euklid page: %r' % rows['euklid'])
-    # the second screen: voice 2 at x3/4, no humanize, no delay
-    check(re.match(r'TMP.hmt.hmv.dly', rows['track'][0]) and re.match(r'3/4.  0.  0.  0', rows['track'][1]),
-          'the track settings of voice 2: %r' % rows['track'])
-    check(re.match(r' x4.  0.  0.  0', rows['nrpn'][1]), 'tmp 50 by NRPN, not shown as the last name: %r' % rows['nrpn'])
-    check(re.match(r' x1.  0.  0.  0', rows['voice1'][1]), 'the track settings of voice 1: %r' % rows['voice1'])
+    check(re.match(r'CLV.len.dst.swg', rows['euklid'][0]), 'the rhythm page: %r' % rows['euklid'])
+    # the second screen: no humanize, no delay, no rotation; the third: voice 2 at x3/4
+    check(re.match(r'HMT.hmv.dly.rot', rows['track'][0]) and re.match(r'  0.  0.  0.  0', rows['track'][1]),
+          'the wobble of voice 2: %r' % rows['track'])
+    check(re.match(r'tpl.amt.TMP', rows['tempo'][0]) and re.match(r'off.100.3/4', rows['tempo'][1]),
+          'the track settings of voice 2: %r' % rows['tempo'])
+    check(re.match(r'off.100. x4', rows['nrpn'][1]), 'tmp 50 by NRPN, not shown as the last name: %r' % rows['nrpn'])
+    check(re.match(r'off.100. x1', rows['voice1'][1]), 'the track settings of voice 1: %r' % rows['voice1'])
     check('1:2' in rows['prob'][1], 'the step page shows %r, not the condition 1:2' % rows['prob'])
     no_copies_left()
 
@@ -1417,15 +1420,15 @@ def V06_ui(t):
     t.render(seed, ['--no-start', '--seconds', '6', '--param', 'rec_quant=1', '--panel-log', log,
                     '--events', script])
     rows = {x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)}
-    check(re.match(r'LEN.stp.rot.mrp>', rows['euklid'][0]), 'the first screen, sign >: %r' % rows['euklid'])
-    check(re.match(r'TMP.hmt.hmv.dly\*', rows['track'][0]), 'the second screen, sign *: %r' % rows['track'])
-    check(re.match(r'TPL.amt.{8}\*', rows['tpl'][0]) and re.match(r'lyb.150', rows['tpl'][1]),
+    check(re.match(r'CLV.len.dst.swg>', rows['euklid'][0]), 'the first screen, sign >: %r' % rows['euklid'])
+    check(re.match(r'HMT.hmv.dly.rot\*', rows['track'][0]), 'the second screen, sign *: %r' % rows['track'])
+    check(re.match(r'TPL.amt.tmp.{4}\*', rows['tpl'][0]) and re.match(r'lyb.150', rows['tpl'][1]),
           'tpl, sign * (a fourth screen follows, v0.7): %r' % rows['tpl'])
     check(rows['tpledit'][1].startswith('lay bar'), 'edit mode on tpl 3: %r' % rows['tpledit'])
     check(re.match(r'tpl.AMT', rows['amt'][0]), 'amt: %r' % rows['amt'])
-    check(re.match(r'tmp.hmt.hmv.DLY', rows['back'][0]), 'back to dly: %r' % rows['back'])
+    check(re.match(r'hmt.hmv.dly.ROT', rows['back'][0]), 'back to rot: %r' % rows['back'])
     check(re.match(r'COA.fin.wav.pwm>', rows['voice'][0]), 'the voice page from tpl: %r' % rows['voice'])
-    for m, want in (('c1', r'LEN.stp'), ('c2', r'TMP.hmt'), ('c3', r'TPL.amt'), ('c4', r'VTP.vdp.sav'),
+    for m, want in (('c1', r'CLV.len'), ('c2', r'HMT.hmv'), ('c3', r'TPL.amt'), ('c4', r'VTP.vdp.sav'),
                     ('c5', r'TYP.sty.den.lev')):
         check(re.match(want, rows[m][0]), 'SHIFT + mode2, %s: %r' % (m, rows[m]))
     check(re.search(r'rqn', rows['rec'][0], re.I) and re.search(r'on', rows['rec'][1]), 'rec: %r' % rows['rec'])
@@ -1433,7 +1436,7 @@ def V06_ui(t):
     # FRONT_SEQ_REQUEST_STEP_PARAMS), its ms in edit mode at 120 BPM (+76 ticks: 98.96 ms), and
     # refreshed by shf: +6 to +7 keeps the fine part +4, 88 clamped to +84
     log = t.path('panel2.log')
-    script = t.script('0ms press voice1\n+300ms press mode1\n+200ms param active_step=2\n'
+    script = t.script('0ms press mode1\n+200ms param active_step=2\n'
                       '+100ms param step_micro=160\n+100ms param active_step=0\n+300ms mark step0\n'
                       '+100ms param active_step=2\n+300ms mark step2\n'
                       '+100ms encoder +2\n+100ms push\n+300ms mark micedit\n+100ms push\n'
@@ -1457,16 +1460,16 @@ def V07_ui(t):
     seed, log, keep = t.seed(), t.path('panel.log'), t.path('K')
     mode2 = '+100ms down shift\n+20ms press mode2\n+100ms up shift\n'
     script = t.script('0ms press voice2\n+100ms param track_vtp=1\n+100ms param track_vdp=50\n'
-                      + mode2 + '+200ms encoder +8\n+200ms mark tpl\n+100ms encoder +1\n+100ms encoder +1\n'
+                      + mode2 + '+200ms encoder +8\n+200ms mark tpl\n+100ms encoder +1\n+100ms encoder +2\n'
                       '+200ms mark vtp\n+100ms push\n+200ms mark vtpedit\n+100ms push\n+150ms encoder +2\n'
                       '+200ms mark sav\n+100ms push\n+150ms encoder +2\n+200ms mark savedit\n+100ms encoder -2\n'
                       '+100ms push\n+200ms mark savoff\n+100ms param track_tpl_save=2\n+100ms encoder -1\n'
-                      '+100ms encoder +1\n+200ms mark sav2\n+100ms encoder -3\n'
+                      '+100ms encoder +1\n+200ms mark sav2\n+100ms encoder -4\n'
                       '+200ms mark back\n+100ms down shift\n+20ms press copy\n+150ms encoder +9\n+200ms mark clear\n'
                       '+100ms up shift\n+200ms mark gone\n+300ms save-project 0\n')
     t.render(seed, ['--no-start', '--seconds', '6', '--panel-log', log, '--keep-card', keep, '--events', script])
     rows = {x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)}
-    check(re.match(r'TPL.amt.{8}\*', rows['tpl'][0]), 'the third screen, sign *: %r' % rows['tpl'])
+    check(re.match(r'TPL.amt.tmp.{4}\*', rows['tpl'][0]), 'the third screen, sign *: %r' % rows['tpl'])
     check(re.match(r'VTP.vdp.sav.{4}\*', rows['vtp'][0]) and re.match(r'of8. 50.---', rows['vtp'][1]),
           'the fourth screen, sign * (the generator follows, v0.8): %r' % rows['vtp'])
     check(rows['vtpedit'][1].startswith('offbeat 8th'), 'edit mode on vtp 1: %r' % rows['vtpedit'])
@@ -1490,9 +1493,9 @@ def V07_ui(t):
     # sav reads --- again. With TMP/USERTPL.LCH a directory (--as-booted copies TMP) the write is
     # refused (FR_DENIED) and the LCD shows it (the mark comes at the end of menu_showSdError()'s
     # HAL_Delay())
-    sav = ('0ms press voice1\n+100ms param track_tpl=11\n+100ms param track_vtp=8\n+100ms down shift\n'
+    sav = ('0ms param track_tpl=11\n+100ms param track_vtp=8\n+100ms down shift\n'
            '+20ms press mode2\n+100ms up shift\n+200ms encoder +8\n+200ms mark tplus\n+100ms push\n'
-           '+200ms mark tplusedit\n+100ms push\n+150ms encoder +2\n+200ms mark vtpus\n+100ms push\n'
+           '+200ms mark tplusedit\n+100ms push\n+150ms encoder +3\n+200ms mark vtpus\n+100ms push\n'
            '+200ms mark vtpusedit\n+100ms push\n+150ms encoder +2\n+200ms mark sav\n+100ms push\n'
            '+150ms encoder +1\n+200ms mark savus1\n+100ms push\n+300ms mark saved\n')
     own = card_copy(t, seed, 'own')
@@ -1522,7 +1525,7 @@ def V07_ui(t):
     # the clear page's micro on the track the step page shows (V7-14, group B's reviews): shf and mic
     # read 0 at once, not only after the step is selected again
     log = t.path('panel4.log')
-    script = t.script('0ms press voice1\n+300ms press mode1\n+200ms param active_step=2\n'
+    script = t.script('0ms press mode1\n+200ms param active_step=2\n'
                       '+100ms param step_micro=160\n+100ms param active_step=0\n+100ms param active_step=2\n'
                       '+300ms mark step2\n+100ms down shift\n+20ms press copy\n+150ms encoder +9\n'
                       '+200ms mark clear\n+100ms push\n+100ms up shift\n+300ms mark cleared\n')
@@ -1546,7 +1549,7 @@ def V07_ui(t):
                       '+100ms press step4\n+200ms press mode1\n+100ms press voice3\n+100ms press step1\n'
                       '+100ms press step3\n+100ms param active_step=0\n+100ms param step_micro=114\n'
                       '+100ms param active_step=2\n+100ms param step_micro=64\n+100ms down shift\n'
-                      '+20ms press mode2\n+100ms up shift\n+200ms encoder +12\n+200ms mark sav\n+100ms push\n'
+                      '+20ms press mode2\n+100ms up shift\n+200ms encoder +13\n+200ms mark sav\n+100ms push\n'
                       '+150ms encoder +2\n+100ms encoder -2\n+200ms mark savdash\n+100ms encoder +13\n'
                       '+200ms mark savus4\n+100ms push\n+300ms mark saved\n+100ms down shift\n+20ms press copy\n'
                       '+150ms encoder +9\n+200ms mark clear\n+100ms push\n+100ms up shift\n+300ms save-project 0\n')
@@ -1579,8 +1582,8 @@ def V07_screensaver(t):
     # captured and /tmp gets no USERTPL.LCH. A 125 s render, its own case so that V07_ui stays fast.
     # v0.8 (quality review of group C): sav acts from edit mode only, so it is armed there
     seed, log, keep = t.seed(), t.path('panel.log'), t.path('K')
-    script = t.script('0ms press voice1\n+100ms down shift\n+20ms press mode2\n+100ms up shift\n'
-                      '+200ms encoder +12\n+200ms mark sav\n+100ms push\n+150ms encoder +1\n'
+    script = t.script('0ms down shift\n+20ms press mode2\n+100ms up shift\n'
+                      '+200ms encoder +13\n+200ms mark sav\n+100ms push\n+150ms encoder +1\n'
                       '+250ms mark sav1\n+122s mark ss\n+100ms push\n+1000ms mark woke\n')
     t.render(seed, ['--no-start', '--seconds', '125', '--param', 'screensaver_on_off=1', '--panel-log', log,
                     '--keep-card', keep, '--events', script])
@@ -1611,7 +1614,7 @@ def V08_ui(t):
     # switched on stays on
     seed, log, keep = t.seed(), t.path('panel.log'), t.path('K')
     mode2 = '+100ms down shift\n+20ms press mode2\n+100ms up shift\n'
-    script = t.script('0ms press voice7\n' + mode2 + '+200ms encoder +12\n+200ms mark sav\n'
+    script = t.script('0ms press voice7\n' + mode2 + '+200ms encoder +13\n+200ms mark sav\n'
                       '+100ms encoder +1\n+200ms mark typ\n+100ms push\n+150ms encoder +1\n+200ms mark hatedit\n'
                       '+100ms push\n+200ms mark hat\n+150ms encoder +4\n+200ms mark scr2\n+100ms encoder +4\n'
                       '+200ms mark src\n+100ms encoder +5\n+200ms mark end\n+300ms save-project 0\n')
@@ -1649,13 +1652,13 @@ def V08_ui(t):
           % (s0[8 + n], k0[8 + n], k0[9 + n], s0[9 + n]))
     log, keep = t.path('panel2.log'), t.path('K2')
     script = t.script('0ms press voice6\n' + ''.join(mode2 + '+200ms mark c%d\n' % k for k in range(1, 9))
-                      + '+200ms encoder +13\n+200ms mark typ\n+100ms push\n+150ms encoder +1\n+100ms push\n'
+                      + '+200ms encoder +14\n+200ms mark typ\n+100ms push\n+150ms encoder +1\n+100ms push\n'
                       '+150ms encoder +7\n+200ms mark und\n+100ms push\n+150ms encoder +1\n+200ms mark undedit\n'
                       '+100ms push\n+300ms mark undone\n+300ms save-project 0\n')
     t.render(seed, ['--no-start', '--seconds', '7', '--panel-log', log, '--keep-card', keep, '--events', script])
     rows = {x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)}
-    for m, want in (('c1', r'LEN.stp'), ('c2', r'TMP.hmt'), ('c3', r'TPL.amt'), ('c4', r'VTP.vdp.sav'),
-                    ('c5', r'TYP.sty.den.lev'), ('c6', r'VAR.not.sed.und'), ('c7', r'SRC.shf'), ('c8', r'LEN.stp')):
+    for m, want in (('c1', r'CLV.len'), ('c2', r'HMT.hmv'), ('c3', r'TPL.amt'), ('c4', r'VTP.vdp.sav'),
+                    ('c5', r'TYP.sty.den.lev'), ('c6', r'VAR.not.sed.und'), ('c7', r'SRC.shf'), ('c8', r'CLV.len')):
         check(re.match(want, rows[m][0]), 'SHIFT + mode2, %s: %r' % (m, rows[m]))
     check(re.match(r'var.not.sed.UND', rows['und'][0]), 'the encoder on und: %r' % rows['und'])
     check(rows['undedit'][1] == 'push: undo   und', 'edit mode on und: %r' % rows['undedit'])
@@ -1669,7 +1672,7 @@ def V08_ui(t):
     # the encoder past the end of typ's list (review of group C): prp with den 7, typ +1 stays prp and
     # keeps den 7 (the same typ loads nothing)
     log = t.path('panel3.log')
-    script = t.script('0ms press voice6\n' + mode2 + '+200ms encoder +13\n+100ms push\n+150ms encoder +2\n'
+    script = t.script('0ms press voice6\n' + mode2 + '+200ms encoder +14\n+100ms push\n+150ms encoder +2\n'
                       '+100ms push\n+200ms mark sub\n+150ms encoder +5\n+200ms mark subnot\n+100ms encoder -5\n+100ms push\n'
                       '+150ms encoder +3\n'
                       '+100ms push\n+200ms mark prp\n+150ms encoder +2\n+100ms push\n+150ms encoder +3\n'
@@ -1693,9 +1696,9 @@ def V08_ui(t):
     # the same value again is no change (review of group C): hat at den 16 fills bar 1; step 2 off by hand
     # on the step page; back on the track page (at len) the encoder +1 on den at its end leaves it off
     log, keep = t.path('panel4.log'), t.path('K4')
-    script = t.script('0ms press voice6\n' + mode2 + '+200ms encoder +13\n+100ms push\n+150ms encoder +1\n'
+    script = t.script('0ms press voice6\n' + mode2 + '+200ms encoder +14\n+100ms push\n+150ms encoder +1\n'
                       '+100ms push\n+150ms encoder +2\n+100ms push\n+150ms encoder +9\n+100ms push\n'
-                      '+100ms press mode1\n+200ms press step2\n' + mode2 + '+200ms encoder +15\n+100ms push\n'
+                      '+100ms press mode1\n+200ms press step2\n' + mode2 + '+200ms encoder +16\n+100ms push\n'
                       '+150ms encoder +1\n+100ms push\n+200ms mark again\n+300ms save-project 0\n')
     t.render(seed, ['--no-start', '--seconds', '5', '--panel-log', log, '--keep-card', keep, '--events', script])
     rows = {x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)}
@@ -1715,7 +1718,7 @@ def V08_armed(t):
     # stays armed over more than a bar, so the click puts back voice 6 as loaded, or captures it
     seed, log, keep = t.seed(), t.path('panel.log'), t.path('K')
     head = '0ms press voice6\n+100ms param follow=1\n+100ms down shift\n+20ms press mode2\n+100ms up shift\n' \
-           '+200ms encoder +13\n+100ms push\n+150ms encoder +1\n+100ms push\n'
+           '+200ms encoder +14\n+100ms push\n+150ms encoder +1\n+100ms push\n'
     script = t.script(head + '+150ms encoder +7\n+100ms push\n+150ms encoder +1\n+200ms mark undedit\n'
                       '+2500ms mark wait\n+100ms push\n+300ms mark undone\n+300ms save-project 0\n')
     t.render(seed, ['--seconds', '7', '--panel-log', log, '--keep-card', keep, '--events', script])
@@ -1772,7 +1775,7 @@ def V08_vol(t):
     # step that plays: voice 6's steps keep the generator's empty p-locks
     seed, keep = t.seed(), t.path('K')
     mode2 = '+100ms down shift\n+20ms press mode2\n+100ms up shift\n'
-    script = t.script('0ms press voice6\n+100ms press rec\n' + mode2 + '+200ms encoder +13\n+100ms push\n'
+    script = t.script('0ms press voice6\n+100ms press rec\n' + mode2 + '+200ms encoder +14\n+100ms push\n'
                       '+150ms encoder +1\n+100ms push\n+300ms press start\n+200ms press rec\n+300ms save-project 0\n')
     t.render(seed, ['--seconds', '3', '--param', 'volume_mod_on_off6=0', '--keep-card', keep, '--events', script])
     pat = one_file(keep, '00-*.PAT')
@@ -1874,7 +1877,8 @@ def V10_play(t):
     log = t.path('p.log')
     _, dry, _ = t.render(seed, ['--no-start', '--seconds', '6', '--events', t.script(steps)])
     _, wet, _ = t.render(seed, ['--no-start', '--seconds', '6', '--panel-log', log, '--events', t.script(
-        steps + '1500ms mark play\n' + fx + '5000ms press mode2\n5200ms mark two\n5300ms press mode2\n5500ms mark three\n')])
+        steps + '1500ms mark play\n' + fx + '5000ms press mode2\n5200ms mark two\n5300ms press mode2\n5500ms mark three\n'
+        '5600ms press mode1\n5800ms mark voice\n')])
     d, w = wav_info(dry), wav_info(wet)
     size, rate = d[0] * d[2], d[1]
     part = lambda x, a, b: x[4][int(a * rate) * size:int(b * rate) * size]
@@ -1882,8 +1886,35 @@ def V10_play(t):
     check(part(d, 2.5, 3.9) != part(w, 2.5, 3.9), 'the effects do nothing')
     check(part(d, 4.3, 5.9) == part(w, 4.3, 5.9), 'the drop does not bring the mix back bit for bit')
     rows = {x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)}
-    for name, want in (('play', 'djf dub voi drt'), ('two', 'gst rol tri gap'), ('three', 'bpm rrt wrp mrp')):
+    for name, want in (('play', 'djf dub voi drt'), ('two', 'gst rol tri gap'), ('three', 'bpm rrt wrp mrp'),
+                       ('voice', 'coa fin wav pwm')):	# its first sub-page, though PLAY was on its second
         check(rows[name][0].lower().startswith(want), '%s: %r' % (name, rows[name]))
+
+@case
+def V11_rhythm(t):
+    # v0.11: the rhythm page from the panel: the selected voice's button again opens it, a clave plays
+    # in every bar and cuts to the length, hits take the clave out, the button once more is the sound
+    seed, log, trig = t.seed(), t.path('p.log'), t.path('trig.log')
+    script = t.script('0ms press voice3\n+200ms press voice3\n+200ms mark page\n'
+                      '+100ms push\n+100ms encoder +8\n+200ms mark name\n+100ms push\n+200ms mark tre\n'
+                      '+100ms encoder +1\n+100ms push\n+100ms encoder -4\n+100ms push\n+200ms mark cut\n'
+                      '+100ms press start\n6000ms press start\n+200ms press step2\n+200ms mark hand\n'
+                      '+100ms press step2\n+200ms encoder +1\n+100ms push\n+100ms encoder +1\n+100ms push\n'
+                      '+200ms mark hits\n+100ms press voice2\n+200ms mark two\n'
+                      '+100ms press voice2\n+200ms mark sound\n')
+    t.render(seed, ['--no-start', '--bpm', '120', '--seconds', '9', '--panel-log', log, '--trig-log', trig,
+                    '--events', script])
+    rows = {x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)}
+    for name, top, low in (('page', r'CLV.len.dst.swg', r'---. 16.  0.  0'), ('name', r'', r'tresillo'),
+                           ('tre', r'CLV.len', r'tre. 16.  6.  0'), ('cut', r'clv.LEN', r'tre. 12.  5.  0'),
+                           ('hand', r'clv.LEN', r'---. 12.  6.  0'), ('hits', r'clv.len.DST', r'---. 12.  6.  0'),
+                           ('two', r'clv.len.DST', r'---. 16.  0.  0'), ('sound', r'coa.fin.WAV', r'')):
+        check(re.match(top, rows[name][0]) and re.match(low, rows[name][1]), '%s: %r' % (name, rows[name]))
+    hits = trig_frames(trig, 2)
+    steps = [int(round((f - hits[0]) / 5517.6)) for f in hits]
+    want = [12 * k + s for k in range(2) for s in (0, 3, 6, 8, 11)]
+    check(steps[:10] == want, 'voice 3 plays the 16ths %r, not %r' % (steps[:10], want))
+    no_copies_left()
 
 @case
 def V08_menu(t):
@@ -1892,7 +1923,7 @@ def V08_menu(t):
     # reaches the generator: prp copies voice 1 (steps 1 5 9 13), then src 2 copies voice 2 instead
     seed, log, keep = t.seed(), t.path('panel.log'), t.path('K')
     mode2 = '+100ms down shift\n+20ms press mode2\n+100ms up shift\n'
-    script = t.script('0ms press voice6\n' + mode2 + '+200ms encoder +13\n+100ms push\n+150ms encoder +1\n'
+    script = t.script('0ms press voice6\n' + mode2 + '+200ms encoder +14\n+100ms push\n+150ms encoder +1\n'
                       '+100ms push\n+150ms encoder +2\n+100ms push\n+100ms param gen_und=1\n+100ms push\n'
                       '+200ms mark left\n+300ms save-project 0\n')
     t.render(seed, ['--no-start', '--seconds', '3', '--panel-log', log, '--keep-card', keep, '--events', script])
@@ -1901,8 +1932,8 @@ def V08_menu(t):
     pat = one_file(keep, '00-*.PAT')
     check(pat[3655 + 5] == 64, 'voice 6 after a push off und: length %d, still generated' % pat[3655 + 5])
     log, keep = t.path('panel2.log'), t.path('K2')
-    script = t.script('0ms press voice1\n+100ms press step1\n+100ms press step5\n+100ms press step9\n'
-                      '+100ms press step13\n+100ms press voice6\n' + mode2 + '+200ms encoder +13\n+100ms push\n'
+    script = t.script('0ms press step1\n+100ms press step5\n+100ms press step9\n'
+                      '+100ms press step13\n+100ms press voice6\n' + mode2 + '+200ms encoder +14\n+100ms push\n'
                       '+150ms encoder +5\n+100ms push\n+150ms encoder +8\n+100ms push\n+150ms encoder +1\n'
                       '+100ms push\n+200ms mark src\n+300ms save-project 0\n')
     t.render(seed, ['--no-start', '--seconds', '4', '--panel-log', log, '--keep-card', keep, '--events', script])
@@ -1921,7 +1952,7 @@ def V08_screensaver(t):
     # armed), and voice 6 is still the generated track. A 125 s render, as V07_screensaver
     seed, log, keep = t.seed(), t.path('panel.log'), t.path('K')
     script = t.script('0ms press voice6\n+100ms down shift\n+20ms press mode2\n+100ms up shift\n'
-                      '+200ms encoder +13\n+100ms push\n+150ms encoder +1\n+100ms push\n+150ms encoder +7\n'
+                      '+200ms encoder +14\n+100ms push\n+150ms encoder +1\n+100ms push\n+150ms encoder +7\n'
                       '+100ms push\n+150ms encoder +1\n+200ms mark armed\n+122s mark ss\n+100ms push\n'
                       '+1000ms mark woke\n+300ms save-project 0\n')
     t.render(seed, ['--no-start', '--seconds', '126', '--param', 'screensaver_on_off=1', '--panel-log', log,
@@ -2005,11 +2036,11 @@ def E410_long_names(t):
         long = [n for n in names if len(n) > 8]
         check(not long, '%s longer than 8 characters: %r' % (table, long))
         check(table == 'catNames' or len(set(names)) == len(names), 'long names twice: %r' % names)
-    # from the boot: voice 1, mode 1 twice (the step page, then the voice page's second screen);
+    # from the boot (voice 1): mode 1 twice (the step page, then the voice page's second screen);
     # SHIFT + step 12 three times (the global page's second sub-page) and the encoder to trg
     seed, rows = t.seed(), {}
     glo = '+100ms down shift\n+20ms press step12\n+100ms up shift\n+300ms mark g\n'
-    for name, text in (('slt', '0ms press voice1\n+300ms press mode1\n+200ms press mode1\n+300ms mark slt\n'),
+    for name, text in (('slt', '0ms press mode1\n+200ms press mode1\n+300ms mark slt\n'),
                        ('trg', glo * 3 + '+100ms encoder +3\n+300ms mark trg\n')):
         log = t.path(name + '.log')
         t.render(seed, ['--no-start', '--seconds', '3', '--panel-log', log, '--events',
@@ -2703,8 +2734,8 @@ def V07_capture(t):
     steps = card[(0, 0)]['steps']
     groove_dir = os.path.join(t.root, 'emu', 'tests', 'cards', 'groove')
     keep, log = t.path('K'), t.path('panel.log')
-    script = t.script('0ms press voice1\n+100ms down shift\n+20ms press mode2\n+100ms up shift\n'
-                      '+200ms encoder +12\n+200ms mark sav\n+50ms push\n+50ms param track_tpl_save=1\n'
+    script = t.script('0ms down shift\n+20ms press mode2\n+100ms up shift\n'
+                      '+200ms encoder +13\n+200ms mark sav\n+50ms push\n+50ms param track_tpl_save=1\n'
                       '+100ms push\n+300ms mark saved\n+100ms down shift\n+20ms press copy\n+150ms encoder +9\n'
                       '+200ms mark clear\n+100ms push\n+100ms up shift\n+200ms mark cleared\n'
                       '+100ms param track_tpl=8\n+100ms param track_tpl_amt=100\n+200ms press start\n'

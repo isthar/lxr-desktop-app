@@ -22,6 +22,7 @@
 #include "Soundengine/MIDI/MidiMessages.h"
 #include "Soundengine/MIDI/MidiVoiceControl.h"
 #include "Soundengine/DSPAudio/CymbalVoice.h"
+#include "Soundengine/Sequencer/rhythm.h"
 #include "Soundengine/Sequencer/sequencer.h"
 #include "perfHome.h"	//LICHOMAT v0.11
 #include "Soundengine/Sequencer/seq_core.h"
@@ -634,6 +635,7 @@ void seq_setPendingPatternActive()
 		*/
 		//copy current backup to current slot (discarding unsaved changes)
 		seq_copyBackupBufferToPattern(seq_activePattern);
+		seq_forgetRhythm(seq_activePattern);	//LICHOMAT v0.11
 		//LICHOMAT v0.8 (spec §11): the tracks last generated into it are its saved state again: no mask
 		for(uint8_t t = 0; t < NUM_TRACKS; t++)
 			if(seq_genPattern[t] == seq_activePattern)
@@ -1587,6 +1589,7 @@ void seq_clearTrack(uint8_t trackNr, uint8_t pattern)
 	memset(seq_patternSet.seq_stepFine[pattern][trackNr], 0, STEP_FINE_BYTES); //LICHOMAT v0.6: fine 0, template off (M13)
 	memset(&seq_patternSet.tmpl[pattern][trackNr], 0, sizeof(TrackTemplate));
 	memset(&seq_patternSet.vtpl[pattern][trackNr], 0, sizeof(TrackTemplate)); //LICHOMAT v0.7: velocity template off
+	seq_forgetTrackRhythm(trackNr, pattern);	//LICHOMAT v0.11
 
 }
 //------------------------------------------------------------------------------
@@ -1648,6 +1651,7 @@ void seq_copyTrack(uint8_t srcNr, uint8_t dstNr, uint8_t pattern)
 	memmove(seq_patternSet.seq_stepFine[pattern][dstNr], seq_patternSet.seq_stepFine[pattern][srcNr], STEP_FINE_BYTES); //LICHOMAT v0.6 (M13)
 	seq_patternSet.tmpl[pattern][dstNr] = seq_patternSet.tmpl[pattern][srcNr];
 	seq_patternSet.vtpl[pattern][dstNr] = seq_patternSet.vtpl[pattern][srcNr]; //LICHOMAT v0.7
+	seq_forgetTrackRhythm(dstNr, pattern);	//LICHOMAT v0.11
 
 
 }
@@ -1688,6 +1692,7 @@ void seq_copyPattern(uint8_t src, uint8_t dst)
 		seq_patternSet.shuffle[dst] = seq_patternSet.shuffle[src];
 		seq_patternSet.kitNr[dst] = seq_patternSet.kitNr[src];
 	}
+	seq_forgetRhythm(dst);	//LICHOMAT v0.11
 }
 //------------------------------------------------------------------------------
 void seq_setActiveAutomationTrack(uint8_t trackNr)
@@ -2651,6 +2656,118 @@ static void seq_loadGenParams(uint8_t trackNr)
 	activeParameters[PAR_GEN_SHF] = (uint8_t)(s.shf + PG_SHF_MAX);
 }
 //------------------------------------------------------------------------------
+/** LICHOMAT v0.11: the rhythm page's view of each track (rhythm.h) */
+static INDTCMZ RhythmTrack seq_rhythm[NUM_TRACKS];
+/** LICHOMAT v0.11: a clave's hit plays whatever the step was before: soft steps and steps with a chance
+ * play in full on it. This is what they were, for the way back to the track's own rhythm */
+static INDTCMZ struct { uint64_t steps, gen; uint8_t volume[NUM_STEPS], prob[NUM_STEPS]; } seq_rhythmWas[NUM_TRACKS];	//gen: seq_genOwn of that rhythm
+//------------------------------------------------------------------------------
+/** LICHOMAT v0.11: the rhythm page's parameters from what trackNr plays in pattern. Masked: a pattern
+ * change comes here too, from seq_tick() (TIM2) */
+static void seq_loadRhythm(uint8_t trackNr, uint8_t pattern)
+{
+	const uint32_t primask = seq_mailboxLock();
+	RhythmTrack *r = &seq_rhythm[trackNr];
+	const uint8_t len = seq_patternSet.length[pattern][trackNr];
+	if(rhythm_look(r, pattern, seq_cbTrackSteps(NULL, pattern, trackNr), (len == 0) ? 16 : (len > NUM_STEPS) ? NUM_STEPS : len))
+		seq_rhythmWas[trackNr].steps = seq_rhythmWas[trackNr].gen = 0;
+	activeParameters[PAR_RHY_CLAVE] = r->clave;
+	activeParameters[PAR_EUKLID_LENGTH] = r->len;
+	activeParameters[PAR_EUKLID_STEPS] = r->hits;
+	activeParameters[PAR_EUKLID_ROTATION] = r->rot;
+	seq_mailboxUnlock(primask);
+}
+//------------------------------------------------------------------------------
+/** LICHOMAT v0.11: trackNr's steps in pattern came from elsewhere (a file, a copy, an undo): whatever
+ * they are, they are its own rhythm now */
+void seq_forgetTrackRhythm(uint8_t trackNr, uint8_t pattern)
+{
+	const uint32_t primask = seq_mailboxLock();
+	if(seq_rhythm[trackNr].pattern == pattern)
+	{
+		seq_rhythm[trackNr].len = 0;
+		seq_rhythmWas[trackNr].steps = seq_rhythmWas[trackNr].gen = 0;
+	}
+	seq_mailboxUnlock(primask);
+}
+void seq_forgetRhythm(uint8_t pattern)
+{
+	for(uint8_t t = 0; t < NUM_TRACKS; t++)
+		seq_forgetTrackRhythm(t, pattern);
+}
+//------------------------------------------------------------------------------
+/** LICHOMAT v0.11: a knob of the rhythm page */
+void seq_setRhythm(uint8_t trackNr, uint8_t pattern, uint16_t paramNr, uint8_t value)
+{
+	if((trackNr >= NUM_TRACKS) || (pattern >= NUM_PATTERN)) return;
+	//all of it between two ticks: seq_tick() (TIM2) plays from these steps and loads the page
+	const uint32_t primask = seq_mailboxLock();
+	seq_loadRhythm(trackNr, pattern);
+	RhythmTrack *r = &seq_rhythm[trackNr];
+	//a knob turned on past its end sends the same value again: nothing is new. But after dst clv is at ---
+	//already, and one more click to the left brings the track's own rhythm back
+	if(value == ((paramNr == PAR_RHY_CLAVE) ? ((r->kind == RHYTHM_SPREAD) ? 0xFF : r->clave) : (paramNr == PAR_EUKLID_LENGTH) ? r->len
+		: (paramNr == PAR_EUKLID_ROTATION) ? r->rot : r->hits))
+	{
+		seq_mailboxUnlock(primask);
+		return;
+	}
+	const uint64_t before = r->steps;
+	uint8_t fresh = 0;	// a new rhythm: every hit of it plays in full; len and rot only do that for new hits
+	switch(paramNr)
+	{
+	case PAR_RHY_CLAVE:		rhythm_setClave(r, value); fresh = 1; break;
+	case PAR_EUKLID_LENGTH:		rhythm_setLen(r, value); break;
+	case PAR_EUKLID_STEPS:		rhythm_setHits(r, value); fresh = (r->steps != before); break;
+	case PAR_EUKLID_ROTATION:	rhythm_setRot(r, value & 15u); break;
+	default:			seq_mailboxUnlock(primask); return;
+	}
+	for(uint8_t bar = 0; bar < NUM_BARS; bar++)
+		seq_patternSet.seq_mainSteps[bar][pattern][trackNr] = (uint16_t)(r->steps >> (16u * bar));
+	seq_patternSet.length[pattern][trackNr] = r->len;
+	for(uint8_t s = 0; s < NUM_STEPS; s++)
+	{
+		const uint64_t bit = (uint64_t)1 << s;
+		Step *st = &seq_patternSet.seq_subStepPattern[pattern][trackNr][s];
+		const uint8_t hit = (r->kind != RHYTHM_OWN) && ((r->steps & bit) != 0);
+		const uint8_t soft = (st->volume & STEP_VOLUME_MASK) < 64, chance = (st->prob & STEP_PROB_MASK) != 100;
+		if(hit && (soft || chance) && (fresh || !(before & bit)))
+		{
+			if(!(seq_rhythmWas[trackNr].steps & bit))
+			{
+				seq_rhythmWas[trackNr].steps |= bit;
+				seq_rhythmWas[trackNr].volume[s] = st->volume;
+				seq_rhythmWas[trackNr].prob[s] = st->prob;
+			}
+			if(soft)
+				st->volume |= STEP_VOLUME_MASK;
+			st->prob = (uint8_t)((st->prob & STEP_SLIDE_FLAG) | 100);
+		}
+		else if(!hit && (seq_rhythmWas[trackNr].steps & bit))
+		{
+			seq_rhythmWas[trackNr].steps &= ~bit;
+			st->volume = seq_rhythmWas[trackNr].volume[s];
+			st->prob = seq_rhythmWas[trackNr].prob[s];
+		}
+	}
+	if(pattern == seq_genPattern[trackNr])	// a clave's hits are the user's; the track's own rhythm still has the generator's
+	{
+		if((r->kind != RHYTHM_OWN) && (seq_genOwn[trackNr] != 0))
+		{
+			seq_rhythmWas[trackNr].gen = seq_genOwn[trackNr];
+			seq_genOwn[trackNr] = 0;
+		}
+		else if((r->kind == RHYTHM_OWN) && (seq_rhythmWas[trackNr].gen != 0))
+		{
+			seq_genOwn[trackNr] = seq_rhythmWas[trackNr].gen;
+			seq_rhythmWas[trackNr].gen = 0;
+		}
+	}
+	seq_loadRhythm(trackNr, pattern);
+	seq_mailboxUnlock(primask);
+	preset_touchTimer(PRESET_PAT_TIMER);	// autosave, as a step toggled on the panel
+}
+//------------------------------------------------------------------------------
 /** LICHOMAT v0.2: the track page's four parameters (Euklid page, second screen) from the
  * track's settings in pattern */
 void seq_loadGrooveParams(uint8_t trackNr, uint8_t pattern)
@@ -2665,6 +2782,8 @@ void seq_loadGrooveParams(uint8_t trackNr, uint8_t pattern)
 	const TrackTemplate tp = trackTemplate_checked(seq_patternSet.tmpl[pattern][trackNr]);
 	activeParameters[PAR_TRACK_TPL] = tp.id;
 	activeParameters[PAR_TRACK_TPL_AMT] = (uint8_t)(tp.amount + 100);
+	activeParameters[PAR_RHY_SWING] = (tp.id != 0) ? (uint8_t)((tp.amount + 101) / 2) : 0;	//LICHOMAT v0.11
+	seq_loadRhythm(trackNr, pattern);
 	//LICHOMAT v0.7: the fourth screen: the velocity template and its depth, sav at --- (plan v0.7 V7-11)
 	const TrackTemplate vt = velTemplate_checked(seq_patternSet.vtpl[pattern][trackNr]);
 	activeParameters[PAR_TRACK_VTP] = vt.id;
@@ -2696,11 +2815,29 @@ void seq_setGrooveParam(uint8_t trackNr, uint8_t pattern, uint16_t paramNr, uint
 	//LICHOMAT v0.6: direct calls, the values pass 127 (M17)
 	case PAR_TRACK_TPL:	seq_patternSet.tmpl[pattern][trackNr].id = (value < TEMPLATE_COUNT) ? value : 0; break;
 	case PAR_TRACK_TPL_AMT:	seq_patternSet.tmpl[pattern][trackNr].amount = (int8_t)((value <= TEMPLATE_AMOUNT_MAX - TEMPLATE_AMOUNT_MIN) ? (int)value - 100 : 0); break;
+	//LICHOMAT v0.11: swg, half the template's amount, 100 the triplet; without a template even swing,
+	//and 0 takes that out again
+	case PAR_RHY_SWING:
+	{
+		TrackTemplate *t = &seq_patternSet.tmpl[pattern][trackNr];
+		const uint8_t v = (value <= 100) ? value : 0;
+		const uint8_t id = trackTemplate_checked(*t).id;
+		const uint8_t off = (v == 0) && (id <= 1);	//and the next template starts at 100 % again
+		t->amount = (int8_t)(off ? 0 : 2 * (int)v - 100);
+		t->id = off ? 0 : (id == 0) ? 1 : id;
+		break;
+	}
 	//LICHOMAT v0.7: the fourth screen (V7-15)
 	case PAR_TRACK_VTP:	seq_patternSet.vtpl[pattern][trackNr].id = (value < VEL_TEMPLATE_COUNT) ? value : 0; break;
 	case PAR_TRACK_VDP:	seq_patternSet.vtpl[pattern][trackNr].amount = (int8_t)((value <= TEMPLATE_AMOUNT_MAX - TEMPLATE_AMOUNT_MIN) ? (int)value - 100 : 0); break;
 	default: break;
 	}
+	preset_touchTimer(PRESET_PAT_TIMER);	//LICHOMAT v0.11: autosave, as a step toggled on the panel
+	//LICHOMAT v0.11: swg, tpl and amt are the same two bytes
+	const TrackTemplate tp = trackTemplate_checked(seq_patternSet.tmpl[pattern][trackNr]);
+	activeParameters[PAR_TRACK_TPL] = tp.id;
+	activeParameters[PAR_TRACK_TPL_AMT] = (uint8_t)(tp.amount + 100);
+	activeParameters[PAR_RHY_SWING] = (tp.id != 0) ? (uint8_t)((tp.amount + 101) / 2) : 0;
 }
 //------------------------------------------------------------------------------
 /** LICHOMAT v0.3: the slide flag of a step (bit 7 of Step.prob, plan D23), probability kept */
@@ -2925,6 +3062,7 @@ static uint8_t seq_putTrack(uint8_t trackNr, uint8_t pattern, const PatternGenTr
 		else
 		{
 			seq_patternSet.length[pattern][trackNr] = t->length;	// the length last
+			seq_forgetTrackRhythm(trackNr, pattern);	//LICHOMAT v0.11
 			if(own)	//LICHOMAT v0.8 (spec §11): with it, the steps the generator wrote, in this pattern
 			{
 				seq_genPattern[trackNr] = pattern;
@@ -3062,6 +3200,15 @@ uint8_t seq_genUndo(uint8_t trackNr, uint8_t pattern)
 	return 1;
 }
 //------------------------------------------------------------------------------
+/** LICHOMAT v0.11: seqc_nextLine() for the main loop: no step boundary falls inside it */
+uint32_t seq_nextLine(uint8_t unit, uint8_t least)
+{
+	const uint32_t primask = seq_mailboxLock();
+	const uint32_t line = seqc_nextLine(unit, least);
+	seq_mailboxUnlock(primask);
+	return line;
+}
+//------------------------------------------------------------------------------
 uint8_t seq_undoAll(void)
 {
 	uint8_t n = 0;
@@ -3083,6 +3230,7 @@ void seq_rotateTrack(uint8_t trackNr, uint8_t pattern, int8_t dir)
 	if(len == 0) len = 16;
 	else if(len > NUM_STEPS) len = NUM_STEPS;
 	if(len < 2) return;
+	seq_forgetTrackRhythm(trackNr, pattern);	//LICHOMAT v0.11: the steps move with their levels
 	Step *s = seq_patternSet.seq_subStepPattern[pattern][trackNr];
 	StepTiming *tm = seq_patternSet.seq_stepTiming[pattern][trackNr];
 	uint8_t *fine = seq_patternSet.seq_stepFine[pattern][trackNr];	//LICHOMAT v0.6: the fine part moves with its step (M13)

@@ -10,6 +10,7 @@
  * permission and terms in NOTICE.md. See LICENSE and NOTICE.md in the root of
  * the repository.
  */
+#include "Soundengine/DSPAudio/FX/djfilter.h"
 #include "Soundengine/DSPAudio/FX/perfFx.h"
 #include "Soundengine/DSPAudio/FX/fxsync.h"
 #include "Soundengine/Sequencer/seq_core.h"	/* seqc_currentBpm() */
@@ -38,6 +39,7 @@ static struct
 	float dub, warp, voidK, dirt;		/* the knobs, smoothed per block */
 	float send, wet;			/* the echo's send and return gains at the end of the last block */
 	float dryG, voidWet, voidSendG, thin;
+	float voidKit;				/* the kit's own reverb beside the void, as far as the void is under it */
 	float ref, wetMs, echoMs;		/* the mix's, the reverb's and the echo's loudness, slow mean squares */
 	uint8_t pair;				/* the output the returns go to, 0 or 2, and the blocks it may be silent */
 	uint16_t pairLeft;
@@ -141,7 +143,8 @@ void perfFx_drop(void)
 	pfx_dropNow = 1;
 }
 
-uint8_t perfFx_voidActive(void) { return (pfx_knob[PERFFX_VOID] != 0) || (s.voidWet > 0.f); }
+uint8_t perfFx_voidActive(void) { return (pfx_knob[PERFFX_VOID] != 0) || (s.voidK > 0.f) || (s.voidWet > 0.f); }
+uint8_t perfFx_voidStarts(void) { return (s.voidK == 0.f) && (s.voidWet == 0.f); }
 const float *perfFx_voidSend(void) { return pfx_voidIn; }
 float perfFx_voidBusGain(void) { return 1.f - s.voidSendG; }
 
@@ -307,27 +310,41 @@ static float glide(float now, float to)
 static void pfx_cut(void)
 {
 	const float time = s.time;
+	const uint8_t pair = s.pair;
+	const uint16_t pairLeft = s.pairLeft;
 	memset(&s, 0, sizeof s);
 	s.time = time;
+	s.pair = pair;
+	s.pairLeft = pairLeft;
 	s.dryG = s.sendGain = s.dirtG = 1.f;
 	memset(pfx_line, 0, sizeof pfx_line);
 	memset(pfx_voidIn, 0, sizeof pfx_voidIn);
-	pfx_voidGot = 0;
 }
 
 void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 {
-	if(pfx_dropNow)
-	{
-		pfx_dropNow = 0;
+	/* a cut: this block still has the effects and goes over to the mix itself in its first half */
+	const uint8_t cutNow = pfx_dropNow && s.on;
+	if(pfx_dropNow && !s.on)
 		pfx_cut();
-	}
+	pfx_dropNow = 0;
 	const float dub = pfx_knob[PERFFX_DUB] / 127.f, dirt = pfx_knob[PERFFX_DIRT] / 127.f;
 	const float voidTo = pfx_knob[PERFFX_VOID] / 127.f;
 	const float warpTo = clamp01(((float)pfx_knob[PERFFX_WARP] - 1.f) / 126.f) * 2.f - 1.f;
 	const uint8_t used = (dub > 0.f) || (dirt > 0.f) || (voidTo > 0.f) || (warpTo != 0.f) || pfx_throwOn;
 	if(!used && !s.on)
-		return;		/* bit for bit */
+	{	/* bit for bit; only which output the mix is on, for the returns to come */
+		int32_t any[2] = { 0, 0 };
+		for(uint32_t i = 0; i < 2u * frames; i++)
+		{
+			any[0] |= out1[i];
+			any[1] |= out2[i];
+		}
+		if(!any[s.pair >> 1] && any[(s.pair >> 1) ^ 1u])
+			s.pair ^= 2u;
+		pfx_voidGot = 0;
+		return;
+	}
 	if(!s.on)
 	{
 		pfx_cut();
@@ -343,6 +360,7 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 	const float n1 = 1.f / (float)frames;
 
 	float x[4][OUTPUT_DMA_SIZE], mid[OUTPUT_DMA_SIZE], src[OUTPUT_DMA_SIZE], wetL[OUTPUT_DMA_SIZE], wetR[OUTPUT_DMA_SIZE];
+	float kitL[OUTPUT_DMA_SIZE], kitR[OUTPUT_DMA_SIZE];	/* the kit's own reverb beside the void */
 	int16_t *const o[4] = { out1, out1 + 1, out2, out2 + 1 };
 	const uint8_t dirty = (dirt0 > 0.f) || (s.dirt > 0.f);
 	float before = 0.f, after = 0.f;
@@ -479,23 +497,53 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 	const float sendTo = clamp01(2.2f * s.voidK);
 	const float gone = clamp01(12.5f * s.voidK - 11.5f);	/* the fader closes in the last 8 % */
 	const float dryTo = 1.f - gone * gone * (3.f - 2.f * gone);
-	if((void0 == 0.f) && (s.voidWet == 0.f))
-		s.voidWet = pfx_voidGot ? pfx_kitGain : 0.f;	/* the kit's reverb goes on where it was */
-	const float down = s.voidWet * 0.985f;	/* back at 0 the space closes in half a second */
+	float space = 0.f;
+	if(pfx_voidGot)
+	{	/* the space drifts: a slow low-pass, one round in 8 bars, the ears a quarter of it apart */
+		memcpy(kitL, pfx_voidL, frames * sizeof(float));
+		memcpy(kitR, pfx_voidR, frames * sizeof(float));
+		const float beat = seqc_currentBpm();
+		s.drift = wrap(s.drift + PI2 * (float)frames / REAL_FS * ((beat > 20.f) ? beat : 120.f) / (60.f * 32.f));
+		const float wide = clamp01(2.f * s.voidK - 0.2f), mid0 = 9.4f - 1.3f * wide;	/* ln Hz: 12 k down to 3.3 k */
+		const float fl = onePole(expf(mid0 + 0.69f * wide * sinf(s.drift)), REAL_FS);
+		const float fr = onePole(expf(mid0 + 0.69f * wide * cosf(s.drift)), REAL_FS);
+		for(uint32_t i = 0; i < frames; i++)
+		{
+			s.driftL[0] += fl * (pfx_voidL[i] - s.driftL[0]);
+			s.driftL[1] += fl * (s.driftL[0] - s.driftL[1]);
+			s.driftR[0] += fr * (pfx_voidR[i] - s.driftR[0]);
+			s.driftR[1] += fr * (s.driftR[0] - s.driftR[1]);
+			pfx_voidL[i] = s.driftL[1];
+			pfx_voidR[i] = s.driftR[1];
+			space += s.driftL[1] * s.driftL[1] + s.driftR[1] * s.driftR[1];
+		}
+		space *= 0.5f * n1;
+	}
 	/* before the ducking -23 dB under the mix at the first step, 0.27 dB more with each up to 3/4, then
 	 * less */
-	const float loud = expf(-2.65f + 3.99f * fminf(s.voidK, 0.75f) + 0.92f * fmaxf(s.voidK - 0.75f, 0.f)) * sqrtf(s.ref / (s.wetMs + 1e-7f));
+	const float level = expf(-2.65f + 3.99f * fminf(s.voidK, 0.75f) + 0.92f * fmaxf(s.voidK - 0.75f, 0.f)) * sqrtf(s.ref);
+	const float loud = level / sqrtf(s.wetMs + 1e-7f);
+	/* and the first hit into an empty space, where that gain has grown, is no louder than that from its first block */
+	const float top = level / sqrtf(space + 1e-7f);
+	if((s.voidK > 0.f) && (s.voidWet > top))
+		s.voidWet = top;
 	/* it breathes in: the kick pushes the space down and it swells up into the next one, slower and
 	 * deeper the further the knob; that goes on when the kick itself has gone under */
 	const float back = 1.f - expf(-1.f / (6.f + 24.f * s.voidK * s.voidK));
 	s.duck = (hit > s.duck) ? hit : s.duck + back * (hit - s.duck);
 	const float depth = (s.voidK < 0.6f) ? 0.4f + 0.65f * s.voidK : 0.79f - 0.4f * (s.voidK - 0.6f);
 	const float aim = fminf(loud, 8.f) * (1.f - depth * s.duck);
-	const float wetTo = (s.voidK > 0.f) ? fmaxf(pfx_kitGain, s.voidWet + 0.3f * (aim - s.voidWet)) : ((down > pfx_kitGain + 0.002f) ? down : 0.f);
+	const float down = s.voidWet * 0.985f;	/* back at 0 the space closes in half a second */
+	const float wetTo = (s.voidK > 0.f) ? fminf(s.voidWet + 0.3f * (aim - s.voidWet), top) : ((down > 0.002f) ? down : 0.f);
+	/* the kit's own reverb goes on as far as the void does not cover it: through the DJ filter, as in the mix */
+	const float kitTo = pfx_voidGot ? fmaxf(pfx_kitGain - wetTo, 0.f) : 0.f;
+	if(pfx_voidGot && ((s.voidKit > 0.f) || (kitTo > 0.f)))
+		djFilter_kit(kitL, kitR, frames, s.voidKit == 0.f);
 	if((void0 > 0.f) || (s.voidK > 0.f) || pfx_voidGot)
 	{
 		const float cut = onePole(30.f * expf(3.77f * clamp01(4.5f * s.voidK - 3.375f)), REAL_FS);
 		const float dd = (dryTo - s.dryG) * n1, ds = (sendTo - s.voidSendG) * n1, dw = (wetTo - s.voidWet) * n1;
+		const float dk = (kitTo - s.voidKit) * n1;
 		const float thinTo = clamp01(8.f * s.voidK - 5.6f), dt = (thinTo - s.thin) * n1;	/* from 70 to 82 % */
 		for(uint32_t i = 0; i < frames; i++)
 		{
@@ -518,36 +566,34 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 				x[c][i] = g * (x[c][i] + thin * (v - h->h2 - x[c][i]));
 			}
 		}
-		/* the space drifts: a slow low-pass, one round in 8 bars, the ears a quarter of it apart */
-		const float beat = seqc_currentBpm();
-		s.drift = wrap(s.drift + PI2 * (float)frames / REAL_FS * ((beat > 20.f) ? beat : 120.f) / (60.f * 32.f));
-		const float wide = clamp01(2.f * s.voidK - 0.2f), mid0 = 9.4f - 1.3f * wide;	/* ln Hz: 12 k down to 3.3 k */
-		const float fl = onePole(expf(mid0 + 0.69f * wide * sinf(s.drift)), REAL_FS);
-		const float fr = onePole(expf(mid0 + 0.69f * wide * cosf(s.drift)), REAL_FS);
-		float dry = s.dryG, space = 0.f;
+		float dry = s.dryG;
 		for(uint32_t i = 0; i < frames; i++)
 		{
 			dry += dd;
 			s.voidWet += dw;
+			s.voidKit += dk;
 			wetL[i] *= 0.3f + 0.7f * dry;
 			wetR[i] *= 0.3f + 0.7f * dry;
 			if(pfx_voidGot)
 			{
-				s.driftL[0] += fl * (pfx_voidL[i] - s.driftL[0]);
-				s.driftL[1] += fl * (s.driftL[0] - s.driftL[1]);
-				s.driftR[0] += fr * (pfx_voidR[i] - s.driftR[0]);
-				s.driftR[1] += fr * (s.driftR[0] - s.driftR[1]);
-				space += s.driftL[1] * s.driftL[1] + s.driftR[1] * s.driftR[1];
-				wetL[i] += s.driftL[1] * s.voidWet;
-				wetR[i] += s.driftR[1] * s.voidWet;
+				wetL[i] += s.voidWet * pfx_voidL[i] + s.voidKit * kitL[i];
+				wetR[i] += s.voidWet * pfx_voidR[i] + s.voidKit * kitR[i];
 			}
 		}
-		space *= 0.5f * n1;	/* its loudness, for the next block's gain */
 		s.wetMs += ((space > s.wetMs) ? 0.4f : 0.0025f) * (space - s.wetMs);
 		s.dryG = dryTo;
 		s.thin = thinTo;
 		s.voidSendG = sendTo;
 		s.voidWet = wetTo;
+		s.voidKit = kitTo;
+	}
+	const uint8_t kitNow = pfx_voidGot;
+	/* the void is over: from the next block on atmo_process() has the kit's reverb in the bus again */
+	const uint8_t kitBack = kitNow && (cutNow || ((s.voidK <= 0.f) && (s.voidWet <= 0.f) && (voidTo <= 0.f)));
+	if(kitBack)
+	{
+		djFilter_kitEnd(pair, pfx_kitGain);
+		s.voidKit = 0.f;
 	}
 	pfx_voidGot = 0;
 
@@ -557,10 +603,24 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 		if(!back && !(live & (1u << c)))
 			continue;
 		const float *w = (c & 1u) ? wetR : wetL;
+		if(cutNow)
+		{	/* 0.7 ms from the effects to the mix itself and the kit's reverb */
+			const float *k = (c & 1u) ? kitR : kitL;
+			for(uint32_t i = 0; i < frames; i++)
+			{
+				const float g = fmaxf(1.f - (float)(i + 1u) * (1.f / 32.f), 0.f);
+				const float fx = knee(back ? x[c][i] + w[i] : x[c][i]);
+				const float mix = (float)o[c][2 * i] * (1.f / 32768.f) + ((back && kitNow) ? pfx_kitGain * k[i] : 0.f);
+				o[c][2 * i] = (int16_t)__SSAT((int32_t)((mix + g * (fx - mix)) * 32768.f), 16);
+			}
+			continue;
+		}
 		for(uint32_t i = 0; i < frames; i++)
 			o[c][2 * i] = (int16_t)__SSAT((int32_t)(knee(back ? x[c][i] + w[i] : x[c][i]) * 32767.f), 16);
 	}
 
-	if(!used && !s.echoOn && (s.dub == 0.f) && (s.dirt == 0.f) && (s.warp == 0.f) && (s.voidK == 0.f) && (s.voidWet == 0.f))
+	if(cutNow)
+		pfx_cut();
+	else if(!used && !s.echoOn && (s.dub == 0.f) && (s.dirt == 0.f) && (s.warp == 0.f) && (s.voidK == 0.f) && (s.voidWet == 0.f))
 		s.on = 0;
 }

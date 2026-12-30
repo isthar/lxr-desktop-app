@@ -340,16 +340,16 @@ static void shiftPress(uint64_t *t, unsigned b)
 	*t += 150u * MS;
 }
 
-/* every track's own Euclid values (length 9 + t, steps 1 + t, rotation 3 + t),
- * and a stale mark in the three parameters that the request fills */
+/* every track's own rhythm in pattern 20 (length 9 + t, 1 + t hits by dst, rotation 3 + t),
+ * and a stale mark in the three parameters that the request fills (v0.11: from the pattern) */
 static void setEuklid(void *arg)
 {
 	(void)arg;
 	for (uint8_t t = 0; t < 7u; t++)
 	{
-		euklid_setLength(t, (uint8_t)(9u + t));
-		euklid_setSteps(t, (uint8_t)(1u + t), seq_activePattern);
-		euklid_setRotation(t, (uint8_t)(3u + t), seq_activePattern);
+		seq_setRhythm(t, 20, PAR_EUKLID_LENGTH, (uint8_t)(9u + t));
+		seq_setRhythm(t, 20, PAR_EUKLID_STEPS, (uint8_t)(1u + t));
+		seq_setRhythm(t, 20, PAR_EUKLID_ROTATION, (uint8_t)(3u + t));
 	}
 	activeParameters[PAR_EUKLID_LENGTH] = 0xEE;
 	activeParameters[PAR_EUKLID_STEPS] = 0xEE;
@@ -364,9 +364,6 @@ TEST(M15_f12_euklid)
 	emu_runUntil(t);
 	ASSERT_EQ(menu_getActiveVoice(), 2);
 	emu_directCall(setEuklid, NULL);
-	ASSERT_EQ(euklid_getLength(2), 11);
-	ASSERT_EQ(euklid_getSteps(2), 3);
-	ASSERT_EQ(euklid_getRotation(2), 5);
 	/* pattern 20 by the step buttons (the walk of --pattern): SHIFT + step 16
 	 * opens the pattern page, bar- three times sets bank 0, bar+ bank 1, then
 	 * step 5. The select sends SEQ_REQUEST_EUKLID_PARAMS (buttonHandler.c,
@@ -396,9 +393,9 @@ TEST(M15_f12_euklid)
 	shiftPress(&t, 25);
 	emu_runUntil(t + 100u * MS);
 	emu_testLcdRow(0, row);
-	ASSERT_EQ(strcmp(row, "LEN stp rot mrp>"), 0);
+	ASSERT_EQ(strcmp(row, "CLV len dst swg>"), 0);
 	emu_testLcdRow(1, row);
-	ASSERT_EQ(strcmp(row, " 11   3   5   0 "), 0);
+	ASSERT_EQ(strcmp(row, "---  11   3   0 "), 0);
 }
 
 /* --- F13 -------------------------------------------------------------------------- */
