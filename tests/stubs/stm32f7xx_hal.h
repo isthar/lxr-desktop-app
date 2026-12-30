@@ -41,10 +41,16 @@
 #define section(name) unused
 
 /* The effect headers (DSPAudio/FX/) declare buffers of __fp16, the half-precision
- * storage type of ARM compilers. They only declare them, so where the host
- * compiler has no __fp16 (GCC on x86-64), a 16-bit integer stands in for it. */
+ * storage type of ARM compilers. GCC on x86-64 has no __fp16; from version 12 it has the
+ * same format as _Float16. test_atmo, test_void and test_verbblock run the reverb and need
+ * it: in a 16-bit integer every sample below 1 is 0. The integer stands in for it in an
+ * older GCC, where the other tests only need the declarations. */
 #if !defined(__ARM_FP16_FORMAT_IEEE) && !defined(__ARM_FP16_FORMAT_ALTERNATIVE) && !defined(__clang__)
+#ifdef __FLT16_MANT_DIG__
+#define __fp16 _Float16
+#else
 #define __fp16 uint16_t
+#endif
 #endif
 
 #define __STATIC_INLINE static inline
