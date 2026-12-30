@@ -35,7 +35,8 @@ TEST(DY1_divisions_halving_and_off)
 	ASSERT_EQ(fxsync_moved(22070.f, 22100.f), 1);
 }
 
-static float djf_gainDb(uint8_t pos, uint8_t reso, float f)
+/* at a hundredth of full scale, where the band-pass does not give way yet */
+static float djf_gainAt(float pos, uint8_t reso, float f, float amp)
 {
 	DjSvfCoef c;
 	DjSvfState s = { 0.f, 0.f };
@@ -43,12 +44,14 @@ static float djf_gainDb(uint8_t pos, uint8_t reso, float f)
 	djf_coef(&c, pos, reso, FS);
 	for(int i = 0; i < 16384; i++)
 	{
-		const float x = sinf(6.2831853f * f * (float)i / FS);
+		const float x = amp * sinf(6.2831853f * f * (float)i / FS);
 		const float y = djf_tick(&s, &c, x);
 		if(i >= 8192) { in2 += x * x; out2 += y * y; }
 	}
 	return 10.f * log10f((float)(out2 / in2));
 }
+
+static float djf_gainDb(float pos, uint8_t reso, float f) { return djf_gainAt(pos, reso, f, 0.01f); }
 
 TEST(DJ1_left_lowpass_right_highpass)
 {
@@ -57,16 +60,33 @@ TEST(DJ1_left_lowpass_right_highpass)
 	ASSERT_EQ(c.mode, DJF_FLAT);
 	djf_coef(&c, 63, 127, FS);
 	ASSERT_EQ(c.mode, DJF_FLAT);
-	ASSERT_EQ(djf_gainDb(0, 0, 1000.f) < -40.f, 1);	/* LP at 19.5 Hz */
-	ASSERT_EQ(djf_gainDb(127, 0, 1000.f) < -40.f, 1);	/* HP at 19.9 kHz (limited) */
-	ASSERT_EQ(fabsf(djf_gainDb(32, 0, 100.f)) < 1.f, 1);	/* LP at 660 Hz passes 100 Hz */
-	ASSERT_EQ(djf_gainDb(32, 127, 660.f) > 10.f, 1);	/* resonance at the cutoff */
-	ASSERT_EQ(fabsf(djf_gainDb(96, 0, 10000.f)) < 1.f, 1);	/* HP at 640 Hz passes 10 kHz */
+	/* LICHOMAT v0.11: the low-pass ends at 110 Hz, over the kick's note */
+	ASSERT_EQ(djf_gainDb(0, 0, 1000.f) < -35.f, 1);
+	ASSERT_EQ(djf_gainDb(0, 0, 55.f) > -3.f, 1);
+	ASSERT_EQ(djf_gainDb(127, 0, 1000.f) < -25.f, 1);	/* HP at 5 kHz */
+	ASSERT_EQ(djf_gainDb(127, 0, 55.f) < -70.f, 1);
+	ASSERT_EQ(fabsf(djf_gainDb(32, 0, 100.f)) < 1.f, 1);	/* LP at 1.4 kHz passes 100 Hz */
+	ASSERT_EQ(fabsf(djf_gainDb(96, 0, 10000.f)) < 1.f, 1);	/* HP at 270 Hz passes 10 kHz */
+	/* it sings in the middle of the way, reso adds to it, and a loud mix holds it down */
+	const float at = 16000.f * expf(-4.98f * 42.f / 62.f);	/* the cutoff at 20 */
+	ASSERT_EQ(djf_gainDb(20, 0, at) > 6.f, 1);
+	ASSERT_EQ(djf_gainDb(20, 127, at) > djf_gainDb(20, 0, at) + 4.f, 1);
+	ASSERT_EQ(djf_gainAt(20, 127, at, 1.f) < djf_gainDb(20, 127, at) - 3.f, 1);
+	/* the high-pass does not lift the kick while it crosses it */
+	for(int pos = 67; pos < 100; pos++)
+		for(int f = 40; f <= 90; f += 10)
+			ASSERT_EQ(djf_gainDb((float)pos, 0, (float)f) < 1.5f, 1);
+	/* and no step of the knob is a jump, on the resonance neither: 3 dB at most from one to the next */
+	for(int pos = 1; pos < 127; pos++)
+		for(int f = 0; f < 3 && (pos < 61 || pos > 67); f++) {
+			static const float hz[3] = { 60.f, 500.f, 4000.f };
+			ASSERT_EQ(fabsf(djf_gainDb((float)pos, 0, hz[f]) - djf_gainDb((float)pos + 1.f, 0, hz[f])) < 3.f, 1);
+		}
 }
 
 TEST(DJ2_sweep_stays_finite)
 {
-	DjSvfCoef c = { 0.f, 0.f, 0.f, 2.f, DJF_FLAT };	/* set at i = 0; GCC cannot see it */
+	DjSvfCoef c = { 0.f, 0.f, 0.f, 2.f, 1.f, DJF_FLAT };	/* set at i = 0; GCC cannot see it */
 	DjSvfState s = { 0.f, 0.f };
 	uint32_t rnd = 1;
 	float peak = 0.f;
@@ -75,7 +95,7 @@ TEST(DJ2_sweep_stays_finite)
 		if((i % 64) == 0)
 		{
 			const int b = i / 64, half = 88280 / 128;
-			djf_coef(&c, (uint8_t)((b < half) ? (b * 127 / half) : ((2 * half - b) * 127 / half)), 127, FS);
+			djf_coef(&c, (float)((b < half) ? (b * 127 / half) : ((2 * half - b) * 127 / half)), 127, FS);
 		}
 		rnd = rnd * 1664525u + 1013904223u;
 		const float x = ((float)(rnd >> 9) / 4194304.f) - 1.f;

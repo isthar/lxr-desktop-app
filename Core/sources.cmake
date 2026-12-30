@@ -33,6 +33,7 @@ set(LXR_SOURCES_UI
     Src/lcd.c
     Src/encoder.c
     Src/buttonHandler.c
+    Src/perfHome.c
     Src/ledHandler.c
     Src/graphic.c
     Src/frontPanelParser.c

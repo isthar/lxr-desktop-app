@@ -201,8 +201,7 @@ void atmo_setParam(uint16_t paramNr, float v)
 	case PAR_DJ_RESO:
 		atmo_par[(paramNr == PAR_DJ_FILTER) ? ATMO_DJ_FILTER : ATMO_DJ_RESO] = v;
 		/* plan D39: the DJ filter takes both, 0..127 */
-		/* LICHOMAT v0.10: the resonance starts at 70, a mixer's filter that sings a little at djr 0 */
-		djFilter_set(atmo_u7(atmo_par[ATMO_DJ_FILTER]), (uint8_t)(70 + atmo_u7(atmo_par[ATMO_DJ_RESO]) * 57 / 127));
+		djFilter_set(atmo_u7(atmo_par[ATMO_DJ_FILTER]), atmo_u7(atmo_par[ATMO_DJ_RESO]));
 		break;
 	case PAR_REV_LEVEL:
 		atmo_par[ATMO_REV_LEVEL] = v;
@@ -264,7 +263,7 @@ void atmo_setParam(uint16_t paramNr, float v)
 void atmo_setVoid(uint8_t value)
 {
 	perfFx_set(PERFFX_VOID, value);
-	atmo_voidDecay = value ? 0.62f + 0.36f * (float)value / 127.f : 0.f;	/* RT60 4 s to 18 s */
+	atmo_voidDecay = value ? 0.30f + 0.49f * (float)value / 127.f : 0.f;	/* RT60 1.1 s to 8 s */
 	atmo_setReverb(Reverb_setDecay, fmaxf(atmo_par[ATMO_REV_DECAY], atmo_voidDecay));
 }
 

@@ -674,18 +674,16 @@ TEST(buttons_perf_shift_tap_keeps_step3_roll_led)
 // LICHOMAT v0.9 (plan v0.9 S3, S4): SHIFT + step 4 in the performance mode throws into the delay
 // while step 4 is held; SHIFT + step 8 puts everything back
 //------------------------------------------------------------------------------
-static int throwState = -1, throwCalls, undoCalls, scatterCalls, lastDepth = -1, djfValue = -1;
-static int dropCalls;
+static int throwState = -1, throwCalls, undoCalls;
+/* LICHOMAT v0.11: the way home, tested in test_perfhome.c */
+static int homeCalls, morphCalls, holdCalls, releaseCalls;
+void perfHome_now(void) { homeCalls++; }
+void perfHome_morph(void) { morphCalls++; }
+void perfHome_hold(void) { holdCalls++; }
+void perfHome_release(void) { releaseCalls++; }
+void perfHome_tick(void) {}
 void perfFx_throw(uint8_t on) { throwCalls++; throwState = on; }
-void perfFx_drop(void) { dropCalls++; }
-void atmo_setVoid(uint8_t value) { (void)value; }
 uint8_t seq_undoAll(void) { undoCalls++; return 7; }
-void seq_setScatterMenu(uint8_t sct, uint8_t scd) { (void)sct; scatterCalls++; lastDepth = scd; }
-void atmo_setParam(uint16_t paramNr, float v)
-{
-	if (paramNr == PAR_DJ_FILTER)
-		djfValue = (int)(v * 127.f + 0.5f);
-}
 
 TEST(buttons_perf_shift_step4_throws_while_held)
 {
@@ -707,47 +705,59 @@ TEST(buttons_perf_shift_step4_throws_while_held)
 	ASSERT_EQ(throwCalls, 2);
 }
 
-TEST(buttons_perf_shift_step5_drops)
+TEST(buttons_perf_shift_steps_5_to_7_go_home)
 {
+	/* LICHOMAT v0.11: SHIFT + step 5 at once, + step 7 gliding, + step 6 held: the landing */
 	enterPerf();
-	dropCalls = undoCalls = 0;
-	activeParameters[PAR_FX_DUB] = 90;
-	activeParameters[PAR_FX_WARP] = 100;
-	activeParameters[PAR_FX_VOID] = 127;
-	activeParameters[PAR_FX_DIRT] = 50;
-	activeParameters[PAR_DJ_FILTER] = 20;
+	homeCalls = morphCalls = holdCalls = releaseCalls = undoCalls = 0;
 	pressWith(BUT_SHIFT, BUT_SEQ5);
-	ASSERT_EQ(dropCalls, 1);
+	ASSERT_EQ(homeCalls, 1);
 	ASSERT_EQ(undoCalls, 0);		/* the pattern stays */
-	ASSERT_EQ(activeParameters[PAR_FX_DUB], 0);
-	ASSERT_EQ(activeParameters[PAR_FX_WARP], 64);
-	ASSERT_EQ(activeParameters[PAR_FX_VOID], 0);
-	ASSERT_EQ(activeParameters[PAR_FX_DIRT], 0);
-	ASSERT_EQ(activeParameters[PAR_DJ_FILTER], 64);
+	pressWith(BUT_SHIFT, BUT_SEQ7);
+	ASSERT_EQ(morphCalls, 1);
+	ASSERT_EQ(homeCalls, 1);
+	down(BUT_SHIFT);
+	down(BUT_SEQ6);
+	ASSERT_EQ(holdCalls, 1);
+	ASSERT_EQ(ledValue[LED_STEP6], 1);
+	up(BUT_SHIFT);				/* SHIFT up first: it lasts while step 6 is held */
+	ASSERT_EQ(releaseCalls, 0);
+	up(BUT_SEQ6);
+	ASSERT_EQ(releaseCalls, 1);
+	ASSERT_EQ(ledValue[LED_STEP6], 0);
+	/* without SHIFT they are the rolls, and outside the performance mode none of this happens */
+	down(BUT_SEQ6);
+	up(BUT_SEQ6);
 	reset();
 	pressWith(BUT_SHIFT, BUT_SEQ5);
-	ASSERT_EQ(dropCalls, 1);
+	pressWith(BUT_SHIFT, BUT_SEQ6);
+	pressWith(BUT_SHIFT, BUT_SEQ7);
+	ASSERT_EQ(homeCalls, 1);
+	ASSERT_EQ(morphCalls, 1);
+	ASSERT_EQ(holdCalls, 1);
+	ASSERT_EQ(releaseCalls, 1);
+}
+
+TEST(buttons_perf_shift_steps_1_and_2_do_not_rotate)
+{
+	reset();
+	rotateCalls = 0;
+	pressWith(BUT_SHIFT, BUT_SEQ1);
+	pressWith(BUT_SHIFT, BUT_SEQ2);
+	ASSERT_EQ(rotateCalls, 2);		/* on the voice page as before */
+	enterPerf();
+	pressWith(BUT_SHIFT, BUT_SEQ1);
+	pressWith(BUT_SHIFT, BUT_SEQ2);
+	ASSERT_EQ(rotateCalls, 2);
 }
 
 TEST(buttons_perf_shift_step8_undoes)
 {
 	enterPerf();
-	undoCalls = 0;
-	scatterCalls = 0;
-	freezeCalls = 0;
-	fillCalls = 0;
-	activeParameters[PAR_DJ_FILTER] = 20;
-	activeParameters[PAR_SCAT_DEPTH] = 3;
-	activeParameters[PAR_REV_FREEZE] = 1;
+	undoCalls = homeCalls = fillCalls = 0;
 	pressWith(BUT_SHIFT, BUT_SEQ8);
 	ASSERT_EQ(undoCalls, 1);
-	ASSERT_EQ(activeParameters[PAR_DJ_FILTER], 64);
-	ASSERT_EQ(djfValue, 64);
-	ASSERT_EQ(activeParameters[PAR_SCAT_DEPTH], 0);
-	ASSERT_EQ(scatterCalls, 1);
-	ASSERT_EQ(lastDepth, 0);
-	ASSERT_EQ(freezeCalls, 1);		/* the freeze toggled off */
-	ASSERT_EQ(activeParameters[PAR_REV_FREEZE], 0);
+	ASSERT_EQ(homeCalls, 1);		/* the knobs too */
 	ASSERT_EQ(fillCalls, 0);		/* not a fill */
 	/* step 8 without SHIFT is still the fill */
 	down(BUT_SEQ8);

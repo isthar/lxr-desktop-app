@@ -175,7 +175,7 @@ seqc_add_test(test_tempo     IDS TT1 TT2 TT3 TT4 TT5 TT6 TT7 STRICT_CORE seq_cor
 seqc_add_test(test_groove    IDS HD1 HD2 HD3 HD4 STRICT_CORE seq_core_strict)    # v0.2 V4 delay and humanize
 seqc_add_test(test_conditions IDS TC1 TC2 TC3 STRICT_CORE seq_core_strict)    # v0.2 V5 trig conditions
 seqc_add_test(test_perform IDS RL1 RL2 SL1 STRICT_CORE seq_core_strict)    # v0.3 P1 rolls, P2 slide
-seqc_add_test(test_scatter IDS SC1 SC2 SC3 SC4 SC5 SC6 STRICT_CORE seq_core_strict)    # v0.9 S1 scatter
+seqc_add_test(test_scatter IDS SC1 SC2 SC3 SC4 SC5 SC6 SC7 SC8 SC9 SC10 SC11 SC12 SC13 STRICT_CORE seq_core_strict)    # v0.11 scatter as four parts, the landing
 seqc_add_test(test_slide IDS GL1)    # v0.3 P3 glide
 seqc_add_test(test_itemtime  IDS seqc_itemtime STRICT_CORE seq_core_strict)    # v0.5 Task 2 seqc_itemTime()
 seqc_add_test(test_micro     IDS micro_offsets templates micro_choke record_place EXTRA queue_equiv.c STRICT_CORE seq_core_strict)    # v0.6 Task 3 microtiming, templates (Task 7: record_place)
@@ -237,6 +237,16 @@ if(TARGET test_buttons)
     target_include_directories(test_buttons BEFORE PRIVATE stubs/buttons stubs)
     target_include_directories(test_buttons SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
     set_source_files_properties(${LXR_ROOT}/Core/Src/buttonHandler.c PROPERTIES COMPILE_OPTIONS -w)
+endif()
+
+# LICHOMAT v0.11: the way back to the defaults, perfHome.c as it is with the test's own clock and sequencer
+seqc_add_test(test_perfhome  IDS PH1 PH2 PH3 PH4 PH5 PH6 PH7 PH8 PH9 EXTRA ${LXR_ROOT}/Core/Src/perfHome.c)
+if(TARGET test_perfhome)
+    target_include_directories(test_perfhome BEFORE PRIVATE stubs/buttons stubs)
+    target_include_directories(test_perfhome SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
+    # the test's own, beside those of the core every test links
+    target_compile_definitions(test_perfhome PRIVATE seqc_currentBpm=test_currentBpm
+        seqc_landings=test_landings seqc_nextLine=test_nextLine)
 endif()
 
 seqc_add_test(test_usbtx     IDS usbtx EXTRA ${LXR_ROOT}/Core/Src/Soundengine/USB/usb_midiTx.c)  # E2.8  USB MIDI out packets and ring
@@ -339,7 +349,7 @@ if(TARGET test_fxsync)
     target_compile_definitions(test_fxsync PRIVATE _DEFAULT_SOURCE)	# M_PI, as test_atmo
 endif()
 # LICHOMAT v0.10: the macro effects of the PLAY screen
-seqc_add_test(test_perffx    IDS PF1 PF2 PF3 PF4 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c)
+seqc_add_test(test_perffx    IDS PF1 PF2 PF3 PF4 PF5 PF6 PF7 PF8 PF9 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c)
 if(TARGET test_perffx)
     target_include_directories(test_perffx BEFORE PRIVATE stubs)
     target_include_directories(test_perffx SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)

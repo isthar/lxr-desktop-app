@@ -46,6 +46,7 @@ uint8_t saveScreenPots[4]; //hold absolute pot position for save page name editi
 
 #include "Soundengine/DSPAudio/modulationNode.h"
 #include "Soundengine/DSPAudio/FX/atmo.h"	// LICHOMAT v0.4: atmo_setParam() (plan D34)
+#include "Soundengine/Sequencer/seq_core.h"	//LICHOMAT v0.11: SEQC_SCAT_GHOST ..
 #include "Soundengine/DSPAudio/FX/perfFx.h"	// LICHOMAT v0.10: the PLAY screen
 
 // uppercase 3 letters in buf
@@ -291,11 +292,13 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_GEN_SRC, CAT_PATTERN, LONG_GEN_SRC},/*TEXT_GEN_SRC*/
 		{SHORT_GEN_SHF, CAT_PATTERN, LONG_GEN_SHF},/*TEXT_GEN_SHF*/
 		{SHORT_FX_DUB, CAT_FX, LONG_FX_DUB},/*TEXT_FX_DUB, LICHOMAT v0.10*/
-		{SHORT_SCAT_TYPE, CAT_PATTERN, LONG_SCAT_TYPE},/*TEXT_SCAT_TYPE*/
-		{SHORT_SCAT_DEPTH, CAT_PATTERN, LONG_SCAT_DEPTH},/*TEXT_SCAT_DEPTH*/
+		{SHORT_SCT_GHOST, CAT_PATTERN, LONG_SCT_GHOST},/*TEXT_SCT_GHOST, LICHOMAT v0.11*/
+		{SHORT_SCT_ROLL, CAT_PATTERN, LONG_SCT_ROLL},/*TEXT_SCT_ROLL*/
 		{SHORT_FX_WARP, CAT_FX, LONG_FX_WARP},/*TEXT_FX_WARP, LICHOMAT v0.10*/
 		{SHORT_FX_VOID, CAT_FX, LONG_FX_VOID},/*TEXT_FX_VOID*/
 		{SHORT_FX_DIRT, CAT_FX, LONG_FX_DIRT},/*TEXT_FX_DIRT*/
+		{SHORT_SCT_TRI, CAT_PATTERN, LONG_SCT_TRI},/*TEXT_SCT_TRI, LICHOMAT v0.11*/
+		{SHORT_SCT_GAP, CAT_PATTERN, LONG_SCT_GAP},/*TEXT_SCT_GAP*/
 
 
 };
@@ -636,11 +639,13 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_GEN_SRC*/	DTYPE_MENU | (MENU_GEN_SRC<<8),
 		/*PAR_GEN_SHF*/	DTYPE_MENU | (MENU_GEN_SHF<<8),
 		/*PAR_FX_DUB*/	DTYPE_0B127,	// LICHOMAT v0.10
-		/*PAR_SCAT_TYPE*/	DTYPE_MENU | (MENU_SCAT_TYPE<<8),
-		/*PAR_SCAT_DEPTH*/	DTYPE_MENU | (MENU_SCAT_DEPTH<<8),
+		/*PAR_SCT_GHOST*/	DTYPE_0B127,	// LICHOMAT v0.11
+		/*PAR_SCT_ROLL*/	DTYPE_0B127,
 		/*PAR_FX_WARP*/	DTYPE_0B127,	// LICHOMAT v0.10
 		/*PAR_FX_VOID*/	DTYPE_0B127,
 		/*PAR_FX_DIRT*/	DTYPE_0B127,
+		/*PAR_SCT_TRI*/	DTYPE_0B127,	// LICHOMAT v0.11
+		/*PAR_SCT_GAP*/	DTYPE_0B127,
 };
 
 
@@ -1745,11 +1750,6 @@ void menu_repaintGeneric()
 				}
 				else if((menuId == MENU_TPL_SAVE) && curParmVal && (curParmVal <= USER_TEMPLATES))	// LICHOMAT v0.7 (V7-11)
 					memcpy(&editDisplayBuffer[1][0], "push: save", 10);
-				else if(menuId == MENU_SCAT_TYPE)	// LICHOMAT v0.9: the scatter type's long name
-				{
-					const char *n = scatTypeLongNames[(curParmVal < scatTypeNames[0][0]) ? curParmVal : 0];
-					memcpy(&editDisplayBuffer[1][0], n, strlen(n));
-				}
 				else if(menuId == MENU_GEN_TYP)		// LICHOMAT v0.8: the type's long name
 				{
 					const char *n = genTypeLongNames[(curParmVal < genTypeNames[0][0]) ? curParmVal : 0];
@@ -2846,8 +2846,6 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_GEN_UND: return genUndoNames[0][0];
 	case MENU_GEN_SRC: return PG_TRACKS;
 	case MENU_GEN_SHF: return 2 * PG_SHF_MAX + 1;
-	case MENU_SCAT_TYPE: return scatTypeNames[0][0];	// LICHOMAT v0.9 (S1)
-	case MENU_SCAT_DEPTH: return scatDepthNames[0][0];
 
 	default:
 		return 0;
@@ -3022,8 +3020,6 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		break;
 	case MENU_GEN_TYP: p = MENU_NAME(genTypeNames); break;	// LICHOMAT v0.8 (G2): past prp ---, as patternGen_checked()
 	case MENU_GEN_UND: p = MENU_NAME(genUndoNames); break;
-	case MENU_SCAT_TYPE: p = MENU_NAME(scatTypeNames); break;	// LICHOMAT v0.9 (S1)
-	case MENU_SCAT_DEPTH: p = MENU_NAME(scatDepthNames); break;
 	case MENU_GEN_STY:
 	case MENU_GEN_DEN:
 	case MENU_GEN_SED: numtostrpu(buf, curParmVal, ' '); return;
@@ -3957,10 +3953,17 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		perfFx_set(PERFFX_DIRT, value);
 		break;
 
-	case PAR_SCAT_TYPE:	// LICHOMAT v0.9: scatter (plan v0.9 S1)
-	case PAR_SCAT_DEPTH:
-		seq_setScatterMenu((paramNr == PAR_SCAT_TYPE) ? value : activeParameters[PAR_SCAT_TYPE],
-				(paramNr == PAR_SCAT_DEPTH) ? value : activeParameters[PAR_SCAT_DEPTH]);
+	case PAR_SCT_GHOST:	// LICHOMAT v0.11: the four scatter parts
+		seq_setScatter(SEQC_SCAT_GHOST, value);
+		break;
+	case PAR_SCT_ROLL:
+		seq_setScatter(SEQC_SCAT_ROLL, value);
+		break;
+	case PAR_SCT_TRI:
+		seq_setScatter(SEQC_SCAT_TRI, value);
+		break;
+	case PAR_SCT_GAP:
+		seq_setScatter(SEQC_SCAT_GAP, value);
 		break;
 
 	case PAR_REV_SIZE:	// LICHOMAT v0.4: the kit block's settings go to the FX bus directly (plan D34)

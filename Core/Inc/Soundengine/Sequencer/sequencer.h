@@ -212,9 +212,13 @@ uint8_t seq_genUndo(uint8_t trackNr, uint8_t pattern);
 /** LICHOMAT v0.9 (plan v0.9 S4): every track of the playing pattern back to its last save or load
  * (seq_genUndo()); the number of tracks it set */
 uint8_t seq_undoAll(void);
-/** LICHOMAT v0.9 (plan v0.9 S1): scatter from the performance page: sct 0..11 (rep rev hlf dbl gat
- * rnd without the kick, then with it), scd 0 off, 1..4; posted, the next seq_tick() applies it */
-void seq_setScatterMenu(uint8_t sct, uint8_t scd);
+/** LICHOMAT v0.11: scatter: the amount 0..127 of one part, SEQC_SCAT_GHOST .. SEQC_SCAT_GAP
+ * (seqc_setScatter()), and the landing (seqc_landHold(), seqc_landAt(), seqc_landOff()); posted, the next
+ * seq_tick() applies them */
+void seq_setScatter(uint8_t knob, uint8_t amount);
+void seq_landHold(void);
+void seq_landOff(void);
+void seq_landAt(uint32_t absStep, uint8_t hole);
 //LICHOMAT v0.3: the step page's slide flag and probability, each keeping the other (plan D23, D26)
 void seq_setStepSlide(uint8_t pattern, uint8_t track, uint8_t step, uint8_t on);
 void seq_setStepProbKeepSlide(uint8_t pattern, uint8_t track, uint8_t step, uint8_t prob);

@@ -23,6 +23,7 @@
 #include "Soundengine/MIDI/MidiVoiceControl.h"
 #include "Soundengine/DSPAudio/CymbalVoice.h"
 #include "Soundengine/Sequencer/sequencer.h"
+#include "perfHome.h"	//LICHOMAT v0.11
 #include "Soundengine/Sequencer/seq_core.h"
 #include "Soundengine/Sequencer/seq_platform.h"
 #include <string.h>
@@ -173,10 +174,9 @@ typedef struct
 	uint8_t rollMask;               /**< one-shot roll triggers, one bit per voice */
 	uint8_t fillValid;              /**< LICHOMAT v0.3: fill holds a post */
 	uint8_t fill;                   /**< LICHOMAT v0.3: fill mode on or off (seq_setFill()) */
-	uint8_t scatValid;              /**< LICHOMAT v0.9: scatter holds a post (seq_setScatterMenu()) */
-	uint8_t scatType;
-	uint8_t scatLevel;
-	uint8_t scatMask;
+	uint8_t scatValid;              /**< LICHOMAT v0.11: seq_scat[] holds a post (seq_setScatter()) */
+	uint8_t landHold, landSet, landHole, landOff;	/**< LICHOMAT v0.11: seq_landHold(), seq_landAt(), seq_landOff() */
+	uint32_t landStep;
 	uint8_t skipMask;               /**< skip-once markers (D6), one bit per track */
 	uint8_t skipStep[NUM_TRACKS];   /**< the step of each skip-once marker */
 } SeqMailbox;
@@ -1239,14 +1239,41 @@ void seq_setFill(uint8_t on)
 	seq_mailboxUnlock(primask);
 }
 //------------------------------------------------------------------------------
-void seq_setScatterMenu(uint8_t sct, uint8_t scd)
+static uint8_t seq_scat[SEQC_SCAT_KNOBS];
+void seq_setScatter(uint8_t knob, uint8_t amount)
+{
+	if(knob >= SEQC_SCAT_KNOBS) return;
+	const uint32_t primask = seq_mailboxLock();
+	seq_scat[knob] = amount;
+	seq_mailbox.scatValid = 1;
+	seq_mailboxPosted = 1;
+	seq_mailboxUnlock(primask);
+}
+//------------------------------------------------------------------------------
+/** LICHOMAT v0.11: the landing (seqc_landHold(), seqc_landAt()); posted like the rest */
+void seq_landHold(void)
 {
 	const uint32_t primask = seq_mailboxLock();
-	seq_mailbox.scatType = (uint8_t)(sct % SEQC_SCAT_TYPES);
-	seq_mailbox.scatLevel = (scd > SEQC_SCAT_LEVELS) ? SEQC_SCAT_LEVELS : scd;
-	//voice 1 (the kick) keeps playing its own steps, unless the type is one of the second six
-	seq_mailbox.scatMask = (sct >= SEQC_SCAT_TYPES) ? 0x7F : 0x7E;
-	seq_mailbox.scatValid = 1;
+	seq_mailbox.landHold = 1;
+	seq_mailbox.landSet = seq_mailbox.landOff = 0;
+	seq_mailboxPosted = 1;
+	seq_mailboxUnlock(primask);
+}
+void seq_landOff(void)
+{
+	const uint32_t primask = seq_mailboxLock();
+	seq_mailbox.landHold = seq_mailbox.landSet = 0;
+	seq_mailbox.landOff = 1;
+	seq_mailboxPosted = 1;
+	seq_mailboxUnlock(primask);
+}
+void seq_landAt(uint32_t absStep, uint8_t hole)
+{
+	const uint32_t primask = seq_mailboxLock();
+	seq_mailbox.landSet = 1;
+	seq_mailbox.landOff = 0;
+	seq_mailbox.landStep = absStep;
+	seq_mailbox.landHole = hole;
 	seq_mailboxPosted = 1;
 	seq_mailboxUnlock(primask);
 }
@@ -1847,6 +1874,16 @@ static bool seq_cbStepOn(void *ctx, uint8_t pattern, uint8_t track, uint8_t step
 	return seq_intIsMainStepActive(track, step, pattern) != 0;
 }
 //------------------------------------------------------------------------------
+/** LICHOMAT v0.11: the four bars' words at once */
+static uint64_t seq_cbTrackSteps(void *ctx, uint8_t pattern, uint8_t track)
+{
+	(void)ctx;
+	uint64_t w = 0;
+	for(uint32_t bar = 0; bar < NUM_BARS; bar++)
+		w |= (uint64_t)seq_patternSet.seq_mainSteps[bar][pattern][track] << (16u * bar);
+	return w;
+}
+//------------------------------------------------------------------------------
 static const Step *seq_cbStep(void *ctx, uint8_t pattern, uint8_t track, uint8_t step)
 {
 	(void)ctx;
@@ -2203,6 +2240,7 @@ static void seq_cbStepBoundary(void *ctx, uint32_t absStep)
 
 	//---------- now check if the master track is at a full beat position to flash the start/stop button --------
 	const uint8_t masterStepPos = seqc_barStep();   //LICHOMAT v0.2: the master bar
+	perfHome_boundary(absStep, seqc_landings());	//LICHOMAT v0.11: a landing cuts the effects at its very step
 	seq_muteSceneBoundary(masterStepPos);   //LICHOMAT v0.3: a recalled mute scene (plan D18)
 	if((masterStepPos&3) == 0)
 	{
@@ -2358,6 +2396,7 @@ static const seqc_host_t seq_host =
 {
 	.ctx = NULL,
 	.stepOn = seq_cbStepOn,
+	.trackSteps = seq_cbTrackSteps,
 	.step = seq_cbStep,
 	.timing = seq_cbTiming,
 	.trackLength = seq_cbTrackLength,
@@ -2393,6 +2432,7 @@ static void seq_initCore(void)
 
 	seqp_init();
 	seqc_init(&seq_host, SEQC_CPU_HZ);
+	seqc_setRollRamp(true);	//LICHOMAT v0.11: a held roll comes up over a beat
 	seq_coreReady = 1;
 }
 //------------------------------------------------------------------------------
@@ -2422,7 +2462,13 @@ static void seq_applyMailbox(void)
 	if(mb.fillValid)
 		seqc_setFill(mb.fill != 0);
 	if(mb.scatValid)
-		seqc_setScatter(mb.scatType, mb.scatLevel, mb.scatMask);	//LICHOMAT v0.9 (plan v0.9 S1)
+		seqc_setScatter(seq_scat);	//LICHOMAT v0.11
+	if(mb.landOff)
+		seqc_landOff();
+	if(mb.landHold)
+		seqc_landHold();
+	if(mb.landSet)
+		seqc_landAt(mb.landStep, mb.landHole);
 
 	if(mb.transport & SEQ_MB_STOP)
 		seqc_stop();

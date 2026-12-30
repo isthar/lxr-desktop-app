@@ -460,14 +460,16 @@ enum ParamEnums
 	PAR_GEN_SRC,
 	PAR_GEN_SHF,
 	// LICHOMAT v0.9: the performance page's first screen, menu only, not saved: the macro effects
-	// (perfFx.h) and the scatter's type and depth (plan v0.9 S2)
+	// (perfFx.h) and v0.11's four scatter parts (seqc_setScatter())
 	PAR_FX_DUB,		/*324*/
-	PAR_SCAT_TYPE,
-	PAR_SCAT_DEPTH,
+	PAR_SCT_GHOST,
+	PAR_SCT_ROLL,
 	PAR_FX_WARP,		// LICHOMAT v0.10
 	PAR_FX_VOID,
 	PAR_FX_DIRT,
-	NUM_PARAMS	/*330*/
+	PAR_SCT_TRI,		// LICHOMAT v0.11
+	PAR_SCT_GAP,
+	NUM_PARAMS	/*332*/
 };
 
 extern uint8_t parameterOrder[END_OF_SOUND_PARAMETERS];

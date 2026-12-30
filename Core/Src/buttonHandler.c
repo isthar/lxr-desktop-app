@@ -26,6 +26,7 @@
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Preset/PresetManager.h"
 #include "Soundengine/FxBus.h"
+#include "perfHome.h"	//LICHOMAT v0.11
 #include "Soundengine/DSPAudio/FX/atmo.h"	//LICHOMAT v0.4: atmo_toggleFreeze() (plan D37)
 #include "Soundengine/DSPAudio/FX/perfFx.h"	//LICHOMAT v0.10: the throw and the drop
 
@@ -60,6 +61,7 @@ static uint8_t buttonHandler_mutedVoices = 0;
 static uint8_t buttonHandler_fillHeld = 0;
 //LICHOMAT v0.9: SHIFT + step 4 in the performance mode throws into the delay while step 4 is held (plan v0.9 S3)
 static uint8_t buttonHandler_throwHeld = 0;
+static uint8_t buttonHandler_landHeld = 0;	//LICHOMAT v0.11: SHIFT + step 6
 //LICHOMAT v0.4: step 3 is held with its roll on, which SHIFT's release shows on its LED (v0.4 review, plan D37)
 static uint8_t buttonHandler_step3Rolls = 0;
 //LICHOMAT v0.3: the step LED of a recalled mute scene that waits, and the applied scenes seen (plan D17)
@@ -322,6 +324,7 @@ static void buttonHandler_setTimeraction(uint8_t buttonNr) {
 //periodically called handler for timed actions
 //-> hold a step button for a long time to select/rec automation
 void buttonHandler_tick() {
+	perfHome_tick();	//LICHOMAT v0.11
 	if ((systick_ticks > buttonHandler_buttonTimer)) {
 		if (buttonHandler_buttonTimerStepNr >= 0) //!=NO_STEP_SELECTED)
 		{
@@ -853,27 +856,11 @@ static void buttonHandler_setTrackRotation(uint8_t seqButtonPressed)
 }
 */
 //--------------------------------------------------------
-/** LICHOMAT v0.10: the drop: every PLAY effect off with its tail, the DJ filter flat, scatter and
- * freeze off, at once; the pattern and the mutes stay */
-static void buttonHandler_drop(void)
-{
-	activeParameters[PAR_FX_DUB] = activeParameters[PAR_FX_VOID] = activeParameters[PAR_FX_DIRT] = 0;
-	activeParameters[PAR_FX_WARP] = PERFFX_WARP_OFF;
-	atmo_setVoid(0);
-	perfFx_drop();
-	activeParameters[PAR_DJ_FILTER] = 64;	/* flat, as atmo.c's ATMO_DJ_FLAT */
-	atmo_setParam(PAR_DJ_FILTER, 64 / 127.f);
-	activeParameters[PAR_SCAT_DEPTH] = 0;
-	seq_setScatterMenu(activeParameters[PAR_SCAT_TYPE], 0);
-	if(activeParameters[PAR_REV_FREEZE])
-		atmo_toggleFreeze();
-	menu_repaintAll();
-}
 /** LICHOMAT v0.9 (plan v0.9 S4): the drop, and the playing pattern's tracks back to the last save */
 static void buttonHandler_performUndo(void)
 {
 	seq_undoAll();
-	buttonHandler_drop();
+	perfHome_now();
 	led_updateSeqLeds();
 }
 //--------------------------------------------------------
@@ -890,11 +877,16 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 
 		case SEQ_DRUM1:
 			//LICHOMAT v0.2: SHIFT + step 1 moves the selected track's steps one step earlier
+			//LICHOMAT v0.11: not while playing on the PLAY screen, where a slip would wreck the groove unseen
+			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+				break;
 			seq_rotateTrack(menu_getActiveVoice(), menu_getViewedPattern(), -1);
 			led_updateSeqLeds();
 			break;
 		case SEQ_DRUM2:
 			//LICHOMAT v0.2: SHIFT + step 2 one step later (both within the track length)
+			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+				break;
 			seq_rotateTrack(menu_getActiveVoice(), menu_getViewedPattern(), 1);
 			led_updateSeqLeds();
 			break;
@@ -917,11 +909,21 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			break;
 		case SEQ_CLP:
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-				buttonHandler_drop();	//LICHOMAT v0.10: SHIFT + step 5
+				perfHome_now();	//LICHOMAT v0.10: SHIFT + step 5
 			break;
 		case SEQ_CL_HH:
+			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+			{
+				//LICHOMAT v0.11: SHIFT + step 6 held: the groove tightens without the kick, and the
+				//release lands it on the one (perfHome.h)
+				buttonHandler_landHeld = 1;
+				perfHome_hold();
+				led_setValue(1, ledNr);
+			}
+			break;
 		case SEQ_OP_HH:
-			//single instrument buttons
+			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+				perfHome_morph();	//LICHOMAT v0.11: SHIFT + step 7, the knobs glide home
 			break;
 
 		case SEQ_KIT: //kit
@@ -1403,6 +1405,15 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 	{
 		buttonHandler_throwHeld = 0;
 		perfFx_throw(0);
+		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+			led_setValue(0, ledNr);
+	}
+
+	//LICHOMAT v0.11: and that of step 6 lands
+	if((seqButtonPressed == SEQ_CL_HH) && buttonHandler_landHeld)
+	{
+		buttonHandler_landHeld = 0;
+		perfHome_release();
 		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
 			led_setValue(0, ledNr);
 	}

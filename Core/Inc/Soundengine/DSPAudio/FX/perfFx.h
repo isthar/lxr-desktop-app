@@ -33,7 +33,8 @@ void perfFx_set(perfFx_knob_t knob, uint8_t value);
 void perfFx_throw(uint8_t on);
 /** every knob off and the tails cut within a block: the drop */
 void perfFx_drop(void);
-/** both stereo outputs in place, before the DJ filter; frames is at most OUTPUT_DMA_SIZE */
+/** both stereo outputs in place, after the DJ filter (v0.11), so the echo and the space ring on while
+ * it closes; frames is at most OUTPUT_DMA_SIZE */
 void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames);
 
 /* the void's side of the reverb stage (atmo.c), all in the audio interrupt */

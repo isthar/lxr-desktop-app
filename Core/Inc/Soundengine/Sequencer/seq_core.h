@@ -530,6 +530,9 @@ typedef struct seqc_host
 	 * track's tempo is read and its step generated, as stepBoundary() is for the tracks
 	 * on the master grid. NULL: not called */
 	void		(*trackStep)(void *ctx, uint8_t track);
+	/** v0.11: all of a track's stepOn() at once, bit s step s, for scatter: it looks at whole
+	 * tracks at every boundary. NULL: the core asks stepOn() for each step */
+	uint64_t	(*trackSteps)(void *ctx, uint8_t pattern, uint8_t track);
 	/* -- v0.6 (spec v0.6 M28); both may be NULL -- */
 	/** the step's fine microtiming, -6..+5 ticks of a step at x1 (stepFine_get(),
 	 * SeqStepTypes.h); any other value counts as 0. Read with timing(). NULL: 0 */
@@ -817,32 +820,51 @@ void seqc_skipOnce(uint8_t track, uint8_t step);
  * evaluated from the next call on. Ignored inside a callback, like the other mutating calls */
 void seqc_setFill(bool on);
 //------------------------------------------------------------------------------
-/** v0.9 (plan v0.9 S1): scatter, the tracks in mask play other steps of their own while
- * level is 1..SEQC_SCAT_LEVELS, 0 is off. Their step index runs on, so they are back in
- * place when it ends. A setting applies from the next step whose early part is generated
- * (about one step later); a change makes the tracks anchor again from what plays. Types:
- * - REP: loops the 8, 4, 2 or 1 steps around the anchor (levels 1-4);
- * - REV: plays backwards from the anchor in a block of 16, 8, 4 or 2 steps;
- * - HLF: plays each step 2, 3, 4 or 8 times, through the 16-step block;
- * - DBL: jumps 2, 3, 4 or 6 steps at a time through the 16-step block;
- * - GAT: drops the 16ths of the bar but every 4th, every 2nd ... (keeps 3, 2, 1, 1/2 per beat);
- * - RND: plays the 16-step block in one of four fixed orders, from mild to wild.
- * The blocks are aligned to the track's steps and never longer than the track. Tracks on
- * their own grid (tempo not x1) are not scattered. A stop drops the anchors, the setting
- * stays. Ignored inside a callback, like the other mutating calls */
+/** v0.11: scatter: four parts a drummer might add to the pattern, one knob each (0..127), written
+ * out over a phrase of 4 bars. A knob only ever fades hits in and out: every hit of a part has
+ * its own start on the knob and is at full loudness 24 further on, so each step of the knob moves
+ * a few hits by a little; the same knobs always play the same, and turning back takes the hits
+ * away in the reverse order. The bars fill from the phrase's end to its start. The parts add up:
+ * - GHOST: soft snare hits around the backbeat, then the percussion answers the snare three
+ *   16ths later, then hats on the empty off 16ths; from 97 all of them louder;
+ * - ROLL: a pickup of the snare into the phrase's one, then one into bar 3, then hats in 32nds,
+ *   at last a roll that grows over the last half bar;
+ * - TRI: three against four in bars 1 to 3: first as an accent of what is there, then the missing
+ *   hits come in, at last only they are left of the percussion; bar 4 stays straight;
+ * - GAP: holes in the second half of bar 4, then of bar 2: the hats sink, then the percussion,
+ *   at the end the kick. It does not touch what the other three add.
+ * The first 16th of a bar is never touched. An added hit takes the sound (note, p-locks) of the
+ * track's last programmed hit, and the timing of its own place. Tracks on their own grid (tempo
+ * not x1) play as they are. A setting applies from the next step whose first hit is not out yet.
+ * Ignored inside a callback, like the other mutating calls */
 enum
 {
-	SEQC_SCAT_REP,
-	SEQC_SCAT_REV,
-	SEQC_SCAT_HLF,
-	SEQC_SCAT_DBL,
-	SEQC_SCAT_GAT,
-	SEQC_SCAT_RND,
-	SEQC_SCAT_TYPES
+	SEQC_SCAT_GHOST,
+	SEQC_SCAT_ROLL,
+	SEQC_SCAT_TRI,
+	SEQC_SCAT_GAP,
+	SEQC_SCAT_KNOBS
 };
-#define SEQC_SCAT_LEVELS	4u
-#define SEQC_SCAT_SILENT	0xFFu	/**< internal: the occurrence does not play */
-void seqc_setScatter(uint8_t type, uint8_t level, uint8_t mask);
+void seqc_setScatter(const uint8_t amount[SEQC_SCAT_KNOBS]);
+//------------------------------------------------------------------------------
+/** v0.11: the landing. seqc_landHold(): from the next beat the kick is out and, bar by bar, the
+ * other voices loop three steps, two steps, then share out the 16ths, until a landing is set.
+ * seqc_landAt(): the pattern as it is comes back at step absStep; the hole 16ths before it are
+ * silent (4: but for one snare on the last). Without a hold before it only the hole is left out.
+ * seqc_landings() counts the landings reached, at the boundary, before stepBoundary() */
+void seqc_landHold(void);
+void seqc_landAt(uint32_t absStep, uint8_t hole);
+uint8_t seqc_landings(void);
+/** no landing and no hold any more: the pattern goes on as it is, landings is not counted */
+void seqc_landOff(void);
+/** the first step at least least steps from the one that plays, at the start of a unit of unit
+ * 16ths of the bar (unit a power of two; more than 16: counted from the start). In a pattern
+ * that does not fill whole bars: at the pattern's own start */
+uint32_t seqc_nextLine(uint8_t unit, uint8_t least);
+//------------------------------------------------------------------------------
+/** v0.11: a held roll starts at 45 and is at SEQC_ROLL_VELOCITY after a beat; off after
+ * seqc_init() */
+void seqc_setRollRamp(bool on);
 
 //------------------------------------------------------------------------------
 // Queries. Pure reads, allowed at any time in the core's context, also inside

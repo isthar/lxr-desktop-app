@@ -37,7 +37,13 @@ static struct
 {
 	float dub, warp, voidK, dirt;		/* the knobs, smoothed per block */
 	float send, wet;			/* the echo's send and return gains at the end of the last block */
-	float dryG, voidWet, voidSendG;
+	float dryG, voidWet, voidSendG, thin;
+	float ref, wetMs, echoMs;		/* the mix's, the reverb's and the echo's loudness, slow mean squares */
+	uint8_t pair;				/* the output the returns go to, 0 or 2, and the blocks it may be silent */
+	uint16_t pairLeft;
+	float kick, kickMax, duck;		/* the bottom's peak, its loudest of the last seconds; the space's ducking */
+	float driftL[2], driftR[2], drift;	/* the space's slow low-pass */
+	float dirtIn, dirtOut, dirtG;		/* the dirt's before and after, and its make-up */
 	float env;				/* the mix's peak, for the echo's ducking */
 	float hp1, hp2, hp3, hp4;		/* the warp's low cut, then the sends' */
 	float sendEnv, sendGain;		/* the sends' leveller */
@@ -147,32 +153,44 @@ void perfFx_voidReturn(const float *wetL, const float *wetR, uint32_t frames, fl
 	pfx_voidGot = 1;
 }
 
-/* the driven stage: under 130 Hz the mix is only rounded, above it is pushed into a lopsided
- * curve (even harmonics) at twice the rate and its fizz is rolled off */
+/* the dirt's drive: 4 to 28 dB over the knob, the same part of a dB with every step (at the knob's
+ * start none of it is in the mix), and the level it goes back with */
+static inline float pfx_drive(float k) { return expf(0.4605f + 2.763f * k); }
+static inline float pfx_norm(float k) { return expf(-0.35f * (0.4605f + 2.763f * k)); }
+
+/* the driven stage: the bottom is only rounded, above it the mix is pushed into a lopsided curve
+ * (even harmonics) at twice the rate, beside the clean mix up to the end of the knob, and its
+ * fizz is rolled off. 1 / drive^0.35 keeps the peaks near where they were, so what is quiet comes
+ * up and what is loud gets round */
 static void pfx_dirt(Chan *c, float *x, uint32_t n, float k0, float k1)
 {
-	const float cLo = onePole(130.f, REAL_FS), cTop = onePole(9000.f, REAL_FS);
+	/* the kick's body comes into it only near the end */
+	const float cLo = onePole(130.f - 125.f * fmaxf(k1 - 0.6f, 0.f), REAL_FS), cTop = onePole(12500.f - 6500.f * k1, REAL_FS);
 	const float dk = (k1 - k0) / (float)n;
-	float k = k0;
+	const float d0 = pfx_drive(k0), n0 = pfx_norm(k0);
+	const float dd = (pfx_drive(k1) - d0) / (float)n, dn = (pfx_norm(k1) - n0) / (float)n;
+	const float o0 = sat(0.35f * k0), doff = (sat(0.35f * k1) - o0) / (float)n;
+	float k = k0, drive = d0, norm = n0, off = o0;
 	for(uint32_t i = 0; i < n; i++)
 	{
 		k += dk;
-		const float drive = 1.f + 34.f * k * k;
-		const float mix = (k < 0.25f) ? 4.f * k : 1.f;
+		drive += dd;
+		norm += dn;
+		off += doff;
+		const float mix = k * (1.5f - 0.5f * k);
 		c->lo += cLo * (x[i] - c->lo);
 		const float hi = x[i] - c->lo;
 		const float mid = 0.5f * (hi + c->prevHi);
 		c->prevHi = hi;
-		const float bias = 0.35f * k, off = sat(bias);
+		const float bias = 0.35f * k;
 		const float y = 0.5f * (sat(mid * drive + bias) + sat(hi * drive + bias)) - off;
 		c->sat += cTop * (y - c->sat);
-		const float push = 1.f + 1.6f * k;
-		x[i] = sat(c->lo * push) * (1.f - 0.45f * k) + hi + mix * (c->sat * (0.55f - 0.27f * k) - hi);
+		x[i] = c->lo + k * (sat(c->lo * (1.f + 1.4f * k * k)) - c->lo) + hi + mix * (c->sat * norm - hi);
 	}
 }
 
 /* the echo: n / 2 steps of the half-rate loop. in is the send's source; wetL, wetR its return */
-static void pfx_echo(const float *in, float *wetL, float *wetR, uint32_t n, float shiftHz)
+static void pfx_echo(const float *in, float *wetL, float *wetR, uint32_t n, float shiftHz, float hit)
 {
 	const float k = s.dub, w = fabsf(s.warp);
 	const uint8_t thrown = pfx_throwOn;
@@ -186,10 +204,13 @@ static void pfx_echo(const float *in, float *wetL, float *wetR, uint32_t n, floa
 	/* the repeats: a long tail from the start, past 3/4 of the knob the loop grows by itself */
 	s.fling = thrown ? 1.f : s.fling * 0.999f;
 	const float knobFb = (k < 0.75f) ? 0.68f + 0.2533f * k : 0.87f + 0.92f * (k - 0.75f);
-	const float fb = (knobFb < 0.86f) ? knobFb + (0.86f - knobFb) * s.fling : knobFb;
+	/* past 3/4 the kick rides the loop: it gives way on the hit and grows between the hits */
+	const float fb = (knobFb < 0.86f) ? knobFb + (0.86f - knobFb) * s.fling : knobFb * (1.f - 0.16f * hit * clamp01(4.f * k - 2.8f));
+	/* a throw walks away: thinner and darker with every repeat, unless the knob holds the echo */
+	const float walk = thrown ? 0.f : (1.f - s.fling) * clamp01(1.f - 8.f * k);
 	const float sendTo = thrown ? 1.f : clamp01(2.5f * k) * ((k > 0.8f) ? 1.f - 2.f * (k - 0.8f) : 1.f);
 	const float dSend = (sendTo - s.send) / (float)(n / 2);
-	const float cHp = onePole(170.f, FS_LOOP), cLp = onePole(6500.f - 4000.f * k, FS_LOOP);
+	const float cHp = onePole(170.f + 530.f * walk, FS_LOOP), cLp = onePole(6500.f - 4000.f * k - 5000.f * walk, FS_LOOP);
 	const float wow = 3.f + 9.f * k + 42.f * w;
 	/* the slow LFO and the flutter, stepped per block and drawn as lines */
 	const float l0 = sinf(s.lfo1), f0 = sinf(s.lfo2);
@@ -288,7 +309,7 @@ static void pfx_cut(void)
 	const float time = s.time;
 	memset(&s, 0, sizeof s);
 	s.time = time;
-	s.dryG = s.sendGain = 1.f;
+	s.dryG = s.sendGain = s.dirtG = 1.f;
 	memset(pfx_line, 0, sizeof pfx_line);
 	memset(pfx_voidIn, 0, sizeof pfx_voidIn);
 	pfx_voidGot = 0;
@@ -323,6 +344,8 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 
 	float x[4][OUTPUT_DMA_SIZE], mid[OUTPUT_DMA_SIZE], src[OUTPUT_DMA_SIZE], wetL[OUTPUT_DMA_SIZE], wetR[OUTPUT_DMA_SIZE];
 	int16_t *const o[4] = { out1, out1 + 1, out2, out2 + 1 };
+	const uint8_t dirty = (dirt0 > 0.f) || (s.dirt > 0.f);
+	float before = 0.f, after = 0.f;
 	uint8_t live = 0;	/* the channels that carry something */
 	for(uint32_t c = 0; c < 4; c++)
 	{
@@ -334,18 +357,44 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 		}
 		if(any || (fabsf(s.ch[c].lo) > SILENT))
 			live |= (uint8_t)(1u << c);
-		if((live & (1u << c)) && ((dirt0 > 0.f) || (s.dirt > 0.f)))
+		if((live & (1u << c)) && dirty)
+		{
+			for(uint32_t i = 0; i < frames; i++)
+				before += x[c][i] * x[c][i];
 			pfx_dirt(&s.ch[c], x[c], frames, dirt0, s.dirt);
+			for(uint32_t i = 0; i < frames; i++)
+				after += x[c][i] * x[c][i];
+		}
+	}
+	if(dirty)
+	{	/* as loud as it came in: the knob changes the sound, hardly the level */
+		s.dirtIn += 0.008f * (before - s.dirtIn);
+		s.dirtOut += 0.008f * (after - s.dirtOut);
+		float to = sqrtf((s.dirtIn + 1e-4f) / (s.dirtOut + 1e-4f));
+		to = ((to > 1.2f) ? 1.2f : (to < 0.2f) ? 0.2f : to) * (1.f + 0.15f * s.dirt * s.dirt);	/* a wall is 1.2 dB taller */
+		to = 1.f + (to - 1.f) * clamp01(8.f * s.dirt);	/* and at 0 it is the mix itself, however fast the knob */
+		const float d = (to - s.dirtG) * n1;
+		for(uint32_t c = 0; c < 4; c++)
+			for(uint32_t i = 0; (live & (1u << c)) && (i < frames); i++)
+				x[c][i] *= s.dirtG + d * (float)(i + 1);
+		s.dirtG = to;
+	}
+	else
+	{
+		s.dirtIn = s.dirtOut = 0.f;
+		s.dirtG = 1.f;
 	}
 
 	/* what the echo, the warp and the void hear: the mix in the middle without the kick's body */
 	const float cHp = onePole(150.f, REAL_FS), cSend = onePole(240.f, REAL_FS);
-	float peak = 0.f, srcPeak = 0.f;
+	float peak = 0.f, srcPeak = 0.f, ms = 0.f, low = 0.f;
 	for(uint32_t i = 0; i < frames; i++)
 	{
 		const float m = 0.5f * (x[0][i] + x[1][i] + x[2][i] + x[3][i]);
 		if(fabsf(m) > peak) peak = fabsf(m);
+		ms += m * m;
 		s.hp1 += cHp * (m - s.hp1);
+		if(fabsf(s.hp1) > low) low = fabsf(s.hp1);
 		const float h = m - s.hp1;
 		s.hp2 += cHp * (h - s.hp2);
 		mid[i] = h - s.hp2;
@@ -365,8 +414,22 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 		src[i] *= s.sendGain;
 	}
 	s.env = (peak > s.env) ? peak : s.env * 0.985f;
+	/* the kick, from the bottom alone and against its own loudest: hats do not duck the space */
+	s.kick = (low > s.kick) ? low : s.kick * 0.96f;
+	s.kickMax = fmaxf(fmaxf(low, s.kickMax * 0.9998f), 0.02f);
+	const float hit = clamp01(1.25f * s.kick / s.kickMax);
+	ms *= n1;
+	/* follows a softer mix in seconds, but holds when the mix is taken away: the echo and the space play on alone */
+	s.ref += ((ms > s.ref) ? 0.01f : (ms > 0.01f * s.ref) ? 0.0006f : 0.00003f) * (ms - s.ref);
 
-	const uint32_t pair = (live & 3u) ? 0u : (live & 12u) ? 2u : 0u;	/* where the returns go */
+	/* the returns go where the mix is, and stay there until that output has been silent for 2 s */
+	if(live & (3u << s.pair))
+		s.pairLeft = 1400;
+	else if(s.pairLeft > 0)
+		s.pairLeft--;
+	else if(live)
+		s.pair ^= 2u;
+	const uint32_t pair = s.pair;
 	memset(wetL, 0, sizeof wetL);
 	memset(wetR, 0, sizeof wetR);
 	if((warp0 != 0.f) || (s.warp != 0.f))
@@ -390,32 +453,50 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 	if((s.dub > 0.f) || pfx_throwOn || s.echoOn)
 	{
 		float eL[OUTPUT_DMA_SIZE], eR[OUTPUT_DMA_SIZE];
-		pfx_echo(src, eL, eR, frames, 45.f * s.warp * fabsf(s.warp));
+		pfx_echo(src, eL, eR, frames, 45.f * s.warp * fabsf(s.warp), hit);
 		/* the repeats step back while the mix hits and swell up between the hits */
 		const float to = 1.5f * (1.f - 0.5f * clamp01(1.2f * s.env)) * (1.f + 0.7f * s.fling);
-		const float d = (to - s.wet) * n1;
+		/* the loop may grow by itself, but it stays under the mix's loud moments (s.ref); a throw may come out */
+		float e2 = 0.f;
+		for(uint32_t i = 0; i < frames; i++)
+			e2 += eL[i] * eL[i] + eR[i] * eR[i];
+		e2 *= 0.5f * n1 * to * to;
+		s.echoMs += ((e2 > s.echoMs) ? 0.02f : 0.004f) * (e2 - s.echoMs);
+		const float most = (0.4f + 0.6f * s.fling) * s.ref + 1e-6f;
+		const float hold = (s.echoMs > most) ? sqrtf(most / s.echoMs) : 1.f;
+		const float d = (to * hold - s.wet) * n1;
 		for(uint32_t i = 0; i < frames; i++)
 		{
 			s.wet += d;
 			wetL[i] += eL[i] * s.wet;
 			wetR[i] += eR[i] * s.wet;
 		}
-		s.wet = to;
+		s.wet = to * hold;
 	}
 
-	/* void: first the space opens, then the ground goes */
+	/* void: first a room behind the mix that stays whole, from 3/4 of the knob the ground goes. How loud the space is
+	 * hangs on the knob and the mix's own loudness, not on the kit or on how long the tail has grown */
 	const float sendTo = clamp01(2.2f * s.voidK);
-	const float gone = clamp01(1.7f * s.voidK - 0.6f);	/* 0 up to a third, 1 near the end */
+	const float gone = clamp01(12.5f * s.voidK - 11.5f);	/* the fader closes in the last 8 % */
 	const float dryTo = 1.f - gone * gone * (3.f - 2.f * gone);
 	if((void0 == 0.f) && (s.voidWet == 0.f))
 		s.voidWet = pfx_voidGot ? pfx_kitGain : 0.f;	/* the kit's reverb goes on where it was */
-	const float down = s.voidWet * 0.9985f;
-	const float wetTo = (s.voidK > 0.f) ? fmaxf(pfx_kitGain, 0.9f + 1.3f * s.voidK) : ((down > pfx_kitGain + 0.002f) ? down : 0.f);
+	const float down = s.voidWet * 0.985f;	/* back at 0 the space closes in half a second */
+	/* before the ducking -23 dB under the mix at the first step, 0.27 dB more with each up to 3/4, then
+	 * less */
+	const float loud = expf(-2.65f + 3.99f * fminf(s.voidK, 0.75f) + 0.92f * fmaxf(s.voidK - 0.75f, 0.f)) * sqrtf(s.ref / (s.wetMs + 1e-7f));
+	/* it breathes in: the kick pushes the space down and it swells up into the next one, slower and
+	 * deeper the further the knob; that goes on when the kick itself has gone under */
+	const float back = 1.f - expf(-1.f / (6.f + 24.f * s.voidK * s.voidK));
+	s.duck = (hit > s.duck) ? hit : s.duck + back * (hit - s.duck);
+	const float depth = (s.voidK < 0.6f) ? 0.4f + 0.65f * s.voidK : 0.79f - 0.4f * (s.voidK - 0.6f);
+	const float aim = fminf(loud, 8.f) * (1.f - depth * s.duck);
+	const float wetTo = (s.voidK > 0.f) ? fmaxf(pfx_kitGain, s.voidWet + 0.3f * (aim - s.voidWet)) : ((down > pfx_kitGain + 0.002f) ? down : 0.f);
 	if((void0 > 0.f) || (s.voidK > 0.f) || pfx_voidGot)
 	{
-		const float cut = onePole(20.f * expf(4.2f * clamp01(1.5f * s.voidK - 0.2f)), REAL_FS);
+		const float cut = onePole(30.f * expf(3.77f * clamp01(4.5f * s.voidK - 3.375f)), REAL_FS);
 		const float dd = (dryTo - s.dryG) * n1, ds = (sendTo - s.voidSendG) * n1, dw = (wetTo - s.voidWet) * n1;
-		const uint8_t thin = (s.voidK > 0.13f);
+		const float thinTo = clamp01(8.f * s.voidK - 5.6f), dt = (thinTo - s.thin) * n1;	/* from 70 to 82 % */
 		for(uint32_t i = 0; i < frames; i++)
 		{
 			s.voidSendG += ds;
@@ -426,17 +507,24 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 			if(!(live & (1u << c)))
 				continue;
 			Chan *h = &s.ch[c];
-			float g = s.dryG;
+			float g = s.dryG, thin = s.thin;
 			for(uint32_t i = 0; i < frames; i++)
 			{
 				g += dd;
 				h->h1 += cut * (x[c][i] - h->h1);
 				const float v = x[c][i] - h->h1;
 				h->h2 += cut * (v - h->h2);
-				x[c][i] = g * (thin ? v - h->h2 : x[c][i]);
+				thin += dt;
+				x[c][i] = g * (x[c][i] + thin * (v - h->h2 - x[c][i]));
 			}
 		}
-		float dry = s.dryG;
+		/* the space drifts: a slow low-pass, one round in 8 bars, the ears a quarter of it apart */
+		const float beat = seqc_currentBpm();
+		s.drift = wrap(s.drift + PI2 * (float)frames / REAL_FS * ((beat > 20.f) ? beat : 120.f) / (60.f * 32.f));
+		const float wide = clamp01(2.f * s.voidK - 0.2f), mid0 = 9.4f - 1.3f * wide;	/* ln Hz: 12 k down to 3.3 k */
+		const float fl = onePole(expf(mid0 + 0.69f * wide * sinf(s.drift)), REAL_FS);
+		const float fr = onePole(expf(mid0 + 0.69f * wide * cosf(s.drift)), REAL_FS);
+		float dry = s.dryG, space = 0.f;
 		for(uint32_t i = 0; i < frames; i++)
 		{
 			dry += dd;
@@ -445,11 +533,19 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 			wetR[i] *= 0.3f + 0.7f * dry;
 			if(pfx_voidGot)
 			{
-				wetL[i] += pfx_voidL[i] * s.voidWet;
-				wetR[i] += pfx_voidR[i] * s.voidWet;
+				s.driftL[0] += fl * (pfx_voidL[i] - s.driftL[0]);
+				s.driftL[1] += fl * (s.driftL[0] - s.driftL[1]);
+				s.driftR[0] += fr * (pfx_voidR[i] - s.driftR[0]);
+				s.driftR[1] += fr * (s.driftR[0] - s.driftR[1]);
+				space += s.driftL[1] * s.driftL[1] + s.driftR[1] * s.driftR[1];
+				wetL[i] += s.driftL[1] * s.voidWet;
+				wetR[i] += s.driftR[1] * s.voidWet;
 			}
 		}
+		space *= 0.5f * n1;	/* its loudness, for the next block's gain */
+		s.wetMs += ((space > s.wetMs) ? 0.4f : 0.0025f) * (space - s.wetMs);
 		s.dryG = dryTo;
+		s.thin = thinTo;
 		s.voidSendG = sendTo;
 		s.voidWet = wetTo;
 	}

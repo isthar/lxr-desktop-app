@@ -101,6 +101,7 @@ typedef enum
 	FAKE_READ_FINE,		/**< v0.6 */
 	FAKE_READ_TMPL,
 	FAKE_READ_VTMPL,	/**< v0.7 */
+	FAKE_READ_TRACK_STEPS,	/**< v0.11 */
 	FAKE_NUM_READS
 } fake_read_t;
 

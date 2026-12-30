@@ -339,9 +339,11 @@ static const struct { const char *name; uint16_t par; } render_params[] = {
 	{ "gen_src", PAR_GEN_SRC },
 	{ "gen_shf", PAR_GEN_SHF },
 	{ "fx_dub", PAR_FX_DUB },
-	{ "scat_type", PAR_SCAT_TYPE },
-	{ "scat_depth", PAR_SCAT_DEPTH },
+	{ "sct_ghost", PAR_SCT_GHOST },
+	{ "sct_roll", PAR_SCT_ROLL },
 	{ "fx_warp", PAR_FX_WARP },
 	{ "fx_void", PAR_FX_VOID },
 	{ "fx_dirt", PAR_FX_DIRT },
+	{ "sct_tri", PAR_SCT_TRI },
+	{ "sct_gap", PAR_SCT_GAP },
 };

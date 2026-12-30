@@ -557,6 +557,8 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		mixer_voice(v, sampleData, &output[pos], &output2[pos], fxBusData);
 
 	FxBus_process(fxBusData,  &output[pos],&output[pos+1],&output2[pos],&output2[pos+1], OUTPUT_DMA_SIZE);
-	perfFx_process(&output[pos], &output2[pos], OUTPUT_DMA_SIZE);	//LICHOMAT v0.10: dub, warp, void, dirt on the whole mix
 	djFilter_process(&output[pos], &output2[pos], OUTPUT_DMA_SIZE);	//LICHOMAT v0.4: the DJ filter on both stereo outputs (plan D39)
+	//LICHOMAT v0.11: after the filter, so the echo and the space ring on while the mix goes under, and the
+	//filter's resonance feeds them; the last stage rounds the peaks
+	perfFx_process(&output[pos], &output2[pos], OUTPUT_DMA_SIZE);	//LICHOMAT v0.10: dub, void, dirt, warp on the whole mix
 }

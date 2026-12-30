@@ -53,6 +53,7 @@
 #include "Soundengine/USB/usb_manager.h"
 #include "Soundengine/vsched.h"
 #include "seq_random_test.h"
+void perfHome_boundary(uint32_t absStep, uint8_t landings) { (void)absStep; (void)landings; }	/* LICHOMAT v0.11, test_perfhome.c */
 #undef patternGen_generate	/* the seam is sequencer.c's; here the generator itself (LICHOMAT v0.8) */
 #include "Soundengine/Sequencer/PatternGen.h"
 

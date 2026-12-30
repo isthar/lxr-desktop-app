@@ -21,21 +21,45 @@
 /** LICHOMAT v0.4: the DJ filter, a TPT state-variable filter (plan D39) */
 enum { DJF_FLAT, DJF_LP, DJF_HP };
 typedef struct { float ic1, ic2; } DjSvfState;
-typedef struct { float a1, a2, a3, k; uint8_t mode; } DjSvfCoef;
+typedef struct { float a1, a2, a3, k, drive; uint8_t mode; } DjSvfCoef;
 
-static inline void djf_coef(DjSvfCoef *c, uint8_t pos, uint8_t reso, float fs)
+/* LICHOMAT v0.11: a line through (x0, y0) and (x1, y1), held outside */
+static inline float djf_line(float x, float x0, float y0, float x1, float y1)
 {
-	float fc;
-	if((pos >= 63) && (pos <= 65)) { c->mode = DJF_FLAT; return; }
+	return (x <= x0) ? y0 : (x >= x1) ? y1 : y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+}
+
+/** LICHOMAT v0.11: pos 0..127, between the knob's steps too. The low-pass goes from 16 kHz to
+ * 110 Hz, so the kick's note stays under it; the high-pass from 16 Hz to 5 kHz. Both sing in the
+ * middle of their way and calm down at its end; the high-pass keeps still while it crosses the
+ * kick. reso adds up to 2.5 times the Q */
+static inline void djf_coef(DjSvfCoef *c, float pos, uint8_t reso, float fs)
+{
+	float fc, q, far;
+	if((pos > 62.f) && (pos < 66.f)) { c->mode = DJF_FLAT; return; }
 	/* 2^x as expf(x ln 2) and tan as sinf/cosf: the emulator vendors expf, sinf and cosf,
 	 * not exp2f or tanf (M19) */
-	if(pos < 63) { c->mode = DJF_LP; fc = 20000.f * expf(-10.f * 0.69314718f * (float)(63 - pos) / 63.f); }
-	else         { c->mode = DJF_HP; fc = 20.f * expf(10.f * 0.69314718f * (float)(pos - 65) / 62.f); }
+	if(pos < 64.f)
+	{
+		far = (62.f - pos) / 62.f;
+		c->mode = DJF_LP;
+		fc = 16000.f * expf(-4.98f * far);
+		q = (far < 0.75f) ? djf_line(far, 0.f, 0.7f, 0.75f, 2.8f) : djf_line(far, 0.75f, 2.8f, 1.f, 1.1f);
+	}
+	else
+	{
+		far = (pos - 66.f) / 61.f;
+		c->mode = DJF_HP;
+		fc = 16.f * expf(5.745f * far);
+		q = (far < 0.75f) ? djf_line(far, 0.38f, 0.75f, 0.53f, 2.6f) : djf_line(far, 0.75f, 2.6f, 1.f, 1.4f);
+	}
+	/* up to 6 dB more into it */
+	c->drive = 0.5f + 0.5f * far;
 	if(fc > 0.45f * fs)
 		fc = 0.45f * fs;
 	const float w = 3.14159265f * fc / fs;
 	const float g = sinf(w) / cosf(w);
-	c->k  = 2.f - 1.8f * (float)reso / 127.f;
+	c->k  = 1.f / (q * (1.f + 1.5f * (float)reso / 127.f));
 	c->a1 = 1.f / (1.f + g * (g + c->k));
 	c->a2 = g * c->a1;
 	c->a3 = g * c->a2;
@@ -44,7 +68,9 @@ static inline void djf_coef(DjSvfCoef *c, uint8_t pos, uint8_t reso, float fs)
 static inline float djf_tick(DjSvfState *s, const DjSvfCoef *c, float v0)
 {
 	const float v3 = v0 - s->ic2;
-	const float v1 = c->a1 * s->ic1 + c->a2 * v3;
+	/* LICHOMAT v0.11: the band-pass gives way when the resonance gets loud, so it growls and does not whistle */
+	const float v = c->a1 * s->ic1 + c->a2 * v3;
+	const float v1 = v / (1.f + 0.25f * v * v);
 	const float v2 = s->ic2 + c->a2 * s->ic1 + c->a3 * v3;
 	s->ic1 = 2.f * v1 - s->ic1;
 	s->ic2 = 2.f * v2 - s->ic2;
