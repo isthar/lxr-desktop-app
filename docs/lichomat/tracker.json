@@ -1,12 +1,12 @@
 {
   "status": {
-    "updated": "2026-12-30 08:08",
+    "updated": "2026-12-30 08:58",
     "phase": "Etap 2: 0.1–0.8 gotowe w kodzie; czekają na jeden wieczór na LXR (E8.16)",
     "focus": "Wieczór na LXR bez DAW (test-session-v0.8.md); szkic wydania Emu 0.8 + wtyczka 0.3.0 (VST3 i AU) do Twojej publikacji",
     "branch": "main",
     "head": "1e77bd1",
     "next": "Ty: wieczór E8.16 (H12, potem 0.8 z generatorem), publikacja szkicu wydania (E8.19, najlepiej po P11 (a)), obrazek podglądu (E8.18), odblokowanie Actions (E8.5); po H12 głos atmo (E10.6)",
-    "updated_at": "2026-12-30T08:08:00+01:00",
+    "updated_at": "2026-12-30T08:58:00+01:00",
     "now": ""
   },
   "epics": [
@@ -974,8 +974,8 @@
     {
       "id": "E8.16",
       "epic": "E8",
-      "status": "do zrobienia",
-      "title": "Ty: jeden wieczór na LXR bez DAW według docs/lichomat/test-session-v0.8.md (★ ok. 2 h 10 min), na Twoim kicie: H12 na 0.3 z CI, potem 0.8 (polowa 6c2f35eb albo lean 77351033): H1, U20, U30, generator U42–U45, funkcje 0.2–0.3 U12, U13, U15, U16; pliki i sumy w build/images (README.txt, punkt 0). P napisz mi od razu po H12",
+      "status": "w toku",
+      "title": "Ty: testy firmware 0.8 na LXR, na Twoim projekcie. 30.12 smoke test: 0.8 (polowa 6c2f35eb) startuje i gra (H1). Zostaje: pk na stronie CPU (U20, U30), generator U42–U45, U12, U13, U15, U16; szablony groove do sprawdzenia na hihacie we wszystkich 16 krokach z swg 200 (U34). Plan: docs/lichomat/test-session-v0.8.md",
       "updated": "2026-12-30"
     },
     {
@@ -998,6 +998,13 @@
       "status": "do zrobienia",
       "title": "Ty: opublikuj szkic wydania „LICHOMAT Emu 0.8 + plugin 0.3.0, VST3 and AU (unofficial)” (E9.78), najlepiej po P11 (a) z E8.14; po publikacji poprawię zdanie o wydaniu w README i kartę testera docs/lichomat/plugin-test.md",
       "updated": "2026-12-28"
+    },
+    {
+      "id": "E8.20",
+      "epic": "E8",
+      "status": "w toku",
+      "title": "Modwerk: wpis LICHOMAT na stronie LXR-02 mówi „smoke-tested on the LXR-02, full hardware checks to come” zamiast „not yet tested on hardware”; PR #3303 z isthar/modwerk (gałąź lxr-02-lichomat-smoke-test), czeka na CI i merge",
+      "updated": "2026-12-30"
     },
     {
       "id": "E9.1",
@@ -5432,6 +5439,11 @@
       "n": 713,
       "at": "2026-12-30 08:08",
       "text": "E8.16: plan wieczoru przerobiony po Twojej uwadze, że chcesz testować firmware, a nie moje kity (1e77bd1): bez odsłuchu kitów 52–55; generator U42–U45 na Twoim kicie, skopiowanym do projektu H12 CPU jako kit 52; w zamian funkcje 0.2–0.3 bez DAW: U12 warunki, U13 rotacja, U15 fill, U16 sceny wyciszeń. ★ ok. 2 h 10 min."
+    },
+    {
+      "n": 714,
+      "at": "2026-12-30 08:58",
+      "text": "E8.16 E8.20: smoke test na sprzęcie, pierwszy raz: LICHOMAT 0.8 (polowa, 6c2f35eb) wgrany na Twoje LXR-02 startuje i gra Twój projekt (H1 według Twojej relacji). Szablony groove: na Twoim wzorcu słabo słychać różnicę; do sprawdzenia na hihacie we wszystkich 16 krokach z swg 200 (U34), bez wniosku. Reszta E8.16 otwarta. Modwerk: PR #3303 zmienia zdanie wpisu LICHOMAT na „smoke-tested on the LXR-02, full hardware checks to come”; opis przechodzi lokalnie ich scripts/pr-body.mjs."
     }
   ]
 }
