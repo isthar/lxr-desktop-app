@@ -7,10 +7,11 @@ Komputer służy tylko do kopiowania plików na kartę. Procedury są w `docs/li
 `build/images/README.txt`, punkt 3.
 
 - **Część 1, v0.3:** H12. Jego `pk` wybiera częstotliwość pogłosu dla 0.4–0.8 (plan D41, Q34).
-- **Część 2, v0.8:** generator wzorców i kity 52–55 na pliku 0.8 z pogłosem wybranym przez H12. 0.8 zawiera
-  0.1–0.7, więc wystarcza jedna instalacja; pliku 0.7 nie potrzeba.
+- **Część 2, v0.8:** firmware na pliku 0.8 z pogłosem wybranym przez H12, na Twoim kicie: CPU z pogłosem,
+  generator wzorców (U42–U45) i funkcje 0.2–0.3 (warunki, rotacja, fill, sceny wyciszeń). 0.8 zawiera 0.1–0.7,
+  więc wystarcza jedna instalacja; pliku 0.7 nie potrzeba.
 
-**Czas:** pozycje z ★ z instalacjami ok. 1 h 50 min (bez przygotowania). Reszta jest opcjonalna. Po każdym
+**Czas:** pozycje z ★ z instalacjami ok. 2 h 10 min (bez przygotowania). Reszta jest opcjonalna. Po każdym
 bloku części 2 można przerwać.
 
 ## Pliki
@@ -23,28 +24,27 @@ bloku części 2 można przerwać.
 | `fw-1.7/LXR_V2_V1.7.img` | opcjonalnie H13 | `cdb1ca37…` |
 | `h12/PROJ62` (folder) | projekt `H12 CPU` | — |
 
-Kity: `52-ECHO.SND`, `53-FALA.SND`, `54-RYK.SND`, `55-TLO.SND` w `build/images/kits/` (`e8dae958…`, `7f0c4bb7…`, `a3103414…`,
-`36140fef…`; w repozytorium `kits/card/PROJ00/`), ich dema w `build/images/kits/demo/`.
-
 Plik z `polowa/` to `main` (0.8 ze scalonym `v0.6-half`), plik z `lean/` to gałąź `v0.8-lean` (0.8 ze scalonym
 `v0.6-lean`); oba mają poprawkę offsetu DC pogłosu (E7.7). Bierz pliki 0.8 tylko z `build/images/`: starszy
 plik 0.8 z `build/wt-v08` (`c510de04…`) nie ma E7.7.
 
 ## Przygotowanie (dzień wcześniej, ok. 30 min)
 
-- [ ] `cd /Users/tk/Code/lxr/build/images && shasum -a 256 -c SHA256SUMS`: każda linia `OK` (także cztery kity).
+- [ ] `cd /Users/tk/Code/lxr/build/images && shasum -a 256 -c SHA256SUMS`: każda linia `OK`.
 - [ ] Wzorce i kity zapisane od ostatniego zapisu Twojego projektu leżą w roboczym folderze karty, a
       wczytanie innego projektu (tu `H12 CPU` w H12 kroku 3) go czyści, tak jak w 1.7. Jeśli takie są,
       zapisz projekt teraz (SAVE, `Project`, na obecnym firmware); inaczej zostaną tylko w kopii karty.
 - [ ] **Kopia całej karty SD** na komputer, do folderu z datą. Bez niej nie zaczynaj.
 - [ ] Skopiuj `h12/PROJ62` na kartę (jeśli `PROJ62` już tam jest, pod innym wolnym numerem `PROJnn`).
-- [ ] W **tej kopii na karcie** usuń `52-.SND` … `55-.SND` (`.PAT` i `.SNG` zostają) i skopiuj tam cztery
-      kity z `build/images/kits/`. Dwa pliki o tym samym numerze to loteria: LXR bierze pierwszy, jaki znajdzie.
+- [ ] **Twój kit do części 2:** w **tej kopii na karcie** usuń `52-.SND` i skopiuj tam jeden ze swoich kitów
+      (plik `NN-NAZWA.SND` z folderu Twojego projektu) jako `52-NAZWA.SND`. Dwa pliki o tym samym numerze to
+      loteria: LXR bierze pierwszy, jaki znajdzie. Najlepiej kit, w którym Drum 2 to krótki, miękki, niski
+      dźwięk (ghost kicki w U43), a głos 5 coś długiego, np. szum (rzadkie uderzenia w U44). Każdy inny kit też
+      sprawdzi firmware: generator pisze te same kroki, tylko inaczej to brzmi.
 - [ ] W głównym folderze karty sam plik `LXR_V2_LICHOMAT_0.3.img` z folderu `ci-0.3/` (bez folderu), żaden
       inny `LXR*.img`.
 - [ ] Oba pliki 0.8 zostaw na Macu w folderach `polowa/` i `lean/` (ta sama nazwa: nie zmieniaj jej).
-- [ ] Kartka z wzorem z „Co zapisać”, telefon do filmowania ekranu CPU. Opcjonalnie posłuchaj
-      `build/images/kits/demo/echo.wav`, `fala.wav`, `ryk.wav`, `tlo.wav` (rendery emulatora).
+- [ ] Kartka z wzorem z „Co zapisać”, telefon do filmowania ekranu CPU.
 
 **Okablowanie:** wyjście 1 do słuchawek albo monitorów; USB i MIDI niepotrzebne.
 
@@ -68,7 +68,7 @@ Ekran ucina ułamek (63 to 63,00–63,99); granica planu to 63,28.
 
 | P | pogłos w 0.4–0.8 | plik do części 2 |
 |---|---|---|
-| 63 lub mniej | połowa (na niej strojone są kity) | `po-H12/polowa/LXR_V2_LICHOMAT_0.8.img` |
+| 63 lub mniej | połowa (domyślna, Q34) | `po-H12/polowa/LXR_V2_LICHOMAT_0.8.img` |
 | 64 lub więcej | lean: połowa bez wczesnych odbić, mokry sygnał mono | `po-H12/lean/LXR_V2_LICHOMAT_0.8.img` |
 
 Przy 63 bierz połowę: U20 sprawdzi zapas. Pełnej częstotliwości nie ma (Q34). Na 0.3 nic więcej nie rób.
@@ -112,23 +112,22 @@ Krok 4: lista oczekuje najwyżej 2 punktów od P (na 0.4); na 0.8 zapisz, ile wy
 
 Setup i ekrany: „U42–U45: the pattern generator (0.8)”; po polsku `docs/lichomat/praca-z-lichomat.md`.
 
-- [ ] ★ Setup: w `H12 CPU` **najpierw** wzorzec 1, **potem** LOAD, kit, 52 (`ECHO`; z `kcm` `Aut` wybór
-      wzorca wczytuje jego kit, tu kit 0). Wzorzec 1 ma już stopę (głos 1) na krokach 1, 5, 9, 13 i nic
+- [ ] ★ Setup: w `H12 CPU` **najpierw** wzorzec 1, **potem** LOAD, kit, 52 (Twój kit z przygotowania; z `kcm` `Aut`
+      wybór wzorca wczytuje jego kit, tu kit 0). Wzorzec 1 ma już stopę (głos 1) na krokach 1, 5, 9, 13 i nic
       więcej, wszystkie ścieżki po 16 kroków: **tych kroków nie naciskaj** (zgasłyby), sprawdź tylko LED-y.
-      BPM 128, `shu` 0, `trg` `smp`. `vol` (przycisk wyboru 3, ekran `dst amt vol`) wyłącz na głosie 6, jak
-      w liście, i także na głosach 2, 3 i 4: `ECHO` ma je włączone, a wyłączone pokażą, że generator je
-      włącza (U43, U45).
+      BPM 128, `shu` 0, `trg` `smp`. `vol` (przycisk wyboru 3, ekran `dst amt vol`) sprawdź na głosach 2, 3, 4
+      i 6 i wyłącz tam, gdzie jest włączony: wyłączony pokaże, że generator go włącza (U42, U43, U45).
 - [ ] ★ **U42** („U42: hats from the generator”), kroki 1–5. Zapisz: PASS/FAIL kroków, `sty den lev`, które
       pasują, czy −15 dB to za głośno, czy za cicho.
 - [ ] ★ **U43** („U43: ghost kicks, percussion, propagation”), kroki 1–5. Zapisz: PASS/FAIL, style do
       zostawienia.
-- [ ] ★ **U44** („U44: rare hits over 16 bars”), kroki 1–3, z wyciszonymi głosami 2–4 i 6 (ryk ECHO narasta
-      wolno i siedzi daleko w pogłosie). Potem włącz je z powrotem, przed U45. Zapisz: PASS/FAIL, takty,
+- [ ] ★ **U44** („U44: rare hits over 16 bars”), kroki 1–3, z wyciszonymi głosami 2–4 i 6 (żeby było słychać
+      rzadkie uderzenia głosu 5). Potem włącz je z powrotem, przed U45. Zapisz: PASS/FAIL, takty,
       w których zagrał głos 5.
 - [ ] ★ **U45** („U45: saving, other firmware, CPU”), kroki 1, 2, 3, 5.
       - Krok 1: kit zapisz w slot 51 (nie w 52–55), **potem LOAD, kit, 51, i dopiero wtedy zapisz wzorzec**
         w jego slot (1). Sam zapis kitu nie zmienia kitu przypisanego do wzorca: bez tego wczytania zmiana
-        wzorca z `kcm` `Aut` wczytałaby z powrotem kit 52, oryginalny `ECHO`.
+        wzorca z `kcm` `Aut` wczytałaby z powrotem kit 52 sprzed zmian.
       - Krok 2: trzeci, pusty wzorzec to np. 2.
       - Po kroku 3, przed krokiem 5: **zapisz projekt** `H12 CPU` (SAVE, `Project`, jego slot, potwierdź,
         przy `Edit Name? [y/N]` jeszcze raz, jak w U3 kroku 2), z BPM 140. Zapisy wzorca i kitu idą do
@@ -137,37 +136,26 @@ Setup i ekrany: „U42–U45: the pattern generator (0.8)”; po polsku `docs/li
       - Krok 4: część z 0.7 odpada, część z 1.7 jest w 2.7.
       - Zapisz: PASS/FAIL, z kroku 5 `CPU pk Qmax ovf` i BPM.
 
-### 2.4 Kity 52–55 (20 min) ★
+### 2.4 Funkcje 0.2 i 0.3 (40 min) ★
 
-Żadne sprawdzenie z listy nie obejmuje odsłuchu tych kitów, więc ten blok nie ma numeru U. Opis:
-`kits/README.md`, „Kity z laboratorium brzmień (sloty 52–55)”; ustawienia generatora są te z jego dema B.
-Wzorzec 1 z U45 (wybierz inny i wróć, żeby zniknęły zmiany z kroku 5), BPM 143, `shu` 0. Kit wczytuj przez
-LOAD, kit, numer. Po restarcie z U45 `typ` głosów 2–6 to `---`, a ścieżki grają kroki z U42–U44. Każda zmiana
-generatora od razu pisze ścieżkę; po zmianach STOP i START, bo takty liczysz od START. Każdy kit: 16 taktów
-bez freeze, a `ECHO`, `RYK` i `TLO` jeszcze 16 z freeze (tryb wykonawczy, SHIFT + krok 3). Kolejność:
+W `H12 CPU`, na wzorcach 3 i dalej (wzorce 1 i 2 zostają z U45), z Twoim kitem 52; każde sprawdzenie zaczyna od
+pustego wzorca, wszystkie ścieżki po 16 kroków. Kroki i **Expected** są w liście; zapisz PASS/FAIL każdego kroku.
 
-1. **52 `ECHO`:** głos 4 `typ` `prp`, ekran 7 `src` 3, `shf` +5; głos 5 `typ` `rar`, `sty` 2 (ryk w taktach
-   1 i 9). Głos 3 gra figurę `prc` z U43. Freeze w taktach 2–3 i 10–11.
-2. **54 `RYK`:** tylko wczytaj (ścieżki jak w `ECHO`). Freeze jak w `ECHO`.
-3. **53 `FALA`:** głos 3 `typ` `rar`, `sty` 2 (boom w taktach 1 i 9); głos 4 `typ` `prc`; głos 5 `sty` 1
-   (riser w taktach 8 i 16). Bez freeze (przepis go nie ma).
-4. **55 `TLO`:** głos 5 `den` 4 (jąkanie w taktach 8 i 16); głosy 3 i 4 zostają z `FALA` (downlifter
-   w taktach 1 i 9, `prc`). Freeze od ostatniej ćwierćnuty taktu 8 do połowy taktu 9 i tak samo od taktu 16
-   do połowy taktu 1. Głos 2 to tu bed (w przepisie na krokach 4, 8, 12, 16); kroki `sub` z U43 (4, 7, 12,
-   15) wystarczą do oceny barwy.
-
-Zapisz przy każdym kicie (za głośno, dobrze, za cicho; co słychać): ghost kick albo bed pod stopą i rumble;
-zdarzenia jako tło w pogłosie (cel ok. 17 dB pod groovem); perkusję (drewno i rim w delayu w ECHO, rim tylko
-w echach w RYK, nowy, niesłuchany ciemny stuk w FALA i TLO): czy jest ciemna i daleka; w ECHO, czy przeszkadza
-ryk przez delay werbla (Q45); na lean, czy przeszkadza pogłos w mono; jak wobec dema. Nie zapisuj wzorca ani
-projektu.
+- [ ] ★ **U12** („U12: trig conditions”, 10 min): warunki kroków (`prb` powyżej 100 na stronie kroku).
+- [ ] ★ **U13** („U13: rotation”, 5 min): SHIFT + krok 1 i SHIFT + krok 2 przesuwają ścieżkę razem z ratchetem
+      i parametr-lockiem.
+- [ ] ★ **U15** („U15: fill”, 10 min): tryb fill, krok 8 trzymany w trybie wykonawczym.
+- [ ] ★ **U16** („U16: mute scenes”, 15 min): sceny wyciszeń na krokach 9–16 trybu wykonawczego. Projekt P z listy
+      to `H12 CPU`: tu wolno zapisać wzorzec i projekt.
 
 ### 2.5 Opcjonalnie, w `H12 CPU`
 
-Na pustym wzorcu (2 i dalej), nie w swoich projektach; nic nie zapisuj.
+Na pustym wzorcu (np. 10 i dalej), nie w swoich projektach; nic nie zapisuj.
 
 - [ ] **U21** kroki 1–4 i 6 (krok 5 wymaga NRPN) i **U22** (15 min): pogłos, freeze i rumble na ostatecznej
-      częstotliwości. U22 porównaj z `build/demo/v04-7-rumble-stopa.wav`.
+      częstotliwości, na ucho.
+- [ ] **U31** („U31: sound”, 10 min): `trg` `smp` i `blk` brzmią tak samo (stopa z transjentem, linia acid
+      ze slide’ami na Drum 1).
 - [ ] **U23** kroki 1, 2, 4, 5 i **U24** kroki 1–3 i 5 (20 min): delay zsynchronizowany z tempem i filtr DJ,
       na ucho (U23: echa wobec kroków zamiast pomiaru; U24: wyjście 2, czyli hihaty, posłuchaj osobno, po
       przełożeniu kabla). U23 krok 3 i U24 krok 4 potrzebują zegara MIDI albo NRPN.
@@ -194,7 +182,7 @@ Tylko po zapisie projektu `H12 CPU` z 2.3.
   H3–H11, U2, U3 krok 8, U4 (CC 1 z klawiatury), U8 (nagrania z 0.1), U10, U11, U17 (odstępy z nagrania),
   U18, U27–U29, U33, U34 kroki 1–2, U35, U38 kroki 1–2, U39, U40, X4; U21 krok 5, U23 krok 3, U24 krok 4,
   U32 krok 3 (timing jak w U27); opcjonalne X1–X3 (źródło zegara i bramek na gniazdach).
-- **Bez DAW, poza tym wieczorem:** U1, U3 kroki 1–7 i 9, U5–U7, U9, U12–U16, U19, U25, U26, U31, U32
+- **Bez DAW, poza tym wieczorem:** U1, U3 kroki 1–7 i 9, U5–U7, U9, U14, U19, U25, U26, U32
   kroki 1–2, U36, U38 krok 5 (plik 0.6), U37 i U41 (ręcznie `mic` na ok. 110 krokach), U45 krok 4 z 0.7
   (plik 0.7) i to, co zostanie z 2.5 i 2.7. Do tego powtórka tego, co nie przejdzie.
 
@@ -212,9 +200,9 @@ Plik 0.8: polowa / lean, SHA-256 ........     H1: ... / ...
 U20 (blk): 1 ...; 2 ...; 3 ...; 4 ...     U30 krok 2 (smp): ...     dodatkowy (smp, djf 30): ...
 U42: 1-5 ...; sty den lev ...; -15 dB ...     U43: 1-5 ...; style ...
 U44: 1-3 ...; takty głosu 5 ...     U45: 1 .. 2 .. 3 .. 5 CPU .. pk .. Qmax .. ovf .. (BPM 140)
-ECHO / RYK / FALA / TLO: ghost kick ...; zdarzenia ...; perkusja ...; reszta ...
+Kit 52 (nazwa): ...     U12: ...; U13: ...; U15: ...; U16: ...
 H2: krok 1 (0.3) ...; kroki 2-4 (0.8) ...
-Opcjonalnie: U30 krok 3 ...; U21 ...; U22 ...; U23 ...; U24 ...; U34/U38 ...; H13 i U45 krok 4 ...
+Opcjonalnie: U30 krok 3 ...; U21 ...; U22 ...; U31 ...; U23 ...; U24 ...; U34/U38 ...; H13 i U45 krok 4 ...
 ```
 
 ## Jeśli coś pójdzie nie tak
