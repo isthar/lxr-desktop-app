@@ -1818,7 +1818,7 @@ def V09_perform(t):
     lines = ['0ms press voice6'] + ['%dms press step%d' % (100 * n, n) for n in range(1, 9)]
     lines += ['900ms press voice1'] + ['%dms press step%d' % (1000 + 100 * k, s) for k, s in enumerate((1, 5, 9, 13))]
     lines += ['1400ms save-pattern 0', '1500ms press start',
-              '3000ms param sct_gap=127',	# the holes: the kick's 13 in bar 1, and 9 in bar 3 too (0-based)
+              '3150ms param sct_gap=127',	# v0.12: every bar from the next 16th on: the hats but the one, the kick's 9 and 13
               '5000ms press mode2', '5020ms down shift', '5040ms press step2', '5100ms up shift',	# PLAY: no rotation
               '7000ms down shift', '7040ms press step8', '7100ms up shift',	# undo: the knob at 0
               '9000ms press mode1', '9250ms down shift', '9270ms press step2', '9330ms up shift',	# the kick one step later
@@ -1833,10 +1833,50 @@ def V09_perform(t):
     def bar(xs, k):
         return [round((x - t0 - 2 * k) / 0.125) for x in xs if 0 <= x - t0 - 2 * k < 2 - 0.01]
     straight = [0, 4, 8, 12]
-    for k, want in enumerate((straight, [0, 4, 8], straight, straight, [1, 5, 9, 13], straight)):
+    for k, want in enumerate((straight, [0, 4], [0, 4], straight, [1, 5, 9, 13], straight)):
         print('bar %d: kicks %r, hats %r' % (k, bar(kick, k), bar(hats, k)))
         check(bar(kick, k) == want, 'bar %d: the kicks at %r, not %r' % (k, bar(kick, k), want))
-        check(bar(hats, k) == list(range(8)), 'bar %d: the hats at %r' % (k, bar(hats, k)))
+        check(bar(hats, k) == ([0] if k in (1, 2) else list(range(8))), 'bar %d: the hats at %r' % (k, bar(hats, k)))
+
+@case
+def V12_scatter(t):
+    # v0.12: every scatter knob from the PLAY screen's parameters changes every bar, and what it adds
+    # goes to voices that can be heard: with the snare's fader down the run into the one is the hats'.
+    # 120 BPM: a bar is 2 s. Kick and hats on 1, 5, 9, 13, the snare on 5 and 13; START at 1.5 s
+    seed = t.seed()
+    lines = []
+    for voice, steps in ((6, (1, 5, 9, 13)), (4, (5, 13)), (1, (1, 5, 9, 13))):
+        lines.append('+100ms press voice%d' % voice if lines else '0ms press voice%d' % voice)
+        lines += ['+80ms press step%d' % s for s in steps]
+    script = t.script('\n'.join(lines + ['1500ms press start']) + '\n')
+    def bars(params, faders='1,1,1,1,1,1'):
+        log = t.path('trig.log')
+        args = []
+        for p in params:
+            args += ['--param', p]
+        t.render(seed, ['--no-start', '--seconds', '9.6', '--faders', faders, '--trig-log', log, '--events', script] + args)
+        kick, snare, hats = [[f / 44140.625 for f in trig_frames(log, v)] for v in (0, 3, 5)]
+        check(kick, 'no kick at all')
+        # each bar's hits in 32nds from its one
+        return [[[round((x - kick[0] - 2 * k) / 0.0625) for x in xs if -0.01 <= x - kick[0] - 2 * k < 1.99]
+                 for xs in (kick, snare, hats)] for k in range(4)]
+    beats, back = [0, 8, 16, 24], [8, 24]
+    check(bars([]) == [[beats, back, beats]] * 4, 'the pattern as it is')
+    got = bars(['sct_ghost=5'])
+    check(got == [[beats, back, sorted(beats + [6, 14, 22, 30])]] * 4, 'ghosts: %r' % got)
+    ends = sorted(beats + [6, 7, 14, 15, 22, 23, 28, 29, 30, 31])
+    got = bars(['sct_roll=34'])
+    check([b[1] for b in got] == [[8, 24, 26, 28, 30]] * 3 + [[8, 22, 24, 26, 28, 30]], 'the snare runs: %r' % got)
+    check(all(b[0] == beats and b[2] == ends for b in got), 'the hats roll: %r' % got)
+    got = bars(['sct_roll=34'], '1,1,1,0,1,1')
+    check(all(b[0] == beats and b[1] == back and set([26, 28, 30]) < set(b[2]) for b in got), 'the hats run: %r' % got)
+    got = bars(['sct_tri=5'])
+    threes = [[2 * p for p in range(16) if (16 * b + p) % 3 == 0] for b in range(4)]
+    check([b[2] for b in got] == [sorted(set(beats + w)) for w in threes], 'three against four: %r' % got)
+    got = bars(['sct_gap=20'])
+    check(got == [[beats, back, [0, 8, 16]]] * 4, 'the holes: %r' % got)	# beat by beat, the last first
+    got = bars(['sct_gap=60'])
+    check(got == [[beats, back, [0]]] * 4, 'the holes at 60: %r' % got)
 
 @case
 def V11_home(t):

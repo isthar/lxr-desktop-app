@@ -1301,7 +1301,7 @@ uint8_t seqc_templateVelAt(uint8_t vel, TrackTemplate vt, uint8_t q)
 }
 
 //------------------------------------------------------------------------------
-// LICHOMAT v0.11: scatter as four written parts, one knob each, and the landing (seq_core.h)
+// LICHOMAT v0.11: scatter as four parts, one knob each, and the landing (seq_core.h)
 //------------------------------------------------------------------------------
 /** pc per cent of a velocity, at least 1: a hit that plays is never a note off */
 static uint8_t seqc_percent(uint8_t vel, uint8_t pc)
@@ -1310,12 +1310,14 @@ static uint8_t seqc_percent(uint8_t vel, uint8_t pc)
 	return (uint8_t)((v == 0 && vel != 0) ? 1u : (v > 127u) ? 127u : v);
 }
 //------------------------------------------------------------------------------
-/** how one occurrence of a track plays: the step it takes its sound from, the loudness of its
- * first hit and of the hits after it in per cent of that step's, and its least number of hits */
+/** how one occurrence of a track plays: the step it takes its sound from and the loudness in per
+ * cent of that step's; v0.12: the velocity of scatter's own hit there, 0 none, which plays if the
+ * step does not or is softer, and of the hits after the first, 0 as the first; its least number of hits */
 typedef struct
 {
-	uint8_t src, main, rat, hits;
-	uint8_t added;		/**< not programmed: it plays whatever the source step's probability */
+	uint8_t src, main, add, rat;
+	uint8_t hits : 4;
+	uint8_t added : 4;	/**< not programmed: it plays whatever the source step's probability */
 } seqc_score_t;
 
 enum { SEQC_LAND_OFF, SEQC_LAND_HELD, SEQC_LAND_SET };
@@ -1333,9 +1335,9 @@ static struct
 	seqc_score_t score[SEQC_NUM_TRACKS];	/**< of the occurrence whose early part played */
 } seqc_scat;
 
-/* the voices by their usual job: the kick; the snare's part falls to voice 3 or 5 if voice 4 is
- * empty, the answering percussion's to voice 5 or 2 */
+/* the voices by their usual job */
 #define SCAT_KICK 0u
+#define SCAT_SNARE 3u
 #define SCAT_HAT 5u
 #define SCAT_OPEN 6u
 //------------------------------------------------------------------------------
@@ -1372,33 +1374,6 @@ static uint8_t seqc_role(uint8_t pattern, uint8_t a, uint8_t b, uint8_t c, uint8
 			return order[i];
 	return SEQC_NUM_TRACKS;
 }
-/** where track u is while track t is at step: the same step at the same length */
-static uint32_t seqc_beside(uint8_t pattern, uint8_t u, uint8_t t, uint32_t step, bool early)
-{
-	const uint32_t len = seqc_trackLength(pattern, u);
-	if (u == t || len == seqc_trackLength(pattern, t) || seqc_trk.index[u] < 0)
-		return step;
-	return ((uint32_t)seqc_trk.index[u] + (early ? 1u : 0u)) % len;
-}
-//------------------------------------------------------------------------------
-/** a part's hit at knob position k: silent below start, cap 24 further on */
-static int seqc_rise(int k, int start, int cap)
-{
-	const int x = k - start + 1;
-	return (x <= 0) ? 0 : (x >= 24) ? cap : cap * x / 24;
-}
-//------------------------------------------------------------------------------
-/** true if the percussion answers the snare at step, where it has nothing itself: three 16ths after
- * a hit of the snare, at its step at, or five if it plays there already */
-static bool seqc_answers(uint8_t pattern, uint8_t snare, uint32_t at, uint8_t perc, uint32_t step)
-{
-	if (snare >= SEQC_NUM_TRACKS)
-		return false;
-	const uint32_t len = seqc_trackLength(pattern, snare), own = seqc_trackLength(pattern, perc);
-	return seqc_isOn(pattern, snare, at + 3u * len - 3u)
-			|| (seqc_isOn(pattern, snare, at + 5u * len - 5u) && seqc_isOn(pattern, perc, step + 2u * own - 2u));
-}
-//------------------------------------------------------------------------------
 /** the start of the track's window of n steps to loop: on a hit, with two hits if there is one */
 static uint8_t seqc_window(uint8_t pattern, uint8_t t, uint8_t n)
 {
@@ -1489,118 +1464,366 @@ static bool seqc_landScore(uint8_t t, uint32_t now, uint8_t pattern, uint8_t ste
 	return true;
 }
 //------------------------------------------------------------------------------
-/** how the occurrence of track t at (pattern, step) plays, now or as the next 16th (early): worked out from the knobs and the place in
- * the 4-bar phrase alone, so the same knobs always play the same, turning back takes the same
- * hits away, and no track loses its place */
-static seqc_score_t seqc_scoreOf(uint8_t t, uint8_t pattern, uint8_t step, bool early)
+// LICHOMAT v0.12: the four parts. A part gives its hits to the tracks that can take them now
+//------------------------------------------------------------------------------
+/** what the parts make of a track in one 16th: per cent left of the hit that is written there; the
+ * velocity of scatter's own hit, 0 none, and of the hits after its first; how many hits */
+typedef struct { uint8_t keep, add, rat, hits; } seqc_part_t;
+
+/** the bar as the parts see it: only tracks that sound now: with hits, on the master grid, not muted,
+ * their fader up */
+typedef struct
 {
-	seqc_score_t sc = { .src = step, .main = 100, .rat = 100, .hits = 1, .added = 0 };
-	const int gst = seqc_scat.amount[SEQC_SCAT_GHOST], rol = seqc_scat.amount[SEQC_SCAT_ROLL];
-	const int tri = seqc_scat.amount[SEQC_SCAT_TRI], gap = seqc_scat.amount[SEQC_SCAT_GAP];
-	if ((seqc_trk.own & SEQC_BIT(t)) || seqc_landScore(t, (uint32_t)(seqc.absStep + (early ? 1 : 0)), pattern, step, &sc))
-		return sc;
-	if ((gst | rol | tri | gap) == 0)
-		return sc;
-	const uint32_t p = seqc_scat.place[early], b = seqc_scat.bar[early], pos = 16u * b + p;
-	const bool on = seqc_isOn(pattern, t, step);
-	const uint8_t snare = seqc_role(pattern, 3, 2, 4, SEQC_NUM_TRACKS);
-	const uint8_t perc = seqc_role(pattern, 2, 4, 1, snare);
-	const uint32_t open = seqc_beside(pattern, SCAT_OPEN, t, step, early);	/* the open hat's step */
-	int own = 100, add = 0, rat = 0;
+	uint32_t w[SEQC_NUM_TRACKS];	/**< bit SCAT_AT(p): a hit is written at place p of the bar, from 4 before it on */
+	uint8_t at[SEQC_NUM_TRACKS], len[SEQC_NUM_TRACKS];	/**< the track's step in this 16th; its length */
+	uint8_t loud[SEQC_NUM_TRACKS];	/**< its normal velocity, seqc_loud(); 0 not asked yet */
+	uint8_t pattern, p, use;	/**< p: this 16th's place; bit t of use: the track sounds */
+} seqc_look_t;
 
-	if (gst != 0 && !on && p != 0)
+#define SCAT_AT(p) ((uint32_t)1u << (4 + (p)))
+#define SCAT_WHISPER 48u	/* a track written 8 dB under the full velocity: nobody hears it join in */
+#define SCAT_HOLD 3 		/* an open hat rings for a beat if the pattern does not close it */
+/* who takes a job, the best first; never the kick */
+static const uint8_t seqc_hats[6] = { SCAT_HAT, 4, 2, SCAT_SNARE, SCAT_OPEN, 1 };
+static const uint8_t seqc_snares[6] = { SCAT_SNARE, 2, 4, SCAT_HAT, 1, SCAT_OPEN };
+static const uint8_t seqc_percs[6] = { 2, 4, SCAT_HAT, 1, SCAT_SNARE, SCAT_OPEN };
+//------------------------------------------------------------------------------
+static void seqc_look(seqc_look_t *l, uint8_t pattern, bool early)
+{
+	memset(l, 0, sizeof *l);
+	l->pattern = pattern;
+	l->p = seqc_scat.place[early];
+	for (uint8_t t = 0; t < SEQC_NUM_TRACKS; t++)
 	{
-		static const uint8_t later[4] = { 12, 4, 8, 0 };	/* bar 4 first, then 2, 3, 1 */
-		const int o = later[b];
-		int g = 0;
-		if (t == snare)
-		{	/* a drummer's left hand, around the backbeat */
-			g = (p == 9u) ? seqc_rise(gst, 1 + o, 35) : (p == 6u) ? seqc_rise(gst, 9 + o, 35)
-					: (p == 3u) ? seqc_rise(gst, 17 + o, 30) : 0;
-			if (b == 3u && p >= 8u)
-				g = g * (127 - rol) / 127;	/* the roll takes these over */
-		}
-		else if (t == perc && snare < SEQC_NUM_TRACKS && seqc_answers(pattern, snare, seqc_beside(pattern, snare, t, step, early), perc, step))
-			g = seqc_rise(gst, 33 + o, 45);
-		else if (t == SCAT_HAT && (p & 1u) && !seqc_isOn(pattern, SCAT_OPEN, open + seqc_trackLength(pattern, SCAT_OPEN) - 1u) && !seqc_isOn(pattern, SCAT_OPEN, open))
-			g = seqc_rise(gst, ((p & 3u) == 3u ? 65 : 73) + o, 45);
-		if (gst > 96)
-			g = g * (100 + 70 * (gst - 96) / 31) / 100;
-		add = g;
+		const uint64_t bits = seqc_bits(pattern, t);
+		if (bits == 0 || (seqc_trk.own & SEQC_BIT(t)) || seqc.host.muted(seqc.host.ctx, t)
+				|| (seqc.host.silent != NULL && seqc.host.silent(seqc.host.ctx, t)))
+			continue;
+		const uint32_t len = seqc_trackLength(pattern, t);
+		const uint32_t at = (uint32_t)(early ? seqc_nextIndex(seqc_trk.index[t], (uint8_t)len) : seqc_trk.index[t]) % len;
+		const uint32_t from = (at + 20u * len - l->p - 4u) % len;	/* its step 4 before the bar */
+		uint64_t w = bits >> from;
+		if (from != 0)
+			w |= bits << (len - from);
+		for (uint32_t n = len; n < 20u; n *= 2u)
+			w |= w << n;
+		l->w[t] = (uint32_t)w & 0xFFFFFu;
+		l->at[t] = (uint8_t)at;
+		l->len[t] = (uint8_t)len;
+		l->use |= SEQC_BIT(t);
 	}
-	if (rol != 0 && (b & 1u))
-	{	/* into the one: bar 4 first, bar 2 later and softer */
-		int r = 0;
-		if (t == snare && p >= 8u)
-		{
-			static const uint8_t cap[3] = { 35, 50, 70 };
-			const int more = (rol > 80) ? (rol - 80) * 30 / 47 : 0;
-			if (p >= 13u)
-				r = (b == 3u) ? seqc_rise(rol, 1 + 8 * (int)(15u - p), cap[p - 13u] + more)
-						: seqc_rise(rol, 33 + 4 * (int)(15u - p), cap[p - 13u] * 7 / 10);
-			else if (b == 3u)
-				r = seqc_rise(rol, 81 + 5 * (int)(12u - p), 22 + 4 * (int)(p - 8u));
-			if (p == 15u && b == 3u && rol >= 104)
-			{
-				sc.hits = 2;
-				rat = r;
-			}
-		}
-		else if (t == SCAT_HAT && p >= 12u && !seqc_isOn(pattern, SCAT_OPEN, open))
-		{
-			const int start = (b == 3u) ? ((p >= 14u) ? 49 : 57) : ((p >= 14u) ? 73 : 128);
-			r = seqc_rise(rol, start, 50 + 14 * (int)(p - 12u));
-			if (r > 0)
-			{
-				sc.hits = 2;
-				rat = r;
-			}
-		}
-		if (r > add)
-			add = r;
-	}
-	if (tri != 0 && b < 3u && p != 0)
-	{	/* three against four over bars 1 to 3, 48 steps; bar 4 stays straight */
-		const bool third = pos % 3u == 0;
-		if (on && !third && (t == perc || t == SCAT_HAT))
-		{
-			own = 100 - ((tri < 40) ? tri : 40);
-			if (t == perc && tri > 88)
-				own = 60 * (127 - tri) / 39;
-		}
-		if (!on && third && t == perc)
-		{
-			const int r = seqc_rise(tri, (b == 2u) ? 41 : (b == 1u) ? 53 : 65, 65);
-			if (r > add)
-				add = r;
-		}
-	}
-	if (gap != 0 && (b & 1u) && p >= 8u)
-	{	/* holes in the second half of bar 4, then of bar 2, from their end back: the hats, the
-		 * percussion, at last the kick */
-		int start;
-		if (t >= 4u)
-			start = ((p >= 12u) ? 1 : 9) + ((b == 3u) ? 0 : 32);
-		else if (t != SCAT_KICK)
-			start = ((p >= 12u) ? 65 : 72) + ((b == 3u) ? 0 : 15);
-		else
-			start = (p >= 12u) ? ((b == 3u) ? 97 : 104) : ((b == 3u) ? 104 : 128);
-		own = own * (100 - seqc_rise(gap, start, 100)) / 100;
-	}
-
-	if (on)
+}
+//------------------------------------------------------------------------------
+/** true if track t has a hit at place p that plays more often than not */
+static bool seqc_there(const seqc_look_t *l, uint8_t t, int p)
+{
+	if (!(l->w[t] & SCAT_AT(p)))
+		return false;
+	const uint8_t step = (uint8_t)((uint32_t)(l->at[t] + 20 * l->len[t] + p - l->p) % l->len[t]);
+	const uint8_t prob = seqc.host.step(seqc.host.ctx, l->pattern, t, step)->prob & STEP_PROB_MASK;
+	return (prob <= 100u) ? prob >= 50u
+			: (prob > STEP_COND_NOT_PRE || prob == STEP_COND_NOT_FILL || prob == STEP_COND_NOT_FIRST);
+}
+//------------------------------------------------------------------------------
+/** the track's normal velocity: the loudest of its last four hits before this beat */
+static uint8_t seqc_loud(seqc_look_t *l, uint8_t t)
+{
+	if (l->loud[t] == 0)
 	{
-		sc.main = (uint8_t)((own > add) ? own : add);
-		if (sc.main < 4u)
-			sc.main = 0;
+		const uint32_t s = (l->at[t] + 4u * l->len[t] - (l->p & 3u)) % l->len[t];
+		uint64_t left = seqc_bits(l->pattern, t), below = left & (((uint64_t)2 << s) - 1u);
+		uint8_t most = 1;
+		for (uint8_t i = 0; i < 4u && left != 0; i++)
+		{
+			if (below == 0)
+				below = left;
+			const uint32_t h = 63u - (uint32_t)__builtin_clzll(below);
+			const uint8_t v = seqc.host.step(seqc.host.ctx, l->pattern, t, (uint8_t)h)->volume & 0x7fu;
+			if (v > most)
+				most = v;
+			below &= ~((uint64_t)1 << h);
+			left &= ~((uint64_t)1 << h);
+		}
+		l->loud[t] = most;
 	}
-	else if (add > 0)
+	return l->loud[t];
+}
+//------------------------------------------------------------------------------
+/** true if the voice is free for track t at place p: the hats share one, and a closed hat cuts the
+ * open one: it may only come where the pattern has closed it, or a beat later */
+static bool seqc_voiceFree(const seqc_look_t *l, uint8_t t, int p)
+{
+	if (t == SCAT_OPEN)
+		return !(l->w[SCAT_HAT] & SCAT_AT(p));
+	if (t == SCAT_HAT)
+		for (int i = p; i >= p - SCAT_HOLD; i--)
+		{
+			if (l->w[SCAT_OPEN] & SCAT_AT(i))
+				return false;
+			if (seqc_there(l, SCAT_HAT, i))
+				break;
+		}
+	return true;
+}
+//------------------------------------------------------------------------------
+/** the first of the tracks in order that can take a hit at place p: with nothing there yet, or
+ * (twice) for a second hit after its own; not one of not. A whisper only if there is no other */
+static uint8_t seqc_pick(seqc_look_t *l, const uint8_t order[6], int p, uint8_t not, bool twice)
+{
+	for (uint8_t whisper = 0; whisper < 2u; whisper++)
+		for (uint8_t i = 0; i < 6u; i++)
+		{
+			const uint8_t t = order[i];
+			if ((l->use & ~not & SEQC_BIT(t)) && (seqc_loud(l, t) >= SCAT_WHISPER) == (whisper == 0)
+					&& seqc_voiceFree(l, t, p) && (twice || !seqc_there(l, t, p)))
+				return t;
+		}
+	return SEQC_NUM_TRACKS;
+}
+//------------------------------------------------------------------------------
+/** the first of the tracks in order that sounds, for the whole bar */
+static uint8_t seqc_player(seqc_look_t *l, const uint8_t order[6], uint8_t not)
+{
+	for (uint8_t whisper = 0; whisper < 2u; whisper++)
+		for (uint8_t i = 0; i < 6u; i++)
+			if ((l->use & ~not & SEQC_BIT(order[i])) && (seqc_loud(l, order[i]) >= SCAT_WHISPER) == (whisper == 0))
+				return order[i];
+	return SEQC_NUM_TRACKS;
+}
+//------------------------------------------------------------------------------
+/** a part's level at knob position k: 0 below start, there at low per cent, at the end at high */
+static int seqc_level(int k, int start, int low, int high)
+{
+	return (k < start) ? 0 : (start >= 127) ? low : low + (high - low) * (k - start) / (127 - start);
+}
+/** track t gets a hit at pc per cent of its normal velocity, hits of them */
+static void seqc_give(seqc_look_t *l, seqc_part_t *part, uint8_t t, int pc, uint8_t hits)
+{
+	if (t >= SEQC_NUM_TRACKS || pc <= 0)
+		return;
+	const uint8_t v = seqc_percent(seqc_loud(l, t), (uint8_t)pc);
+	if (hits > 1u)
 	{
-		sc.src = seqc_lastHit(pattern, t, step);
-		sc.added = (sc.src != SEQC_NO_STEP);
-		sc.main = sc.added ? (uint8_t)add : 0;
+		part[t].hits = hits;
+		if (v > part[t].rat)
+			part[t].rat = v;
 	}
-	sc.rat = (uint8_t)((rat > 0) ? rat : 100);
+	if (v > part[t].add)
+		part[t].add = v;
+}
+//------------------------------------------------------------------------------
+/** true if one of the hats proper, voices 6 and 5, can be heard as a new hit at place p */
+static bool seqc_hatRoom(seqc_look_t *l, int p)
+{
+	const uint8_t t = seqc_pick(l, seqc_hats, p, (uint8_t)~(SEQC_BIT(SCAT_HAT) | SEQC_BIT(4)), false);
+	return t < SEQC_NUM_TRACKS && seqc_loud(l, t) >= SCAT_WHISPER;
+}
+//------------------------------------------------------------------------------
+/** GHOST: quiet 16ths between the hits, the same in every bar, one voice in each. One in every beat
+ * from the first step on, a hat; then the snare's around the backbeat, the other off 16ths, the
+ * percussion in what is left; at last the percussion joins the off 16ths */
+static void seqc_ghosts(seqc_look_t *l, seqc_part_t *part, int k)
+{
+	static const uint8_t snare[16] = { [9] = 17, [6] = 25, [14] = 33 }, other[4] = { 53, 41, 47, 59 };
+	const int p = l->p, q = p & 3, beat = p - q;
+	uint8_t t = SEQC_NUM_TRACKS;
+	bool fill = false;
+	if (q & 1)
+	{	/* the beat's last 16th, or its second where only that has room for a hat */
+		const bool second = !seqc_hatRoom(l, beat + 3) && seqc_hatRoom(l, beat + 1);
+		const int start = (second == (q == 1)) ? 1 : other[beat / 4];
+		/* the job that starts first comes first, so that none moves while the knob turns */
+		if (snare[p] != 0 && snare[p] < start)
+		{
+			t = seqc_pick(l, seqc_snares, p, SEQC_BIT(SCAT_OPEN), false);
+			seqc_give(l, part, t, seqc_level(k, snare[p], 65, 90), 1);
+		}
+		if (t >= SEQC_NUM_TRACKS)
+		{
+			t = seqc_pick(l, seqc_hats, p, 0, false);
+			seqc_give(l, part, t, seqc_level(k, start, 75, 100), 1);
+			fill = (k >= start);
+		}
+		if (t >= SEQC_NUM_TRACKS && fill && (t = seqc_pick(l, seqc_hats, p, 0, true)) < SEQC_NUM_TRACKS)
+		{	/* no room at all: a soft second stroke, a 32nd after the hit */
+			part[t].hits = 2;
+			part[t].rat = seqc_percent(seqc_loud(l, t), (uint8_t)seqc_level(k, start, 75, 100));
+		}
+	}
+	else if (snare[p] != 0)
+	{
+		t = seqc_pick(l, seqc_snares, p, SEQC_BIT(SCAT_OPEN), false);
+		seqc_give(l, part, t, seqc_level(k, snare[p], 65, 90), 1);
+	}
+	/* the percussion proper; a hat only where nobody else plays */
+	const uint8_t not = (uint8_t)(SEQC_BIT(1) | SEQC_BIT(SCAT_SNARE) | SEQC_BIT(SCAT_OPEN) | ((q == 2) ? 0u : SEQC_BIT(SCAT_HAT))
+			| ((t < SEQC_NUM_TRACKS) ? SEQC_BIT(t) : 0u));
+	if ((q == 2 && t >= SEQC_NUM_TRACKS) || (q & 1))
+		seqc_give(l, part, seqc_pick(l, seqc_percs, p, not, false), seqc_level(k, (q == 2) ? 81 - beat : ((q == 1) ? 81 : 97) + beat, 70, 95), 1);
+}
+//------------------------------------------------------------------------------
+/** TRI: three against four, through the bars of the phrase: the percussion plays every third 16th
+ * and leaves the others, then the hats, then the other hats and cymbals go, at last the snare joins */
+static void seqc_threes(seqc_look_t *l, seqc_part_t *part, int k, uint32_t b)
+{
+	const uint8_t one = seqc_player(l, seqc_percs, 0);
+	if (one >= SEQC_NUM_TRACKS)
+		return;
+	const int end = (l->use & ~(SEQC_BIT(SCAT_KICK) | SEQC_BIT(1) | SEQC_BIT(one))) ? 72 : 120;	/* alone it has the whole travel */
+	uint8_t two = SCAT_HAT;		/* the closed hat, however soft it is written; a cymbal or the open hat without it */
+	if (!(l->use & ~SEQC_BIT(one) & SEQC_BIT(SCAT_HAT)))
+		two = seqc_player(l, seqc_hats, (uint8_t)~((SEQC_BIT(4) | SEQC_BIT(SCAT_OPEN)) & ~SEQC_BIT(one)));
+	if ((16u * b + l->p) % 3u == 0)
+	{
+		const uint8_t t = seqc_voiceFree(l, one, l->p) ? one : seqc_pick(l, seqc_percs, l->p, SEQC_BIT(one), false);
+		seqc_give(l, part, t, seqc_level(k, 1, 75, 100), 1);
+		if (two < SEQC_NUM_TRACKS && seqc_voiceFree(l, two, l->p))
+			seqc_give(l, part, two, seqc_level(k, 25, 70, 95), 1);
+		if ((l->use & SEQC_BIT(SCAT_SNARE)) && one != SCAT_SNARE)
+			seqc_give(l, part, SCAT_SNARE, seqc_level(k, 97, 60, 80), 1);
+		return;
+	}
+	for (uint8_t t = 1; t < SEQC_NUM_TRACKS; t++)
+	{
+		int keep = 100;
+		if (t == one)
+			keep = 48 - 48 * (k - 1) / end;	/* 6 dB down at once: an accent on the threes */
+		else if (t == two)
+			keep = 100 - 100 * (k - 24) / 64;
+		else if (t >= 4u)
+			keep = 100 - 100 * (k - 56) / 56;
+		part[t].keep = (uint8_t)((keep < 0) ? 0 : (keep > 100) ? 100 : keep);
+		part[t].add = (uint8_t)(part[t].add * (254 - k) / 254);	/* a ghost here steps back, not out */
+	}
+}
+//------------------------------------------------------------------------------
+/** GAP: every beat is eaten from its end, a 16th that has hits at a time: it sinks in every beat at
+ * once and goes in one beat after the other, the bar's last first, which is also eaten faster. The
+ * 16ths the pattern has share the knob up to the kick, so that a kick and a hat fill the travel as
+ * a full bar does. Then the backbeat and the kick by turns, from the bar's end; the kick of its first
+ * half stays */
+static void seqc_holes(seqc_look_t *l, seqc_part_t *part, int k)
+{
+	const int p = l->p;
+	const uint32_t back = SCAT_AT(4) | SCAT_AT(12);
+	bool keepBack = false;	/* a bar of kick and backbeat, whatever else there seldom plays, has nothing else to give */
+	for (uint8_t t = 1; t < SEQC_NUM_TRACKS && !keepBack; t++)
+		for (uint32_t w = l->w[t] & ~(SCAT_AT(1) - 1u) & ~((t == SCAT_SNARE) ? back : 0u); w != 0 && !keepBack; )
+		{
+			const int last = 27 - __builtin_clz(w);
+			keepBack = seqc_there(l, t, last);
+			w &= ~SCAT_AT(last);
+		}
+	uint8_t heard = 0;	/* whispers are not counted, or the knob would spend its travel on them */
+	for (uint8_t t = 1; t < SEQC_NUM_TRACKS; t++)
+		if ((l->use & SEQC_BIT(t)) && seqc_loud(l, t) >= SCAT_WHISPER)
+			heard |= SEQC_BIT(t);
+	uint32_t give = 0;	/* the places with something to give before the backbeat and the kick */
+	for (uint8_t whisper = 0; whisper < 2u && give == 0; whisper++)
+	{
+		if (whisper)
+			heard = l->use;		/* there is nothing louder */
+		for (uint8_t t = 1; t < SEQC_NUM_TRACKS; t++)
+			if (heard & SEQC_BIT(t))
+				give |= l->w[t] & ~(SCAT_AT(1) - 1u) & ~((t == SCAT_SNARE && keepBack) ? back : 0u);
+	}
+	static const uint8_t order[4] = { 3, 1, 2, 0 };
+	int stages = 1, beats = 0, turn = 0;	/* the most 16ths a beat gives, the beats that give, this one's turn */
+	for (uint8_t i = 0; i < 4u; i++)
+	{
+		const int n = __builtin_popcount(give & (0xFu << (4 + 4 * order[i])));
+		if (order[i] == p / 4)
+			turn = beats;
+		beats += (n != 0) ? 1 : 0;
+		stages = (n > stages) ? n : stages;
+	}
+	const int wide = 80 / stages, stay = (beats != 0) ? turn * wide / beats : 0;
+	int after = 0;		/* the 16ths after it in the beat with a hit that is likely to play */
+	for (int i = p + 1; i <= (p | 3); i++)
+	{
+		bool any = false;
+		for (uint8_t t = 1; t < SEQC_NUM_TRACKS && !any; t++)
+			any = (heard & SEQC_BIT(t)) && seqc_there(l, t, i);
+		after += any ? 1 : 0;
+	}
+	for (uint8_t t = 0; t < SEQC_NUM_TRACKS; t++)
+	{
+		int start = 1 + after * ((p >= 12) ? wide * 2 / 3 : wide), fade = stay;
+		if (t == SCAT_KICK)
+			start = (p >= 12) ? 85 : (p >= 8) ? 109 : 128;
+		else if (t == SCAT_SNARE && keepBack && (back & SCAT_AT(p)))
+			start = (p == 12) ? 73 : 97;
+		if (t == SCAT_KICK || start + fade > 119 || (t == SCAT_SNARE && keepBack && (back & SCAT_AT(p))))
+			fade = 8;
+		if (k < start)
+			continue;
+		const int left = (k - start >= fade) ? 0 : 40 - 20 * (k - start) / fade;	/* 8 dB down at once */
+		part[t].keep = (uint8_t)(part[t].keep * left / 100);
+		part[t].add = (uint8_t)(part[t].add * left / 100);
+		if (left == 0)
+			part[t].hits = 1;
+	}
+}
+//------------------------------------------------------------------------------
+/** ROLL: the end of every beat in 32nds, and a run of the snare into every one; the run grows from
+ * its end back, then the 32nds do; a little longer into the phrase's one */
+static void seqc_rolls(seqc_look_t *l, seqc_part_t *part, int k, uint32_t b)
+{
+	static const uint8_t pair[16] = { 0, 0, 0, 1, 0, 0, 0, 1, 113, 97, 81, 1, 65, 49, 33, 1 };
+	const int p = l->p, left = 15 - p;
+	const int more = (b == 3u && k > 8) ? ((k + 16 > 127) ? 127 : k + 16) : k;
+	const uint8_t run = seqc_player(l, seqc_snares, 0);
+	if (run < SEQC_NUM_TRACKS && p >= 4 && seqc_voiceFree(l, run, p))
+	{
+		const int high = 100 - 3 * left;		/* it rises into the one */
+		seqc_give(l, part, run, seqc_level(more, 9 + 10 * left, (high > 80) ? high * 3 / 4 : 60, high),
+				(p >= 12 && more >= 97 + 8 * left) ? 2 : 1);
+	}
+	if (pair[p] != 0 && k >= pair[p])
+	{
+		uint8_t t = seqc_pick(l, seqc_hats, p, (run < SEQC_NUM_TRACKS) ? SEQC_BIT(run) : 0, true);
+		if (t >= SEQC_NUM_TRACKS)
+			t = seqc_pick(l, seqc_hats, p, 0, true);
+		seqc_give(l, part, t, seqc_level(k, pair[p], 70, 100), 2);
+	}
+}
+//------------------------------------------------------------------------------
+/** what the knobs make of every track in the 16th that plays, or in the next (early). Worked out from
+ * the knobs, the pattern, the mutes and the place alone: the same knobs always play the same. Who
+ * wins: the roll plays through the holes, the holes take the ghosts and the threes, a ghost off the
+ * threes steps back. True if a knob is up; the bar's first 16th is never touched */
+static bool seqc_scatParts(uint8_t pattern, bool early, seqc_part_t part[SEQC_NUM_TRACKS])
+{
+	const uint8_t *k = seqc_scat.amount;
+	for (uint8_t t = 0; t < SEQC_NUM_TRACKS; t++)
+		part[t] = (seqc_part_t){ .keep = 100, .add = 0, .rat = 0, .hits = 1 };
+	if (seqc_scat.place[early] == 0 || (k[0] | k[1] | k[2] | k[3]) == 0)
+		return false;
+	seqc_look_t l;
+	seqc_look(&l, pattern, early);
+	if (k[SEQC_SCAT_GHOST] != 0)
+		seqc_ghosts(&l, part, k[SEQC_SCAT_GHOST]);
+	if (k[SEQC_SCAT_TRI] != 0)
+		seqc_threes(&l, part, k[SEQC_SCAT_TRI], seqc_scat.bar[early]);
+	if (k[SEQC_SCAT_GAP] != 0)
+		seqc_holes(&l, part, k[SEQC_SCAT_GAP]);
+	if (k[SEQC_SCAT_ROLL] != 0)
+		seqc_rolls(&l, part, k[SEQC_SCAT_ROLL], seqc_scat.bar[early]);
+	return true;
+}
+//------------------------------------------------------------------------------
+/** how the occurrence of track t at (pattern, step) plays, now or as the next 16th (early): the
+ * landing decides, or the knobs' part of it; NULL: as it is written. No track loses its place */
+static seqc_score_t seqc_scoreOf(uint8_t t, uint8_t pattern, uint8_t step, bool early, const seqc_part_t *part)
+{
+	seqc_score_t sc = { .src = step, .main = 100, .add = 0, .rat = 0, .hits = 1, .added = 0 };
+	if ((seqc_trk.own & SEQC_BIT(t)) || seqc_landScore(t, (uint32_t)(seqc.absStep + (early ? 1 : 0)), pattern, step, &sc)
+			|| part == NULL)
+		return sc;
+	sc.main = part->keep;
+	sc.add = part->add;
+	sc.rat = part->rat;
+	sc.hits = part->hits & 15u;
 	return sc;
 }
 //------------------------------------------------------------------------------
@@ -1644,9 +1867,11 @@ static void seqc_scatBoundary(uint32_t n, uint8_t pattern)
  * hit is generated once (decision 9 of epic E1).
  * v0.2: the occurrence lies at the place pl; its hits are spread over the track
  * step pl->len, and an early part generates none before pl->minTick.
- * v0.11: scatter's part decides its loudness, its source step and its hits (seqc_scoreOf()). */
+ * v0.11: scatter's part decides its loudness, its source step and its hits (seqc_scoreOf()).
+ * v0.12: part is what the knobs make of it, NULL as written; where the step does not play, by its
+ * probability or condition, scatter's own hit does. */
 static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint8_t step, bool early,
-		const seqc_place_t *pl)
+		const seqc_place_t *pl, const seqc_part_t *part)
 {
 	seqc_draw_t *d = seqc_slot(track, absStep, pattern, step, pl->first);
 	const bool followsEarly = !early && d->timed && d->offset < 0;
@@ -1654,9 +1879,9 @@ static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint
 		return;
 	//LICHOMAT v0.11: scatter's part; the late hits of a step whose first ones were early keep theirs
 	if (!followsEarly)
-		seqc_scat.score[track] = seqc_scoreOf(track, pattern, step, early);
-	const seqc_score_t sc = seqc_scat.score[track];
-	if (sc.main == 0)
+		seqc_scat.score[track] = seqc_scoreOf(track, pattern, step, early, part);
+	seqc_score_t sc = seqc_scat.score[track];
+	if (sc.main == 0 && sc.add == 0)
 	{
 		seqc_noTrig(d);
 		return;
@@ -1664,7 +1889,7 @@ static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint
 	const TrackGroove g = seqc_groove(pattern, track);
 	const Step *data = NULL;
 	bool plays = followsEarly;
-	if (!followsEarly && (sc.added || seqc.host.stepOn(seqc.host.ctx, pattern, track, sc.src)))
+	if (!followsEarly && sc.main != 0 && (sc.added || seqc.host.stepOn(seqc.host.ctx, pattern, track, sc.src)))
 	{
 		seqc_draw(d, &g);
 		data = seqc.host.step(seqc.host.ctx, pattern, track, sc.src);
@@ -1672,10 +1897,20 @@ static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint
 	}
 	else if (!followsEarly)
 		seqc_noTrig(d);
+	if (!plays && sc.add != 0)
+	{	//LICHOMAT v0.12: scatter's own hit; it draws only what it needs, so the chances of the others stay
+		sc.src = seqc_lastHit(pattern, track, step);
+		sc.main = 0;
+		seqc_scat.score[track] = sc;
+		if (g.humTime > 0 || g.humVol > 0)
+			seqc_draw(d, &g);
+		data = seqc.host.step(seqc.host.ctx, pattern, track, sc.src);
+		plays = true;
+	}
 	if (!plays && !early)
 		return;
 	const StepTiming timing = seqc.host.timing(seqc.host.ctx, pattern, track, step);
-	uint8_t hits = seqc_hitCount(timing.flam);
+	uint8_t hits = (sc.main != 0) ? seqc_hitCount(timing.flam) : 1u;
 	const bool rolled = sc.hits > hits;	//LICHOMAT v0.11: scatter's roll
 	if (rolled)
 		hits = sc.hits;
@@ -1708,8 +1943,11 @@ static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint
 	const seqc_tick_t first = pl->base + offset;
 	uint8_t vel = seqc_humanVel(seqc_templateVel((uint8_t)(data->volume & 0x7f), vt, q), d);	//v0.7: the velocity template, then v0.2's humanize volume (V7-4)
 
-	const uint8_t velRat = seqc_percent(vel, sc.rat);
 	vel = seqc_percent(vel, sc.main);
+	const uint8_t own = seqc_humanVel(sc.add, d);	//LICHOMAT v0.12: scatter's hits have their own velocity, not the template's
+	if (own > vel)
+		vel = own;
+	const uint8_t velRat = (sc.rat != 0) ? seqc_humanVel(sc.rat, d) : vel;
 	for (uint8_t j = 0; j < hits; j++)
 	{
 		const seqc_tick_t tick = first + (seqc_tick_t)((uint32_t)j * len / hits);
@@ -1718,7 +1956,7 @@ static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint
 		const seqc_event_t ev = {
 			.tick = tick, .absStep = absStep, .track = track, .pattern = pattern, .step = step,
 			.hit = j, .vel = (rolled && j) ? velRat : vel, .note = data->note, .reserved = 0,
-			.flags = (j == 0 && (data->prob & STEP_SLIDE_FLAG)) ? SEQC_EVF_SLIDE : 0,
+			.flags = (j == 0 && sc.main != 0 && (data->prob & STEP_SLIDE_FLAG)) ? SEQC_EVF_SLIDE : 0,
 			.p1Nr = data->param1Nr, .p1Val = data->param1Val, .p2Nr = data->param2Nr, .p2Val = data->param2Val,
 		};
 		seqc_queueStage(&ev);
@@ -1809,6 +2047,8 @@ static uint32_t seqc_nextLoop(uint8_t t, uint8_t step)
  * master boundary steps */
 static void seqc_generateLate(uint8_t pattern, uint8_t grid, seqc_tick_t tick)
 {
+	seqc_part_t part[SEQC_NUM_TRACKS];
+	const bool scat = seqc_scatParts(pattern, false, part);
 	for (uint8_t t = 0; t < SEQC_NUM_TRACKS; t++)
 	{
 		if (!(grid & SEQC_BIT(t)))
@@ -1819,7 +2059,7 @@ static void seqc_generateLate(uint8_t pattern, uint8_t grid, seqc_tick_t tick)
 			continue;
 		const seqc_place_t pl = seqc_place(tick, tick, seqc_trk.len[t], seqc_trk.loop[t],
 				(seqc_trk.first & SEQC_BIT(t)) != 0);
-		seqc_generate(t, abs, pattern, step, false, &pl);
+		seqc_generate(t, abs, pattern, step, false, &pl, scat ? &part[t] : NULL);
 	}
 }
 //------------------------------------------------------------------------------
@@ -1847,7 +2087,7 @@ static void seqc_generateFirst(uint8_t t, uint32_t abs, seqc_tick_t minTick)
 	const seqc_place_t pl = seqc_place(seqc_trk.restartAt, minTick, seqc_stepTicks(&g), 0, true);
 	seqc_trk.restartDone |= SEQC_BIT(t);
 	if (!seqc_skipEarly(t, abs, p, 0))
-		seqc_generate(t, abs, p, 0, true, &pl);
+		seqc_generate(t, abs, p, 0, true, &pl, NULL);
 }
 //------------------------------------------------------------------------------
 /** v0.2: at a boundary of track t (own grid, or leaving the master grid) at now, the
@@ -1877,7 +2117,7 @@ static void seqc_trackEarly(uint8_t t, uint8_t pattern, seqc_tick_t nextTick, se
 	if (seqc_skipEarly(t, abs, pattern, step))
 		return;
 	const seqc_place_t pl = seqc_place(nextTick, now, seqc_trk.len[t], seqc_nextLoop(t, step), false);
-	seqc_generate(t, abs, pattern, step, true, &pl);
+	seqc_generate(t, abs, pattern, step, true, &pl, NULL);
 }
 //------------------------------------------------------------------------------
 /** boundary step 6: the early parts generated at the master boundary n at tick:
@@ -1931,6 +2171,8 @@ static void seqc_generateEarly(uint8_t pattern, uint8_t grid, seqc_tick_t tick)
 		seqc_trk.restartPattern = next;
 		seqc_trk.restartDone = 0;
 	}
+	seqc_part_t part[SEQC_NUM_TRACKS];
+	const bool scat = !restart && seqc_scatParts(next, true, part);	/* a new pattern begins on a one */
 	for (uint8_t t = 0; t < SEQC_NUM_TRACKS; t++)
 	{
 		const uint8_t bit = SEQC_BIT(t);
@@ -1946,7 +2188,7 @@ static void seqc_generateEarly(uint8_t pattern, uint8_t grid, seqc_tick_t tick)
 			if (seqc_skipEarly(t, abs, next, step))
 				continue;
 			const seqc_place_t pl = seqc_place(at, tick, SEQC_TICKS_PER_STEP, seqc_nextLoop(t, step), false);
-			seqc_generate(t, abs, next, step, true, &pl);
+			seqc_generate(t, abs, next, step, true, &pl, scat ? &part[t] : NULL);
 		}
 		else if (grid & bit)
 			seqc_trackEarly(t, pattern, seqc_trk.next[t], tick);	/* it leaves the master grid here */
@@ -2258,7 +2500,7 @@ static void seqc_trackBoundary(uint8_t t, seqc_tick_t tick)
 	if (!seqc_skipLate(t, abs, pattern, (uint8_t)index))
 	{
 		const seqc_place_t pl = seqc_place(tick, tick, len, seqc_trk.loop[t], first);
-		seqc_generate(t, abs, pattern, (uint8_t)index, false, &pl);
+		seqc_generate(t, abs, pattern, (uint8_t)index, false, &pl, NULL);
 	}
 	seqc_trackEarly(t, pattern, seqc_trk.next[t], tick);
 	seqc_queueMerge();
