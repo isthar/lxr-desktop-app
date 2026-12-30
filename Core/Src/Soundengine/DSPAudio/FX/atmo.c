@@ -17,6 +17,7 @@
 #include "Soundengine/FxBus.h"	/* fxBus_delaySync */
 #include "Soundengine/DSPAudio/FX/fxsync.h"
 #include "Soundengine/DSPAudio/FX/djfilter.h"
+#include "Soundengine/DSPAudio/FX/perfFx.h"	/* LICHOMAT v0.10: the void */
 #include <math.h>
 #include <string.h>
 
@@ -61,6 +62,9 @@ static uint8_t atmo_duckSrc;
 static float atmo_duckDepth;
 static float atmo_env;
 static float atmo_duckLast = 1.f;
+
+/* LICHOMAT v0.10: the void lengthens the decay to at least this */
+static float atmo_voidDecay;
 
 /* a parameter 0..1 as 0..127 */
 static uint8_t atmo_u7(float v)
@@ -146,14 +150,32 @@ void atmo_process(int16_t *bus, uint32_t frames)
 		memset(&REVERB_RAM[atmo_cleared * ATMO_CLEAR_VALUES], 0, ATMO_CLEAR_VALUES * sizeof(__fp16));
 		if(++atmo_cleared == ATMO_CLEAR_BLOCKS)
 			Reverb_clearState(&atmo_reverb);
-		if(target <= 0.f)
+		if((target <= 0.f) && !perfFx_voidActive())
 			atmo_awake = 0;
 		return;
 	}
 	float wetL[OUTPUT_DMA_SIZE], wetR[OUTPUT_DMA_SIZE];
 	if(frames > OUTPUT_DMA_SIZE)
 		frames = OUTPUT_DMA_SIZE;
-	Reverb_processWet(&atmo_reverb, bus, wetL, wetR, (uint16_t)frames);
+	const uint8_t inVoid = perfFx_voidActive();
+	if(inVoid)
+	{	/* LICHOMAT v0.10: the void: the whole mix into the reverb, and its output back to the mix */
+		const float *send = perfFx_voidSend();
+		const float busG = perfFx_voidBusGain();
+		int16_t in[OUTPUT_DMA_SIZE * 2];
+		for(uint32_t i = 0; i < frames; i++)
+		{
+			in[2 * i] = (int16_t)__SSAT((int32_t)((float)bus[2 * i] * busG + send[i]), 16);
+			in[2 * i + 1] = (int16_t)__SSAT((int32_t)((float)bus[2 * i + 1] * busG + send[i]), 16);
+		}
+		Reverb_processWet(&atmo_reverb, in, wetL, wetR, (uint16_t)frames);
+		/* it comes back after the send is taken, the kit's own share too: in the bus it would feed itself */
+		perfFx_voidReturn(wetL, wetR, frames, target * duck);
+		atmo_gain = target;
+		return;
+	}
+	else
+		Reverb_processWet(&atmo_reverb, bus, wetL, wetR, (uint16_t)frames);
 	/* the gain (level x duck, plan D40) ramps linearly across the block; the float limit keeps the
 	 * conversion defined */
 	const float g0 = atmo_gain * duckLast * 32768.f;
@@ -179,7 +201,8 @@ void atmo_setParam(uint16_t paramNr, float v)
 	case PAR_DJ_RESO:
 		atmo_par[(paramNr == PAR_DJ_FILTER) ? ATMO_DJ_FILTER : ATMO_DJ_RESO] = v;
 		/* plan D39: the DJ filter takes both, 0..127 */
-		djFilter_set(atmo_u7(atmo_par[ATMO_DJ_FILTER]), atmo_u7(atmo_par[ATMO_DJ_RESO]));
+		/* LICHOMAT v0.10: the resonance starts at 70, a mixer's filter that sings a little at djr 0 */
+		djFilter_set(atmo_u7(atmo_par[ATMO_DJ_FILTER]), (uint8_t)(70 + atmo_u7(atmo_par[ATMO_DJ_RESO]) * 57 / 127));
 		break;
 	case PAR_REV_LEVEL:
 		atmo_par[ATMO_REV_LEVEL] = v;
@@ -199,7 +222,7 @@ void atmo_setParam(uint16_t paramNr, float v)
 		break;
 	case PAR_REV_DECAY:
 		atmo_par[ATMO_REV_DECAY] = v;
-		atmo_setReverb(Reverb_setDecay, v);	/* plan D36 */
+		atmo_setReverb(Reverb_setDecay, fmaxf(v, atmo_voidDecay));	/* plan D36; LICHOMAT v0.10: the void's floor */
 		break;
 	case PAR_REV_SIZE:
 	case PAR_REV_TONE:
@@ -236,6 +259,13 @@ void atmo_setParam(uint16_t paramNr, float v)
 	default:
 		break;
 	}
+}
+
+void atmo_setVoid(uint8_t value)
+{
+	perfFx_set(PERFFX_VOID, value);
+	atmo_voidDecay = value ? 0.62f + 0.36f * (float)value / 127.f : 0.f;	/* RT60 4 s to 18 s */
+	atmo_setReverb(Reverb_setDecay, fmaxf(atmo_par[ATMO_REV_DECAY], atmo_voidDecay));
 }
 
 void atmo_toggleFreeze(void)

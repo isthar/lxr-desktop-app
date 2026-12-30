@@ -617,7 +617,7 @@ const char shortNames[][4]  =
 	{"mic"}, {"tpl"}, {"amt"}, {"rqn"},	// LICHOMAT v0.6
 	{"vtp"}, {"vdp"}, {"sav"},	// LICHOMAT v0.7
 	{"typ"}, {"sty"}, {"den"}, {"lev"}, {"var"}, {"not"}, {"sed"}, {"und"}, {"src"}, {"shf"},	// LICHOMAT v0.8
-	{"ech"}, {"sct"}, {"scd"},	// LICHOMAT v0.9
+	{"dub"}, {"sct"}, {"scd"}, {"wrp"}, {"voi"}, {"drt"},	// LICHOMAT v0.9
 
 };
 //-----------------------------------------------------------------
@@ -757,7 +757,7 @@ const char longNames[][16] =
 	{"Micro"}, {"Template"}, {"Tpl amt"}, {"RecQuant"},	// LICHOMAT v0.6
 	{"Vel tpl"}, {"Vel dpth"}, {"Save tpl"},	// LICHOMAT v0.7
 	{"Gen type"}, {"Style"}, {"Density"}, {"Ghost dB"}, {"Variant"}, {"Note ofs"}, {"Seed"}, {"Undo"}, {"Source"}, {"Copy shf"},	// LICHOMAT v0.8
-	{"Echo snd"}, {"Scatter"}, {"Sct dpth"},	// LICHOMAT v0.9
+	{"Dub echo"}, {"Scatter"}, {"Sct dpth"}, {"Warp"}, {"Void"}, {"Dirt"},	// LICHOMAT v0.9
 };
 
 

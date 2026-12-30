@@ -212,62 +212,6 @@ TEST(DY2_knobs_while_synced_keep_the_synced_time)
 	ASSERT_TRUE(!delayInEffect(7357));
 }
 
-//------------------------------------------------------------------------------
-// v0.9 (plan v0.9 S3): the send into the delay line and the throw
-//------------------------------------------------------------------------------
-static int16_t loud[2 * OUTPUT_DMA_SIZE];
-
-/** a Normal block of the loud input; the line entries it wrote, as floats, into line */
-static void loudBlock(float *line)
-{
-	const uint32_t w0 = delay.write;
-	memset(output, 0, sizeof output);
-	Delay_process(&delay, loud, output, output + 1, OUTPUT_DMA_SIZE, 2, 1.f);
-	for (int i = 0; i < OUTPUT_DMA_SIZE; i++)
-		line[i] = (float)FX_BUFFER[(w0 + (uint32_t)i) & FX_BUFFER_SIZE];
-}
-
-TEST(DS1_send_ramps_and_the_throw_holds_it_open)
-{
-	float line[OUTPUT_DMA_SIZE];
-	const float full = 8000.f / 32767.f;	/* L + R = 8000 into a silent line */
-	for (int i = 0; i < 2 * OUTPUT_DMA_SIZE; i++)
-		loud[i] = 4000;
-	reset();
-	Delay_setFeedback(&delay, 0.f);
-	Delay_setThrow(0);
-	Delay_setSend(1.f);
-	loudBlock(line);			/* settles at 1: fw 1.7's input */
-	for (int i = 0; i < OUTPUT_DMA_SIZE; i++)
-		ASSERT_NEAR(line[i], full, 2e-4);
-	Delay_setSend(0.f);
-	loudBlock(line);			/* ramps down over the block */
-	ASSERT_TRUE(line[0] > 0.9f * full);
-	ASSERT_NEAR(line[OUTPUT_DMA_SIZE - 1], 0.f, 2e-4);
-	for (int i = 1; i < OUTPUT_DMA_SIZE; i++)
-		ASSERT_TRUE(line[i] <= line[i - 1] + 1e-6f);
-	loudBlock(line);			/* closed: nothing goes in */
-	for (int i = 0; i < OUTPUT_DMA_SIZE; i++)
-		ASSERT_NEAR(line[i], 0.f, 1e-6);
-	Delay_setThrow(1);
-	loudBlock(line);			/* the throw opens it, ramped */
-	ASSERT_NEAR(line[OUTPUT_DMA_SIZE - 1], full, 2e-4);
-	loudBlock(line);
-	for (int i = 0; i < OUTPUT_DMA_SIZE; i++)
-		ASSERT_NEAR(line[i], full, 2e-4);
-	Delay_setSend(0.5f);			/* the knob moves meanwhile: the throw still holds it open */
-	loudBlock(line);
-	ASSERT_NEAR(line[OUTPUT_DMA_SIZE - 1], full, 2e-4);
-	Delay_setThrow(0);			/* back to the knob */
-	loudBlock(line);
-	loudBlock(line);
-	for (int i = 0; i < OUTPUT_DMA_SIZE; i++)
-		ASSERT_NEAR(line[i], 0.5f * full, 2e-4);
-	Delay_setSend(1.f);
-	loudBlock(line);
-	ASSERT_EQ(changedAfter(), 0);
-}
-
 TEST_MAIN()
 
 //------------------------------------------------------------------------------

@@ -24,6 +24,7 @@
 #include "Soundengine/TriggerOut.h"
 #include "menu/menu.h"
 #include "Soundengine/FxBus.h"
+#include "Soundengine/DSPAudio/FX/perfFx.h"	//LICHOMAT v0.10
 #include "Soundengine/DSPAudio/FX/djfilter.h"	//LICHOMAT v0.4: the DJ filter (plan D39)
 #include "Soundengine/DSPAudio/FX/atmo.h"	//LICHOMAT v0.4: rumble's follower (plan D40)
 #include "Soundengine/vsched.h"	//LICHOMAT v0.5: sample-accurate triggering (plan v0.5)
@@ -556,5 +557,6 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		mixer_voice(v, sampleData, &output[pos], &output2[pos], fxBusData);
 
 	FxBus_process(fxBusData,  &output[pos],&output[pos+1],&output2[pos],&output2[pos+1], OUTPUT_DMA_SIZE);
+	perfFx_process(&output[pos], &output2[pos], OUTPUT_DMA_SIZE);	//LICHOMAT v0.10: dub, warp, void, dirt on the whole mix
 	djFilter_process(&output[pos], &output2[pos], OUTPUT_DMA_SIZE);	//LICHOMAT v0.4: the DJ filter on both stereo outputs (plan D39)
 }

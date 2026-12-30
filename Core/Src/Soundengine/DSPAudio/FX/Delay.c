@@ -17,25 +17,6 @@
 #include "Soundengine/DSPAudio/FX/fxsync.h"	//LICHOMAT v0.4: fxsync_moved() (plan D38)
 #include "stm32f7xx_hal.h"	//LICHOMAT v0.4: the interrupt mask of Delay_setRangeAndTime()
 
-//LICHOMAT v0.9 (plan v0.9 S3): the send into the delay line: the knob's value, the throw, the gain
-//the last block ended on and the one this block ramps to (read once per block)
-static float delay_sendKnob = 1.f;
-static uint8_t delay_throw = 0;
-static volatile float delay_sendTarget = 1.f;
-static float delay_send = 1.f;
-
-void Delay_setSend(float send)
-{
-	delay_sendKnob = (send < 0.f) ? 0.f : (send > 1.f) ? 1.f : send;
-	delay_sendTarget = delay_throw ? 1.f : delay_sendKnob;
-}
-
-void Delay_setThrow(uint8_t on)
-{
-	delay_throw = on ? 1 : 0;
-	delay_sendTarget = delay_throw ? 1.f : delay_sendKnob;
-}
-
 //LICHOMAT: the word at p, which mono output puts 2 bytes off a 4-byte boundary
 //(&output[pos + 1]). The M7's LDR loads it unaligned, so the device keeps the plain
 //load; in C it is undefined, so a host build (the emulator) puts it together from its
@@ -139,11 +120,6 @@ void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* o
 	d->write &= FX_BUFFER_SIZE>>1;
 	d->oldRead &= FX_BUFFER_SIZE>>1;
 	d->newRead &= FX_BUFFER_SIZE>>1;
-	//LICHOMAT v0.9: the send ramps from the last block's gain to the target over this block (plan v0.9 S3)
-	const float sendTarget = delay_sendTarget;
-	float send = delay_send;
-	const uint8_t sendFull = (send >= 1.f) && (sendTarget >= 1.f);
-	const float sendStep = (sendTarget - send) / (float)(size ? size : 1);
 
 	for(uint8_t i=0;i<size;i++)
 	{
@@ -203,14 +179,7 @@ void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* o
 			//The dry/wet mix below keeps the send's own image. A mono destination plays only outL, so it
 			//keeps fw 1.7's lines (every echo of a centred send); channels is the same for the whole block.
 			//left delay line
-			int16_t inL = (channels == 2) ? (int16_t)__SSAT((((int32_t)fxBuffer[idx1] + fxBuffer[idx2]) * 23170) >> 15, 16) : fxBuffer[idx1];
-			int16_t inR = fxBuffer[idx2];
-			if(!sendFull)	//LICHOMAT v0.9: the send, ramped over the block (plan v0.9 S3)
-			{
-				send += sendStep;
-				inL = (int16_t)(inL * send);
-				inR = (int16_t)(inR * send);
-			}
+			const int16_t inL = (channels == 2) ? (int16_t)__SSAT((((int32_t)fxBuffer[idx1] + fxBuffer[idx2]) * 23170) >> 15, 16) : fxBuffer[idx1];
 			int16_t itg = (__QADD16(inL , (int16_t)(outL*d->feedback)));
 			float val = itg/32767.f;
 			if(val > 1.f) val = 1.f;
@@ -218,7 +187,7 @@ void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* o
 			FX_BUFFER[(FX_BUFFER_SIZE>>1) + d->write] = (__fp16)val;//(itg/32767.f);
 
 			//right delay line: on a stereo destination the feedback only (E7.8)
-			itg = (channels == 2) ? (int16_t)(outR*d->feedback) : (int16_t)(__QADD16(inR , (int16_t)(outR*d->feedback)));
+			itg = (channels == 2) ? (int16_t)(outR*d->feedback) : (int16_t)(__QADD16(fxBuffer[idx2] , (int16_t)(outR*d->feedback)));
 			val = itg/32767.f;
 			if(val > 1.f) val = 1.f;
 			else if(val < -1.f) val = -1.f;
@@ -248,7 +217,6 @@ void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* o
 			//*input1 = dryWet*out + (1-dryWet)* (*input1);
 
 	}
-	delay_send = sendTarget;
 }
 
 void Delay_process(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* outR, uint16_t size,  uint8_t channels, float dryWet)
@@ -257,11 +225,6 @@ void Delay_process(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* outR, uin
 
 	int32_t x;
 	int32_t* stereoOut = (int32_t*)outL;
-	//LICHOMAT v0.9: the send ramps from the last block's gain to the target over this block (plan v0.9 S3)
-	const float sendTarget = delay_sendTarget;
-	float send = delay_send;
-	const uint8_t sendFull = (send >= 1.f) && (sendTarget >= 1.f);
-	const float sendStep = (sendTarget - send) / (float)(size ? size : 1);
 
 	for(uint8_t i=0;i<size;i++)
 	{
@@ -310,13 +273,7 @@ void Delay_process(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* outR, uin
 
 
     //we add both stereo channels together for a mono delay
-    int16_t in = (int16_t)__QADD16(fxBuffer[idx1], fxBuffer[idx2]);
-    if(!sendFull)	//LICHOMAT v0.9: the send, ramped over the block (plan v0.9 S3)
-    {
-      send += sendStep;
-      in = (int16_t)(in * send);
-    }
-    int16_t itg = (__QADD16(in , (int16_t)(out*d->feedback)));
+    int16_t itg = (__QADD16(__QADD16(fxBuffer[idx1], fxBuffer[idx2]) , (int16_t)(out*d->feedback)));
     float val = itg/32767.f;
     if(val > 1.f) val = 1.f;
     else if(val < -1.f) val = -1.f;
@@ -345,7 +302,6 @@ void Delay_process(Delay *d, int16_t *fxBuffer,int16_t* outL, int16_t* outR, uin
 
     //*input1 = dryWet*out + (1-dryWet)* (*input1);
 	}
-	delay_send = sendTarget;
 }
 
 float interpolate(float a, float b, float x)

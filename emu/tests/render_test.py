@@ -198,7 +198,7 @@ def version_lines(root):
 @case
 def M17_cli_info(t):
     version, want = version_lines(t.root)
-    check(version == '0.9', 'the firmware version is %s, not 0.9 (spec 10.1)' % version)
+    check(version == '0.10', 'the firmware version is %s, not 0.10 (spec 10.1)' % version)
     out = t.run(['--version']).stdout
     m = re.search(r'Built from commit ([0-9a-f]{12}|unknown)\.', out)
     check(m, '--version names no commit of 12 hex digits: %r' % out)
@@ -1844,6 +1844,29 @@ def V09_perform(t):
     check([round(x / 0.125) for x in bar(kick, 5)] == [0, 4, 8, 12], 'bar 5 kicks at %r' % bar(kick, 5))
 
 @case
+def V10_play(t):
+    # v0.10: the macro effects work on the whole mix from the PLAY screen, whatever the kit's FX slot; the
+    # drop (SHIFT + step 5 in the performance mode) puts the untouched mix back, bit for bit; the pages
+    seed = t.seed()
+    steps = '0ms press voice1\n+100ms press step1\n+100ms press step9\n+100ms press voice6\n' + ''.join(
+        '+50ms press step%d\n' % n for n in range(1, 17, 2)) + '1000ms press mode2\n1200ms press start\n'
+    fx = ('2000ms param fx_dub=110\n2000ms param fx_warp=100\n2000ms param fx_void=90\n2000ms param fx_dirt=80\n'
+          '4000ms down shift\n4020ms press step5\n4100ms up shift\n')
+    log = t.path('p.log')
+    _, dry, _ = t.render(seed, ['--no-start', '--seconds', '6', '--events', t.script(steps)])
+    _, wet, _ = t.render(seed, ['--no-start', '--seconds', '6', '--panel-log', log, '--events', t.script(
+        steps + '1500ms mark play\n' + fx + '5000ms press mode2\n5200ms mark two\n5300ms press mode2\n5500ms mark three\n')])
+    d, w = wav_info(dry), wav_info(wet)
+    size, rate = d[0] * d[2], d[1]
+    part = lambda x, a, b: x[4][int(a * rate) * size:int(b * rate) * size]
+    check(part(d, 0, 1.9) == part(w, 0, 1.9), 'the effects off change the samples')
+    check(part(d, 2.5, 3.9) != part(w, 2.5, 3.9), 'the effects do nothing')
+    check(part(d, 4.3, 5.9) == part(w, 4.3, 5.9), 'the drop does not bring the mix back bit for bit')
+    rows = {x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)}
+    for name, want in (('play', 'djf dub wrp voi'), ('two', 'drt sct scd rol'), ('three', 'bpm mrp srt')):
+        check(rows[name][0].lower().startswith(want), '%s: %r' % (name, rows[name]))
+
+@case
 def V08_menu(t):
     # the generator's menu paths (quality review of group C). A: und set while the cursor is on den
     # in edit mode: the push only leaves edit mode, voice 6 stays generated. B: src from the encoder
@@ -2015,8 +2038,8 @@ def E413_menu_names(t):
         rows.update({x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)})
     # v0.9: the roll rate is on the performance page's second screen (the mode button again)
     for name, label in (('past', 'One'), ('top', 'One'), ('eighth', '1/8'), ('last', '32 ')):
-        check(rows[name][0].lower().startswith('bpm rol'), 'the performance page: %r' % rows[name])
-        check(rows[name][1][4:7] == label, '%s: rol reads %r, not %r' % (name, rows[name][1][4:7], label))
+        check(rows[name][0].lower().startswith('drt sct scd rol'), 'the performance page: %r' % rows[name])
+        check(rows[name][1][12:15] == label, '%s: rol reads %r, not %r' % (name, rows[name][1][12:15], label))
 
 @case
 def E78_pingpong(t):

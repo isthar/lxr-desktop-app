@@ -46,7 +46,7 @@ uint8_t saveScreenPots[4]; //hold absolute pot position for save page name editi
 
 #include "Soundengine/DSPAudio/modulationNode.h"
 #include "Soundengine/DSPAudio/FX/atmo.h"	// LICHOMAT v0.4: atmo_setParam() (plan D34)
-#include "Soundengine/DSPAudio/FX/Delay.h"	// LICHOMAT v0.9: Delay_setSend() (plan v0.9 S3)
+#include "Soundengine/DSPAudio/FX/perfFx.h"	// LICHOMAT v0.10: the PLAY screen
 
 // uppercase 3 letters in buf
 static void upr_three(char *buf);
@@ -290,9 +290,12 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_GEN_UND, CAT_PATTERN, LONG_GEN_UND},/*TEXT_GEN_UND*/
 		{SHORT_GEN_SRC, CAT_PATTERN, LONG_GEN_SRC},/*TEXT_GEN_SRC*/
 		{SHORT_GEN_SHF, CAT_PATTERN, LONG_GEN_SHF},/*TEXT_GEN_SHF*/
-		{SHORT_ECHO_SEND, CAT_FX, LONG_ECHO_SEND},/*TEXT_ECHO_SEND, LICHOMAT v0.9*/
+		{SHORT_FX_DUB, CAT_FX, LONG_FX_DUB},/*TEXT_FX_DUB, LICHOMAT v0.10*/
 		{SHORT_SCAT_TYPE, CAT_PATTERN, LONG_SCAT_TYPE},/*TEXT_SCAT_TYPE*/
 		{SHORT_SCAT_DEPTH, CAT_PATTERN, LONG_SCAT_DEPTH},/*TEXT_SCAT_DEPTH*/
+		{SHORT_FX_WARP, CAT_FX, LONG_FX_WARP},/*TEXT_FX_WARP, LICHOMAT v0.10*/
+		{SHORT_FX_VOID, CAT_FX, LONG_FX_VOID},/*TEXT_FX_VOID*/
+		{SHORT_FX_DIRT, CAT_FX, LONG_FX_DIRT},/*TEXT_FX_DIRT*/
 
 
 };
@@ -632,9 +635,12 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_GEN_UND*/	DTYPE_MENU | (MENU_GEN_UND<<8),
 		/*PAR_GEN_SRC*/	DTYPE_MENU | (MENU_GEN_SRC<<8),
 		/*PAR_GEN_SHF*/	DTYPE_MENU | (MENU_GEN_SHF<<8),
-		/*PAR_ECHO_SEND*/	DTYPE_0B127,	// LICHOMAT v0.9 (plan v0.9 S2)
+		/*PAR_FX_DUB*/	DTYPE_0B127,	// LICHOMAT v0.10
 		/*PAR_SCAT_TYPE*/	DTYPE_MENU | (MENU_SCAT_TYPE<<8),
 		/*PAR_SCAT_DEPTH*/	DTYPE_MENU | (MENU_SCAT_DEPTH<<8),
+		/*PAR_FX_WARP*/	DTYPE_0B127,	// LICHOMAT v0.10
+		/*PAR_FX_VOID*/	DTYPE_0B127,
+		/*PAR_FX_DIRT*/	DTYPE_0B127,
 };
 
 
@@ -836,7 +842,7 @@ void menu_init()
 
 	activeParameters[PAR_BPM] = 120;
 
-	activeParameters[PAR_ECHO_SEND] = 127;	//LICHOMAT v0.9: the delay's send open, as fw 1.7 (plan v0.9 S3)
+	activeParameters[PAR_FX_WARP] = PERFFX_WARP_OFF;	//LICHOMAT v0.10
 
 
 	// todo I tried to move everything below here to main.c before the call
@@ -1528,7 +1534,7 @@ static uint8_t checkScrollSign(uint8_t activePage, uint8_t activeParameter)
 			}
 		}
 	}
-	else if(menu_activePage==SEQ_PAGE || menu_activePage==EUKLID_PAGE) {	// LICHOMAT v0.6: the track page's third screen (M15)
+	else if(menu_activePage==SEQ_PAGE || menu_activePage==EUKLID_PAGE || menu_activePage==PERF_PAGE) {	// LICHOMAT v0.6: the track page's third screen (M15)
 		if(is2ndPage) {
 			//if we are on 2nd screen, and there are more sub-pages after this show "*" to signify both ways are available
 			if((activePage < NUM_SUB_PAGES-1) && (pgm_read_byte(&menuPages[menu_activePage][activePage+1].top1) != TEXT_EMPTY))
@@ -3447,7 +3453,7 @@ checkvalid:
 		if(activeParameter == 4) { // move to 2nd section of sub-page
 
 		} else if(activeParameter == 8) { // moved past end of 2nd sub-page
-			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==EUKLID_PAGE)){ // in global menu, we can move to next sub-page; LICHOMAT v0.6: the track page's third screen (M15)
+			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==EUKLID_PAGE) || (menu_activePage==PERF_PAGE)){ // in global menu, we can move to next sub-page; LICHOMAT v0.6: the track page's third screen (M15)
 
 				activeParameter=0; // set to par 0 of next sub page
 				activePage++; // and change page
@@ -3460,7 +3466,7 @@ checkvalid:
 		if(activeParameter == 3) { // move to first section of sub-page
 
 		} else if(activeParameter==-1) { // if we went past 0
-			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==EUKLID_PAGE)) { // in global menu, we can move to previous sub-page; LICHOMAT v0.6: the track page's third screen (M15)
+			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==EUKLID_PAGE) || (menu_activePage==PERF_PAGE)) { // in global menu, we can move to previous sub-page; LICHOMAT v0.6: the track page's third screen (M15)
 
 				activeParameter=7; // put us on the last param of the previous sub-page
 				activePage--; // and change page
@@ -3563,7 +3569,7 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 			// toggle to next if possible
 			if(has2ndPage(activePage))
 				activeParameter=4;
-			else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==EUKLID_PAGE)){ // special case for global - next sub-page, or wrap around to first; LICHOMAT v0.6: the track page's third screen (M15)
+			else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==EUKLID_PAGE) || (menu_activePage==PERF_PAGE)){ // special case for global - next sub-page, or wrap around to first; LICHOMAT v0.6: the track page's third screen (M15)
 				// LICHOMAT: fw 1.7 always wrapped here, so a sub-page after one without a 2nd screen was unreachable
 				if(activePage < NUM_SUB_PAGES-1 &&
 				   pgm_read_byte(&menuPages[menu_activePage][activePage+1].top1) != TEXT_EMPTY) {
@@ -3575,7 +3581,7 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 			}
 		} else { // we are on 2nd screen
 
-			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==EUKLID_PAGE)){	// LICHOMAT v0.6: the track page's third screen (M15)
+			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==EUKLID_PAGE) || (menu_activePage==PERF_PAGE)){	// LICHOMAT v0.6: the track page's third screen (M15)
 				// in global mode, we move to next page if possible (or wrap to first)
 				if(activePage < NUM_SUB_PAGES-1 &&
 				   pgm_read_byte(&menuPages[menu_activePage][activePage+1].top1) != TEXT_EMPTY) {
@@ -3938,8 +3944,17 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		seq_setMuteSceneQuant(value);
 		break;
 
-	case PAR_ECHO_SEND:	// LICHOMAT v0.9: the delay's send; a throw holds it open meanwhile (plan v0.9 S3)
-		Delay_setSend(value / 127.f);
+	case PAR_FX_DUB:	// LICHOMAT v0.10: the macro effects on the whole mix (perfFx.h)
+		perfFx_set(PERFFX_DUB, value);
+		break;
+	case PAR_FX_WARP:
+		perfFx_set(PERFFX_WARP, value);
+		break;
+	case PAR_FX_VOID:
+		atmo_setVoid(value);
+		break;
+	case PAR_FX_DIRT:
+		perfFx_set(PERFFX_DIRT, value);
 		break;
 
 	case PAR_SCAT_TYPE:	// LICHOMAT v0.9: scatter (plan v0.9 S1)

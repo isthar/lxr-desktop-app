@@ -296,7 +296,7 @@ endif()
 # stand-in headers in stubs/ (the HAL with the CMSIS intrinsics of the delay).
 # For this target FX_BUFFER is a pointer to an array of its size, which the test
 # points into a buffer with guard entries after the array.
-seqc_add_test(test_delay     IDS delay DY2 DS1 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/Delay.c)  # E4.8  delay type switch; v0.4 the knobs while synced
+seqc_add_test(test_delay     IDS delay DY2 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/Delay.c)  # E4.8  delay type switch; v0.4 the knobs while synced
 if(TARGET test_delay)
     target_include_directories(test_delay BEFORE PRIVATE stubs)
     target_include_directories(test_delay SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
@@ -318,7 +318,7 @@ set(ATMO_REVERB_SOURCES
     ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/VerbTools/VerbDelay.c
     ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/VerbTools/VerbModDelay.c
     ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/VerbTools/sinCos.c)
-seqc_add_test(test_atmo      IDS RV1 RV2 RV3 RV4 RV5 DK1 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/atmo.c ${ATMO_REVERB_SOURCES} ${ATMO_DSP_SOURCES})  # v0.4 A2  every unit of the reverb carries signal; A7 RT60 at both rates, the stage; A8 freeze; A9 rumble; Q31 the tone
+seqc_add_test(test_atmo      IDS RV1 RV2 RV3 RV4 RV5 DK1 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/atmo.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c ${ATMO_REVERB_SOURCES} ${ATMO_DSP_SOURCES})  # v0.4 A2  every unit of the reverb carries signal; A7 RT60 at both rates, the stage; A8 freeze; A9 rumble; Q31 the tone
 if(TARGET test_atmo)
     target_include_directories(test_atmo BEFORE PRIVATE stubs)
     target_include_directories(test_atmo SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
@@ -338,11 +338,18 @@ if(TARGET test_fxsync)
     target_include_directories(test_fxsync SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
     target_compile_definitions(test_fxsync PRIVATE _DEFAULT_SOURCE)	# M_PI, as test_atmo
 endif()
+# LICHOMAT v0.10: the macro effects of the PLAY screen
+seqc_add_test(test_perffx    IDS PF1 PF2 PF3 PF4 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c)
+if(TARGET test_perffx)
+    target_include_directories(test_perffx BEFORE PRIVATE stubs)
+    target_include_directories(test_perffx SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
+    target_compile_definitions(test_perffx PRIVATE _DEFAULT_SOURCE)
+endif()
 # LICHOMAT v0.4 (plan A3): the preset manager calls the kit block's defaults and checks in
 # atmo.c, which brings the reverb with it; built without warnings as presetManager.c is.
 if(TARGET test_presets)
     target_sources(test_presets PRIVATE
-        ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/atmo.c ${ATMO_REVERB_SOURCES} ${ATMO_DSP_SOURCES}
+        ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/atmo.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c ${ATMO_REVERB_SOURCES} ${ATMO_DSP_SOURCES}
         ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/DjFilter.c)
     set_source_files_properties(${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/atmo.c
         ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/DjFilter.c PROPERTIES COMPILE_OPTIONS -w)

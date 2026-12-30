@@ -17,6 +17,7 @@
 #include "Soundengine/DSPAudio/BufferTools.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/FX/atmo.h"	//LICHOMAT v0.4: the reverb stage (plan D32)
+#include "Soundengine/DSPAudio/FX/perfFx.h"	//LICHOMAT v0.10: perfFx_voidActive()
 #include "Soundengine/DSPAudio/FX/fxsync.h"	//LICHOMAT v0.4: the synced delay (plan D38)
 #include "Soundengine/Sequencer/seq_core.h"	//LICHOMAT v0.4: seqc_currentBpm() (plan D38)
 #include <string.h>	//LICHOMAT v0.4: memset() of the reverb's bus (plan D32)
@@ -148,7 +149,7 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int16_t* outL,int16_t* outR,in
 	}
 
 	//LICHOMAT v0.4: the reverb after the slot; with the level at 0 this is v0.3's path (plan D32)
-	if(!atmo_active())
+	if(!atmo_active() && !perfFx_voidActive())	//LICHOMAT v0.10: the void of the PLAY screen uses the reverb too
 	{
 		FxBus_processSlot(fxBuffer, out, out2, size, channels);
 		return;

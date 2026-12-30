@@ -675,7 +675,10 @@ TEST(buttons_perf_shift_tap_keeps_step3_roll_led)
 // while step 4 is held; SHIFT + step 8 puts everything back
 //------------------------------------------------------------------------------
 static int throwState = -1, throwCalls, undoCalls, scatterCalls, lastDepth = -1, djfValue = -1;
-void Delay_setThrow(uint8_t on) { throwCalls++; throwState = on; }
+static int dropCalls;
+void perfFx_throw(uint8_t on) { throwCalls++; throwState = on; }
+void perfFx_drop(void) { dropCalls++; }
+void atmo_setVoid(uint8_t value) { (void)value; }
 uint8_t seq_undoAll(void) { undoCalls++; return 7; }
 void seq_setScatterMenu(uint8_t sct, uint8_t scd) { (void)sct; scatterCalls++; lastDepth = scd; }
 void atmo_setParam(uint16_t paramNr, float v)
@@ -702,6 +705,28 @@ TEST(buttons_perf_shift_step4_throws_while_held)
 	reset();
 	pressWith(BUT_SHIFT, BUT_SEQ4);
 	ASSERT_EQ(throwCalls, 2);
+}
+
+TEST(buttons_perf_shift_step5_drops)
+{
+	enterPerf();
+	dropCalls = undoCalls = 0;
+	activeParameters[PAR_FX_DUB] = 90;
+	activeParameters[PAR_FX_WARP] = 100;
+	activeParameters[PAR_FX_VOID] = 127;
+	activeParameters[PAR_FX_DIRT] = 50;
+	activeParameters[PAR_DJ_FILTER] = 20;
+	pressWith(BUT_SHIFT, BUT_SEQ5);
+	ASSERT_EQ(dropCalls, 1);
+	ASSERT_EQ(undoCalls, 0);		/* the pattern stays */
+	ASSERT_EQ(activeParameters[PAR_FX_DUB], 0);
+	ASSERT_EQ(activeParameters[PAR_FX_WARP], 64);
+	ASSERT_EQ(activeParameters[PAR_FX_VOID], 0);
+	ASSERT_EQ(activeParameters[PAR_FX_DIRT], 0);
+	ASSERT_EQ(activeParameters[PAR_DJ_FILTER], 64);
+	reset();
+	pressWith(BUT_SHIFT, BUT_SEQ5);
+	ASSERT_EQ(dropCalls, 1);
 }
 
 TEST(buttons_perf_shift_step8_undoes)
