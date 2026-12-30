@@ -138,11 +138,7 @@ __attribute__((section(".itcm_text"))) float foo(float a)
   */
 int main(void)
 {
-	/* Load functions into ITCM RAM */
-	extern const unsigned char _itcm_text_start;
-	extern const unsigned char _itcm_text_end;
-	extern const unsigned char _itcm_data;
-	memcpy((void*)&_itcm_text_start, &_itcm_data, (int) (&_itcm_text_end - &_itcm_text_start));
+	//LICHOMAT v0.12: the ITCM's functions are loaded by Reset_Handler (startup_stm32f765vgtx.s)
 
 	float foobar = 0;
 	for(int i=0;i<1024;i++)

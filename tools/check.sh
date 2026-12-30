@@ -4,7 +4,8 @@
 #   2. the emulator (emu/, build/emu: Debug with UBSan) with LICHOMAT Emu.app and
 #      lichomat-emu-dev, and its ctest ids, on macOS on arm64 only
 #   3. firmware release build (build/release), with a memory summary
-#   4. update file check (tools/check_image.py: name, header, splash screen)
+#   4. update file check (tools/check_image.py: name, header, splash screen) and
+#      the start-up's (tools/fw_checks.sh BOOT)
 #   5. compiler warning count (must stay 0; it covers the emulator's build too)
 # Exit code is non-zero if any step fails. The full log is in build/check.log.
 #
@@ -73,6 +74,7 @@ if cmake --preset release -DARM_TOOLCHAIN_DIR="$ARM_TOOLCHAIN_DIR" -S "$ROOT" >>
         printf "budget: DTCM+RAM %d/%d B, DTCM %d/%d B, RAM %d/%d B %s\n", dtcm+ram, maxsum, dtcm, maxdtcm, ram, maxram, ok ? "OK" : "OVER"
         exit !ok}' | tee -a "$LOG" || status=1
   python3 "$ROOT/tools/check_image.py" "$B" 2>&1 | tee -a "$LOG" || status=1
+  "$ROOT/tools/fw_checks.sh" BOOT 2>&1 | tee -a "$LOG" || status=1
 else
   echo "firmware build FAILED"; grep -E "error" "$LOG" | head -n 30; status=1
 fi

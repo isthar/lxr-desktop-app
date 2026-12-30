@@ -376,7 +376,24 @@ check_E6_10() {
 	must_call seq_voiceSide vsched_post voiceControl_noteOnEvent voiceControl_noteOn seqc_itemTime
 }
 
-check_tasks="E2.2 E2.3 E2.4 E2.5 E2.6 E2.7 E2.8 E3.3 E4.9 E6.10"
+# ---- the start-up ----------------------------------------------------------------------
+# the ITCM holds memset() and memcpy() (syscalls.c), which any C may call: Reset_Handler has
+# to fill it before its first call. The image that did it in main(), with memcpy(), did not start
+check_BOOT() {
+	local lma start
+	lma="$(arm-none-eabi-nm "$ELF" | awk '$NF == "_itcm_data" {print $1}')"
+	start="0x$(arm-none-eabi-nm "$ELF" | awk '$NF == "Reset_Handler" {print $1}')"
+	[ -n "$lma" ] || { fail "no _itcm_data"; return; }
+	# its literals stand behind its last instruction; objdump prints a load of one as "@ (address <"
+	arm-none-eabi-objdump -d --start-address="$start" --stop-address=$((start + 256)) "$ELF" | awk -v lma="$lma" '
+		$3 == ".word" && $2 == lma {at = $1; sub(/:$/, "", at)}
+		$3 == "bl" || $4 == "bl" {if(!call) call = NR}
+		match($0, /@ \([0-9a-f]+/) {n++; use[n] = substr($0, RSTART + 3, RLENGTH - 3); line[n] = NR}
+		END {for(i = 1; i <= n; i++) if(at != "" && use[i] == at && call && line[i] < call) ok = 1; exit !ok}' \
+		|| fail "Reset_Handler does not copy the ITCM before its first call"
+}
+
+check_tasks="E2.2 E2.3 E2.4 E2.5 E2.6 E2.7 E2.8 E3.3 E4.9 E6.10 BOOT"
 
 if [ $# -gt 0 ]; then check_tasks="$*"; fi
 for task in $check_tasks; do
