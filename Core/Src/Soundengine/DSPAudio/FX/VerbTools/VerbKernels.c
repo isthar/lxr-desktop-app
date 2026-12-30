@@ -1,8 +1,8 @@
 /*
  * VerbKernels.c
  *
- * LICHOMAT v0.12: the reverb's units over a run of ticks. VerbDelay.c, VerbModDelay.c and
- * AllpassDelay.c run one unit for one sample per call; these run one unit for a whole block, so its
+ * LICHOMAT v0.12: the reverb's units over a run of ticks. fw 1.7 ran one unit for one sample per
+ * call (tests/test_verbblock.c keeps that code); these run one unit for a whole block, so its
  * positions and coefficient stay in registers. It saves cache misses too: the 14 units are 4 KB each,
  * one way of the data cache, and their write positions move together, so sample by sample all 14
  * writes fell on the same four cache lines and most of them missed.

@@ -36,7 +36,6 @@ typedef struct TiltEqStruct
 
 
 void TiltEq_init(TiltEq* eq);
-float TiltEq_process(TiltEq* eq, float in);
 void TiltEq_setFreq(TiltEq* eq, float fc);
 void TiltEq_setParameter(TiltEq* eq, float p);
 

@@ -35,7 +35,6 @@ typedef struct AllpassDelayStruct
 
 } AllpassDelay;
 void AllpassDelay_init(AllpassDelay *d);
-float AllpassDelay_process(AllpassDelay *d, float input);
 void AllpassDelay_setCoefficient(AllpassDelay *d, float coff);
 void AllpassDelay_setDelay(AllpassDelay *d, float del);
 void AllpassDelay_setBuffer(AllpassDelay *d, volatile __fp16 *buffer);
@@ -51,7 +50,6 @@ typedef struct AllpassModDelayStruct
 } AllpassModDelay;
 
 void AllpassModDelay_init(AllpassModDelay *d);
-float AllpassModDelay_process(AllpassModDelay *d, float input);
 void AllpassModDelay_setCoefficient(AllpassModDelay *d, float coff);
 void AllpassModDelay_setDelay(AllpassModDelay *d, float del);
 void AllpassModDelay_setBuffer(AllpassModDelay *d, volatile __fp16 *buffer);

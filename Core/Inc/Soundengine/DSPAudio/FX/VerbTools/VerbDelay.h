@@ -47,13 +47,6 @@ uint16_t VerbDelay_getMaxSize(VerbDelay* d);
 
  void VerbDelay_setRoomSize(VerbDelay* d, float sz);
 
- float VerbDelay_read(VerbDelay* d);
-
- void VerbDelay_write(VerbDelay* d, float in) ;
- float VerbDelay_ReadTap(VerbDelay* d, float percent);
- float VerbDelay_ReadTapSample(VerbDelay* d, uint16_t idx);
- float VerbDelay_process(VerbDelay* d, const float input);
-
  void VerbDelay_setBuffer(VerbDelay* d, volatile __fp16 *buffer);
  void VerbDelay_calcLength(VerbDelay* d);
 

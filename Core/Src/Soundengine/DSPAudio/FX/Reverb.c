@@ -288,7 +288,7 @@ static void Reverb_allpassMod(AllpassModDelay *d, const float *len, float *x, ui
 	else if((a == 0.f) && (b == 0.f))
 		verb_allpass(buf, (w - whole) & VERB_MASK, w, g, x, n);
 	else for(uint32_t i = 0; i < n; i++)
-	{	/* AllpassModDelay_process() */
+	{	/* fw 1.7's AllpassModDelay_process() */
 		const uint32_t wi = (w + i) & VERB_MASK;
 		float pos = (float)wi - len[i];
 		if(pos < 0)
@@ -308,7 +308,7 @@ static inline float Reverb_modTarget(const VerbModDelay *d)
 }
 
 //an output tap: idx samples before the read pointer of its unit, which has passed the tick's sample
-//(VerbDelay_ReadTapSample() after VerbDelay_process()). The taps are read after the chunk. One further
+//(fw 1.7's VerbDelay_ReadTapSample() after VerbDelay_process()). The taps are read after the chunk. One further
 //back than the ring is long less a chunk has come round to the samples that the chunk writes over: it
 //is saved first
 static VerbTap Reverb_tap(const VerbDelay *d, uint32_t idx, uint32_t n, __fp16 *save)

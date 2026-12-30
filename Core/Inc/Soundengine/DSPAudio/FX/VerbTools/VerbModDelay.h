@@ -44,13 +44,7 @@ void VerbModDelay_setLength(VerbModDelay *d, uint32_t l);
 void VerbModDelay_setRoomSize(VerbModDelay *d, float sz);
 void VerbModDelay_setModDepth(VerbModDelay *d, float dep);
 void VerbModDelay_setModValue(VerbModDelay *d, float v);
-float VerbModDelay_read(VerbModDelay *d);
-float VerbModDelay_readNext(VerbModDelay *d);
-void VerbModDelay_write(VerbModDelay *d,float in);
 void VerbModDelay_calcLength(VerbModDelay *d);
-float VerbModDelay_interpolatedRead(VerbModDelay *d);
-float VerbModDelay_interpolatedReadTap(VerbModDelay *d, float percent);
-float VerbModDelay_process(VerbModDelay *d, const  float in);
 void VerbModDelay_setBuffer(VerbModDelay *d,volatile __fp16 *buffer);
 #if 0
 template<typename T, uint32_t size>

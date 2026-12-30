@@ -48,47 +48,6 @@ inline uint16_t VerbDelay_getMaxSize(VerbDelay* d)
 	 VerbDelay_calcLength(d);
  }
 
- inline float VerbDelay_read(VerbDelay* d)
- {
-     __fp16 result = d->ramBuffer[d->readPtr];
-     d->readPtr = (d->readPtr + 1) & (MAX_ALLPASS_SIZE - 1);
-     return (float)result;
- }
-
-
- inline void VerbDelay_write(VerbDelay* d, float in) {
-     d->ramBuffer[d->writePtr] = (__fp16)in;
-     d->writePtr = (d->writePtr + 1) & (MAX_ALLPASS_SIZE - 1);
- }
-
- inline float VerbDelay_ReadTap(VerbDelay* d, float percent)
- {
-   const uint16_t offset = percent/100.f * d->length;
-   uint16_t r1 = d->readPtr;
-   r1 = (r1 - offset) & (MAX_ALLPASS_SIZE - 1);
-   __fp16 out = d->ramBuffer[r1];
-   return (float)out;
-
- }
-
- float VerbDelay_ReadTapSample(VerbDelay* d, uint16_t idx)
- {
-
-   uint16_t r1 = d->readPtr;
-   r1 = (r1 - idx) & (MAX_ALLPASS_SIZE - 1);
-   __fp16 out = d->ramBuffer[r1];
-   return (float)out;
- }
-
-
- inline float VerbDelay_process(VerbDelay* d, const float input)
- {
-	// VerbDelay_calcLength(d);
-   //process delay
-	 VerbDelay_write(d, input);
-     return VerbDelay_read(d);
- }
-
  inline void VerbDelay_setBuffer(VerbDelay* d, volatile __fp16 *buffer)
  {
 	 d->ramBuffer = buffer;

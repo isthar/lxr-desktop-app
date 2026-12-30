@@ -23,13 +23,6 @@ void AllpassDelay_init(AllpassDelay *d)
     d->out=d->in=0;
     VerbDelay_init(&d->delay);
 }
-float AllpassDelay_process(AllpassDelay *d, float input)
-{
-    d->out = VerbDelay_read(&d->delay);
-    d->in = input + d->g*d->out;
-    VerbDelay_write(&d->delay, d->in);
-    return d->out + (-d->g * d->in);
-}
 void AllpassDelay_setCoefficient(AllpassDelay *d, float coff)
 {
 	   d->g = coff;
@@ -56,14 +49,6 @@ void AllpassModDelay_init(AllpassModDelay *d)
     d->g = INITIAL_ALLPASS_COFF;
     d->out=d->in=0;
     VerbModDelay_init(&d->delay);
-}
-float AllpassModDelay_process(AllpassModDelay *d, float input)
-{
-    VerbModDelay_calcLength(&d->delay);
-    d->out = VerbModDelay_read(&d->delay);
-    d->in = input + d->g*d->out;
-    VerbModDelay_write(&d->delay, d->in);
-    return d->out + (-d->g * d->in);
 }
 void AllpassModDelay_setCoefficient(AllpassModDelay *d, float coff)
 {

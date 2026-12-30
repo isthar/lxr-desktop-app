@@ -19,10 +19,10 @@
 /* a unit's buffer is a ring of MAX_ALLPASS_SIZE samples; r and w are its read and write positions */
 #define VERB_MASK (MAX_ALLPASS_SIZE - 1)
 
-/* x through an allpass, in place: AllpassDelay_process() */
+/* x through an allpass, in place: fw 1.7's AllpassDelay_process() */
 void verb_allpass(__fp16 *buf, uint32_t r, uint32_t w, float g, float *x, uint32_t n);
 
-/* x through a delay, in place, its output times g: VerbDelay_process() */
+/* x through a delay, in place, its output times g: fw 1.7's VerbDelay_process() */
 void verb_delay(__fp16 *buf, uint32_t r, uint32_t w, float g, float *x, uint32_t n);
 
 /* the same, then a one-pole low-pass lp += k (out - lp), which is added to y; returns lp */

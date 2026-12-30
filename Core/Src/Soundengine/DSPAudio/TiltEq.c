@@ -37,17 +37,6 @@ void TiltEq_init(TiltEq* eq)
 	TiltEq_setFreq(eq, 400);
 }
 
-float TiltEq_process(TiltEq* eq, float in)
-{
-
-	eq->lp_out = eq->a0*in + eq->b1*eq->lp_out;
-	return eq->lgain*eq->lp_out + eq->hgain*(in - eq->lp_out);
-	/*
-	eq->lp_out = eq->a0*in + eq->b1*eq->lp_out;
-	return in + eq->lgain*eq->lp_out + eq->hgain*(in - eq->lp_out);
-	*/
-}
-
 void TiltEq_setFreq(TiltEq* eq, float fc)
 {
 	//filter

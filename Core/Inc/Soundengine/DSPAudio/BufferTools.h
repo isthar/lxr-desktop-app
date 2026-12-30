@@ -100,15 +100,6 @@ IN_ITCM_RAM static inline void bufferTool_clearBuffer(int16_t* buf, const uint8_
 #endif
 }
 //---------------------------------------------------
-static inline void bufferTool_addGain(int16_t* buf, const float gain, const uint8_t size)
-{
-	uint8_t i;
-	for(i=0;i<size;i++)
-	{
-		buf[i] *= gain;
-	}
-}
-//---------------------------------------------------
 static inline void bufferTool_addGainDithered(Dither* dither, int16_t* buf, const float gain, const uint8_t size)
 {
 	uint8_t i;
@@ -215,16 +206,6 @@ static inline void bufferTool_multiplyWithFloatBuffer(int16_t* buf, float* fltBu
 	for(i=0;i<size;i++)
 	{
 		buf[i] *= fltBuf[i];
-	}
-}
-//---------------------------------------------------
-static inline void bufferTool_multiplyWithFloatBufferDithered(Dither* dither, int16_t* buf, float* fltBuf, const uint8_t size)
-{
-	uint8_t i;
-	for(i=0;i<size;i++)
-	{
-		buf[i] = dither_process(dither,(buf[i]/32768.0f) * fltBuf[i]);
-
 	}
 }
 //---------------------------------------------------
