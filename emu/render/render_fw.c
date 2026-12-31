@@ -207,11 +207,13 @@ static uint8_t rfw_clamp(uint16_t p, unsigned v)
 /* menu_encoderChangeParameter()'s special cases (M20 hashes the original), for a value set
  * at once. A target is an index into modTargets: 0 (off) or one of the voice's own,
  * modTargetVoiceOffsets[voice]; 1 to start - 1 give the first, as the encoder going up
- * from off, and past the end the last. */
+ * from off, and past the end the last, or from MOD_TARGET_PLAY on a PLAY knob. */
 static uint8_t rfw_modTarget(unsigned voice, unsigned v)
 {
-	const ModTargetVoiceOffset *o = &modTargetVoiceOffsets[voice];
-	return (uint8_t)(v == 0 ? 0 : v < o->start ? o->start : v > o->end ? o->end : v);
+	const uint8_t end = modTargetVoiceOffsets[voice].end;
+	if (v > end && v < MOD_TARGET_PLAY)
+		return end;
+	return v == 0 ? 0 : modTarget_limit((uint8_t)voice, (uint8_t)(v > 255 ? 255 : v), 1);
 }
 
 /* the menu's send of target t of LFO or velocity modulator n: its parameter number */
@@ -239,8 +241,8 @@ static int rfw_special(uint16_t p, unsigned v)
 		 * from its last target edit or kit load; this takes it from this LFO's target. */
 		const unsigned n = p - PAR_VOICE_LFO1;
 		const uint8_t voice = (uint8_t)(v < 1 ? 1 : v > 6 ? 6 : v);
-		const uint8_t t = getModTargetIdxFromGapIdx((uint8_t)(voice - 1),
-			getModTargetGapIndex(activeParameters[PAR_TARGET_LFO1 + n]));
+		const uint8_t was = activeParameters[PAR_TARGET_LFO1 + n];
+		const uint8_t t = modTarget_onVoice(was, (uint8_t)(voice - 1), getModTargetGapIndex(was));
 		activeParameters[PAR_TARGET_LFO1 + n] = t;
 		rfw_sendTarget(CC_LFO_TARGET, n, t);
 		return voice;

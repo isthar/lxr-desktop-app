@@ -113,6 +113,7 @@ set(LXR_SOURCES_MIDI
     Src/Soundengine/MIDI/MidiParser.c
     Src/Soundengine/MIDI/MidiVoiceControl.c
     Src/Soundengine/MIDI/ParameterArray.c
+    Src/Soundengine/MIDI/playTarget.c
     Src/Soundengine/MIDI/Uart.c
 )
 

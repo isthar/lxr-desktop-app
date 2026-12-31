@@ -177,6 +177,14 @@ void lfo_dispatchNextValue(Lfo* lfo)
 		case 11: // 1/32
 		scaler = 32;//NoteTypeScalers[Regular] * NoteDivisionScalers[Sixteenth];
 		break;
+
+		case 12: //LICHOMAT v0.14: 8 bars; up to 0.13 they are off, as any value past the list
+		scaler = 0.125f;
+		break;
+
+		case 13: // 16 bars
+		scaler = 0.0625f;
+		break;
 	}
 
 	float lfoSyncfreq = tempoAsFrequency * scaler;

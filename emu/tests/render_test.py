@@ -857,19 +857,19 @@ def M17_param_targets(t):
     # LFO 1 on the hihat's closed decay (196) by --param; the velocity of voice 6 to the same.
     # The param event: LFO 2's target off its voice's range goes to the range's end; vel_dest_4
     # below voice 4's targets goes to its first (116); LFO 5 on voice 1's filter (22) keeps
-    # the kind on voice 5 (173)
+    # the kind on voice 5 (173). v0.14: from 229 on it is one of PLAY's knobs, on any voice, the last 233
     params = ['voice_lfo1=6', 'target_lfo1=196', 'vel_dest_6=196']
-    script = t.script('0ms param target_lfo2=250\n+20ms param vel_dest_4=5\n+20ms param target_lfo5=22\n'
+    script = t.script('0ms param target_lfo2=200\n+20ms param target_lfo3=250\n+20ms param vel_dest_4=5\n+20ms param target_lfo5=22\n'
                       '+20ms param voice_lfo5=5\n+100ms save-kit 7\n+200ms save-project 0\n+100ms mark saved\n')
     args = ['--no-start', '--seconds', '1.5', '--keep-card', keep, '--events', script]
     for spec in params:
         args += ['--param', spec]
     s, _, _ = t.render(seed, args)
     check(s['params'] == {'voice_lfo1': 6, 'target_lfo1': 196, 'vel_dest_6': 196}, 'params %r' % s['params'])
-    want = {'voice_lfo1': 6, 'target_lfo1': 196, 'vel_dest_6': 196, 'target_lfo2': 39, 'vel_dest_4': 116,
+    want = {'voice_lfo1': 6, 'target_lfo1': 196, 'vel_dest_6': 196, 'target_lfo2': 39, 'target_lfo3': 233, 'vel_dest_4': 116,
             'voice_lfo5': 5, 'target_lfo5': 173}
     names = s['paramNumbers']
-    for p in ('target_lfo2', 'vel_dest_4', 'voice_lfo5', 'target_lfo5'):
+    for p in ('target_lfo2', 'target_lfo3', 'vel_dest_4', 'voice_lfo5', 'target_lfo5'):
         names[p] = t.render(seed, ['--no-start', '--seconds', '0.1', '--param', p + '=0'])[0]['paramNumbers'][p]
     k7 = one_file(keep, '07-*.SND')
     got = {p: k7[8 + names[p]] for p in want}
@@ -2049,6 +2049,109 @@ def V14_bed(t):
     check(part(dry, 5.5, 8) != part(x, 5.5, 8), 'the bed does not come back')
 
 @case
+def V14_targets(t):
+    # v0.14: voi, col, snd, dub and djf as targets of an LFO and of a step. With its knob at 0 an LFO on it is
+    # nothing at all; with the knob up the space swings; a step has it until its track plays again, or is
+    # muted; and what a pot turns while REC is on lands in the track's steps
+    seed = t.seed()
+    base = ('0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 5, 9, 13))
+            + '+50ms press voice6\n' + ''.join('+30ms press step%d\n' % n for n in range(1, 17, 2))
+            + '+50ms press voice4\n+50ms press step5\n+50ms press step13\n')
+    lfo = '1000ms param sync_lfo4=2\n1000ms param wave_lfo4=3\n1000ms param amount_lfo4=127\n'
+    def hear(more, after='', seconds=9.4):
+        script = base + more + '1300ms press start\n' + after
+        return samples(t.render(seed, ['--no-start', '--bpm', '120', '--seconds', str(seconds), '--events', t.script(script)])[1])
+    rate = 44140.625
+    ch, dry = hear(lfo)
+    part = lambda x, a, b: x[int((1.3 + a) * rate) * ch:int((1.3 + b) * rate) * ch]
+    def level(x, a, b):
+        p = [u - v for u, v in zip(part(x, a, b), part(dry, a, b))]
+        return 20 * math.log10(max(math.sqrt(sum(v * v for v in p) / max(len(p), 1)), 1e-3) / 32768)
+    for name, target in (('VOI', 229), ('SND', 231), ('DUB', 232)):
+        check(hear(lfo + '1050ms param target_lfo4=%d\n' % target)[1] == dry, 'an LFO on %s is heard with the knob at 0' % name)
+    for name, target, knobs in (('VOI', 229, 'fx_void=64'), ('COL', 230, 'fx_void=90'), ('SND', 231, 'bed_sound=64'), ('DUB', 232, 'fx_dub=64')):
+        set_ = '1100ms param %s\n' % knobs
+        still, swung = hear(lfo + set_)[1], hear(lfo + '1050ms param target_lfo4=%d\n' % target + set_)[1]
+        check(still != swung, 'the LFO on %s does nothing' % name)
+        a, b = ([level(x, k / 2, k / 2 + .5) for k in range(4, 16)] for x in (still, swung))
+        print('%s: %.1f dB of swing in half a second, %.1f with the LFO on it' % (name, max(a) - min(a), max(b) - min(b)))
+        if target == 229:
+            check(max(b) - min(b) > max(a) - min(a) + 6 and min(b) > -90, 'VOI does not swing, or is shut: %r' % b)
+    # a step of voice 4: djf at 20 from step 5 to step 13, 0.5 s to 1.5 s of each bar of 2 s
+    step = '1000ms param active_step=4\n1020ms param p1_dest=%d\n1040ms param p1_val=%d\n'
+    plain, x = hear('')[1], hear(step % (233, 20))[1]
+    check(part(plain, 0, .48) == part(x, 0, .48) and part(plain, .55, 1.45) != part(x, .55, 1.45), 'DJF on step 5')
+    check(part(plain, 1.6, 2.48) == part(x, 1.6, 2.48), 'DJF is not taken back on step 13')
+    mute = '1900ms press mode2\n2100ms press voice4\n'		# 0.8 s in: muted while it has the filter
+    plain, x = hear('', mute)[1], hear(step % (233, 20), mute)[1]
+    check(part(plain, .55, .75) != part(x, .55, .75) and part(plain, 1.2, 7.9) == part(x, 1.2, 7.9), 'the mute does not take DJF back')
+    # REC: pot 3 is voi; voice 6 has a hit on every other step
+    keep = t.path('K')
+    script = (base + '+50ms press voice6\n1000ms press mode2\n1100ms press rec\n1300ms press start\n'
+              + ''.join('%dms knob 3 +8\n' % (1350 + 100 * k) for k in range(20)) + '3600ms press rec\n3700ms press start\n3900ms save-project 0\n')
+    t.render(seed, ['--no-start', '--bpm', '120', '--seconds', '5', '--keep-card', keep, '--events', t.script(script)])
+    pat = one_file(keep, '00-*.PAT')
+    locks = [(k, pat[14 + 512 * 5 + 7 * k + 3], pat[14 + 512 * 5 + 7 * k + 4]) for k in range(64)]
+    got = [x for x in locks if x[1] != 0xFF]
+    print('REC with pot 3:', got)
+    check(len(got) >= 6 and all(nr == 247 for _, nr, _ in got) and [v for _, _, v in got] == sorted(v for _, _, v in got)
+          and got[-1][2] > got[0][2] + 30, 'REC does not take the pot: %r' % got)
+    no_copies_left()
+
+@case
+def V14_lists(t):
+    # v0.14: the PLAY knobs in the lists of targets: after the voice's own, in capitals and without the
+    # voice's digit; an LFO that goes over to another voice keeps one; a kit keeps it; two more rates for sync
+    s = panel_snaps(t, t.seed(), '0ms press voice2\n100ms press select7\n200ms press select7\n400ms mark off\n'
+                    '500ms param target_lfo2=77\n600ms encoder +3\n1300ms push\n1400ms mark last\n1500ms encoder +1\n1700ms mark voi\n'
+                    '1800ms encoder +1\n2000ms mark col\n2100ms encoder +5\n3300ms mark end\n3400ms encoder -4\n4400ms mark back\n'
+                    '4500ms encoder -1\n4700ms mark own\n4800ms encoder +2\n5200ms push\n5300ms mark short\n'
+                    '5400ms knob 3 +16\n5700ms mark other\n5800ms press select7\n5900ms knob 2 +256\n6500ms mark sync\n'
+                    '6600ms knob 2 -20\n6900ms mark sync2\n', 8)
+    for name in ('off', 'last', 'voi', 'col', 'end', 'back', 'own', 'short', 'other', 'sync', 'sync2'):
+        print('%-6s |%s|%s|' % (name, *s[name][0]))
+    for name, want in (('voi', 'Void'), ('col', 'Colour'), ('end', 'DJ filt'), ('back', 'Void')):
+        check(s[name][0][1].lower().startswith('fx') and want.lower() in s[name][0][1].lower(), '%s: %r' % (name, s[name][0]))
+    check(s['last'][0][1] == s['own'][0][1] and 'Void' not in s['own'][0][1], 'back from VOI: %r' % s['own'][0])
+    check(s['short'][0][1].endswith('COL') or 'COL' in s['short'][0][1], 'the short name: %r' % s['short'][0])
+    check('COL' in s['other'][0][1] and s['other'][0][1] != s['short'][0][1], 'on another voice: %r' % s['other'][0])
+    check('16B' in s['sync'][0][1] and '8B' in s['sync2'][0][1], 'sync: %r %r' % (s['sync'][0], s['sync2'][0]))
+    # the step page: its two places
+    s = panel_snaps(t, t.seed(), '0ms press mode1\n100ms param active_step=2\n200ms param p1_dest=229\n250ms param p1_val=100\n'
+                    '300ms param p2_dest=233\n500ms encoder +3\n700ms mark step\n', 2)
+    print('step   |%s|%s|' % tuple(s['step'][0]))
+    check(s['step'][0] == ['DST val dst val<', 'VOI 100 DJF   0 '], 'the step page: %r' % s['step'][0])
+    # a kit file keeps it
+    keep = t.path('K')
+    seed = t.seed()
+    script = '0ms param target_lfo2=231\n100ms param vel_dest_3=232\n200ms param sync_lfo2=13\n600ms save-project 0\n'
+    t.render(seed, ['--no-start', '--seconds', '3', '--keep-card', keep, '--events', t.script(script)])
+    kit = one_file(keep, '00-*.SND')
+    n = lambda p: t.render(seed, ['--no-start', '--seconds', '0.1', '--param', p + '=0'])[0]['paramNumbers'][p]
+    got = [kit[8 + n(p)] for p in ('target_lfo2', 'vel_dest_3', 'sync_lfo2')]
+    check(got == [231, 232, 13], 'the saved kit: %r' % got)
+    log = t.path('again.log')
+    t.render(keep, ['--no-start', '--seconds', '2', '--panel-log', log, '--events', t.script(
+        '0ms press voice2\n100ms press select7\n200ms press select7\n600ms mark again\n')])
+    rows = panel_rows(log_lines(log, PANEL_LINE)[-1])
+    print('again  |%s|%s|' % tuple(rows))
+    check('SND' in rows[1], 'the kit read again: %r' % rows)
+
+@case
+def V14_hand(t):
+    # v0.14: the pots of PLAY's first two screens are in no kit: turning them does not write the card; a
+    # voice's pot does, two seconds later
+    seed, got = t.seed(), {}
+    turns = ''.join('%dms knob %d +40\n' % (600 + 100 * k, k % 4 + 1) for k in range(8))
+    for name, page in (('play', '0ms press mode2\n'), ('play2', '0ms press mode2\n200ms press mode2\n'), ('voice', '0ms press voice1\n')):
+        keep = t.path('K' + name)
+        t.render(seed, ['--no-start', '--seconds', '6', '--keep-card', keep, '--events', t.script(page + turns)])
+        tmp = glob.glob(os.path.join(keep, '**', 'TMP.SND'), recursive=True)
+        got[name] = open(tmp[0], 'rb').read() if tmp else None
+        print('%-6s TMP.SND: %s' % (name, 'none' if got[name] is None else '%d bytes' % len(got[name])))
+    check(got['play'] is None and got['play2'] is None and got['voice'] is not None, 'the kit is saved by the wrong pots')
+
+@case
 def V13_first(t):
     # v0.13: the rhythm page opens on clv len dst swg, whichever way and from whatever screen, and from
     # there its button and the encoder walk on as before
@@ -2254,18 +2357,19 @@ def E413_menu_names(t):
     # fw 1.7 fix E4.13 (sweep B12): NRPN sets a menu parameter to any 0..127, and the page named it by
     # table[value + 1] without a bound: NRPN 119 (the roll rate) = 14 on the performance page read
     # rollRateNames[15] of 12 (UBSan stopped the render at menu.c:2822). A value past its table shows the
-    # table's first name now; the values inside it keep their names (the roll's 1/8 = 6 and 32 = 10)
+    # table's first name now; the values inside it keep their names. v0.14: NRPN 119 is voi; the LFO's
+    # sync is as good a table: off 4 3 2 1 ... 32 and the new 8B 16B
     seed, rows = t.seed(), {}
-    for name, value in (('past', 14), ('top', 127), ('eighth', 6), ('last', 10)):
+    n = t.render(seed, ['--no-start', '--seconds', '0.1', '--param', 'sync_lfo2=0'])[0]['paramNumbers']['sync_lfo2'] - 128
+    for name, value in (('past', 14), ('top', 127), ('eighth', 8), ('last', 13)):
         log = t.path(name + '.log')
         t.render(seed, ['--no-start', '--seconds', '1.5', '--panel-log', log, '--events',
-                        t.script('0ms press mode2\n+100ms press bar+\n+100ms press bar+\n+300ms din B0 63 00 B0 62 77 B0 06 %02X\n'
-                                 '+300ms mark %s\n' % (value, name))])
+                        t.script('0ms press voice2\n+100ms press select7\n+300ms din B0 63 00 B0 62 %02X B0 06 %02X\n'
+                                 '+300ms mark %s\n' % (n, value, name))])
         rows.update({x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)})
-    # v0.11: the roll rate, rrt, is on the performance page's third screen (v0.14: BAR> twice)
-    for name, label in (('past', 'One'), ('top', 'One'), ('eighth', '1/8'), ('last', '32 ')):
-        check(rows[name][0].lower().startswith('bpm rrt mrp srt'), 'the performance page: %r' % rows[name])
-        check(rows[name][1][4:7] == label, '%s: rrt reads %r, not %r' % (name, rows[name][1][4:7], label))
+    for name, label in (('past', 'off'), ('top', 'off'), ('eighth', '1/8'), ('last', '16B')):
+        check(rows[name][0].lower().startswith('frq snc mod wav'), 'the LFO page: %r' % rows[name])
+        check(rows[name][1][4:7] == label, '%s: snc reads %r, not %r' % (name, rows[name][1][4:7], label))
 
 @case
 def E78_pingpong(t):

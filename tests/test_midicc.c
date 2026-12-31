@@ -47,6 +47,7 @@
 #include "Soundengine/MIDI/CortexParser.h"
 #include "Soundengine/MIDI/MidiMessages.h"
 #include "Soundengine/MIDI/MidiParser.h"
+#include "Soundengine/MIDI/playTarget.h"
 #include "Soundengine/MIDI/MidiVoiceControl.h"
 #include "Soundengine/MIDI/Uart.h"
 #include "Soundengine/Sequencer/sequencer.h"
@@ -102,6 +103,10 @@ static int changedInTableExcept(int except)
 			n++;
 	return n;
 }
+
+static uint16_t played;		/* LICHOMAT v0.14: the PLAY target that sounded last, and its value */
+static uint8_t playedValue;
+void playTarget_apply(uint16_t id, uint8_t value) { played = id; playedValue = value; }
 
 static void cc(uint8_t status, uint8_t data1, uint8_t data2)
 {
@@ -170,6 +175,25 @@ TEST(midicc_cc2_is_kept_at_its_number_plus_128)
 		ASSERT_EQ(changedInTableExcept(d + 128), 0);
 		ASSERT_EQ(modNodeCalls, 1);
 		ASSERT_EQ(modNodeLastIdx, d + 128);
+	}
+}
+
+TEST(midicc_cc2_119_to_122_play_the_play_knobs)
+{
+	/* LICHOMAT v0.14: from a knob, a step, NRPN, and as a float from an LFO; no other number does */
+	for (int d = 0; d < 256; d++) {
+		reset();
+		played = playedValue = 0;
+		cc(MIDI_CC2, (uint8_t)d, 77);
+		const int ours = d + 128 >= PLAY_TARGET_FIRST && d + 128 < PLAY_TARGET_FIRST + PLAY_TARGETS;
+		ASSERT_EQ(played, ours ? d + 128 : 0);
+		ASSERT_EQ(playedValue, ours ? 77 : 0);
+		if (ours) {
+			MidiMsg msg = { .status = MIDI_CC2, .data1 = (uint8_t)d };
+			midiParser_ccHandler(msg, 0, 1, 0.5f);
+			ASSERT_EQ(playedValue, 63);
+			ASSERT_EQ(midiParser_originalCcValues[d + 128], 77);
+		}
 	}
 }
 

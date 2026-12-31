@@ -24,6 +24,8 @@
 #include "front.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/Sequencer/sequencer.h"
+#include "Soundengine/MIDI/MidiMessages.h"
+#include "Soundengine/MIDI/playTarget.h"	//LICHOMAT v0.14
 #include "Preset/PresetManager.h"
 #include "Soundengine/FxBus.h"
 #include "perfHome.h"	//LICHOMAT v0.11
@@ -42,9 +44,7 @@ static uint32_t buttonHandler_buttonTimer = 0;
 static int8_t buttonHandler_buttonTimerStepNr = NO_STEP_SELECTED;
 volatile uint16_t buttonHandler_originalParameter[2];//saves parameter number for step automation reset (stgep assign)
 uint8_t buttonHandler_originalValue[2];//saves the parameter value for reset
-uint8_t buttonHandler_resetLock1 = 0;
-uint8_t buttonHandler_resetLock2 = 0;
-// uint8_t buttonHandler_resetLock[NUM_AUTOMATION_PAR];
+static uint8_t buttonHandler_locked[2];	//LICHOMAT v0.14: which of the two the held step has
 
 volatile struct {
 	unsigned selectButtonMode :4; // 0-3 for unshifted, 4-7 for shifted + extra modes (like pattern select)
@@ -77,12 +77,43 @@ volatile static int8_t buttonHandler_armedAutomationStep = NO_STEP_SELECTED;
 #define DISARM_AUTOMATION	0x00
 
 //--------------------------------------------------------
+/** LICHOMAT v0.14: what a held step locks. A step has two places; while it is held the menu shows its own values, and
+ * with the release what the knobs had comes back. fw 1.7 always looked at the kick's step, took a parameter from 128 on
+ * for the one before it, kept what the last held step had locked, and for a third parameter it cleared a place on all
+ * 64 steps of the kick or of drum 2 */
+static uint16_t buttonHandler_lockPar(uint8_t nr)	//of the step's number for it; 0: none
+{
+	return (nr == NO_AUTOMATION) ? 0 : (nr < 128) ? ((nr - 1) & 0x7f) : playTarget_par(nr);
+}
+
+void buttonHandler_lockParameter(uint16_t paramNr)
+{
+	static uint8_t next;	//of two that are taken, the one that goes
+	uint8_t k = 0;
+	while((k < 2) && !(buttonHandler_locked[k] && (buttonHandler_originalParameter[k] == paramNr)))
+		k++;
+	if(k == 2)
+	{
+		k = !buttonHandler_locked[0] ? 0 : !buttonHandler_locked[1] ? 1 : next;
+		next = !k;
+		if(buttonHandler_locked[k])
+			activeParameters[buttonHandler_originalParameter[k]] = buttonHandler_originalValue[k];
+		buttonHandler_originalParameter[k] = paramNr;
+		buttonHandler_originalValue[k] = activeParameters[paramNr];
+		buttonHandler_locked[k] = 1;
+	}
+	seq_setActiveAutomationTrack(k);
+}
+//--------------------------------------------------------
+static void buttonHandler_disarmTimerActionStep();
 static void buttonHandler_armTimerActionStep(int8_t stepNr) {
 	//SHIFT + a held select button asks for step selectedStep * 8 + button, a
 	//leftover of fw 1.x's 8 sub-steps per step: up to 127, past the 64 steps of the
 	//track. fw 1.7 armed it, which played and wrote a step of the next track (E4.6)
 	if (stepNr >= NUM_STEPS)
 		return;
+	if (buttonHandler_armedAutomationStep != NO_STEP_SELECTED)	//LICHOMAT v0.14: a second step held: the first gives back first
+		buttonHandler_disarmTimerActionStep();
 #if 0
 	//check if sub or main step
 	const uint8_t isMainStep = ((stepNr % 8) == 0);
@@ -125,28 +156,19 @@ static void buttonHandler_armTimerActionStep(int8_t stepNr) {
 
   /////////////////////
 
-  PatternSet* patSet = get_seq_patternSet_p();
-  uint8_t parNr = patSet->seq_subStepPattern[seq_activePattern][0][stepNr].param1Nr - 1;
-
-  if (parNr != 254)
-  {
-    buttonHandler_originalValue[0] = activeParameters[parNr];
-    activeParameters[parNr] = patSet->seq_subStepPattern[seq_activePattern][0][stepNr].param1Val;
-
-    buttonHandler_originalParameter[0] = parNr;
-    buttonHandler_resetLock1 = 1;
-  }
-
-  parNr = patSet->seq_subStepPattern[seq_activePattern][0][stepNr].param2Nr - 1;
-
-  if (parNr != 254)
-  {
-    buttonHandler_originalValue[1] = activeParameters[parNr];
-    activeParameters[parNr] = patSet->seq_subStepPattern[seq_activePattern][0][stepNr].param2Val;
-  
-    buttonHandler_originalParameter[1] = parNr;
-    buttonHandler_resetLock2 = 1;
-  }
+	const Step *step = &get_seq_patternSet_p()->seq_subStepPattern[seq_activePattern][menu_getActiveVoice()][stepNr];
+	const uint8_t nr[2] = { step->param1Nr, step->param2Nr }, val[2] = { step->param1Val, step->param2Val };
+	for (uint8_t k = 0; k < 2; k++)
+	{
+		const uint16_t par = buttonHandler_lockPar(nr[k]);
+		buttonHandler_locked[k] = (par != 0);
+		buttonHandler_originalParameter[k] = par;
+		if (par)
+		{
+			buttonHandler_originalValue[k] = activeParameters[par];
+			activeParameters[par] = val[k];
+		}
+	}
   ///////////////
 
   menu_repaintAll();
@@ -174,16 +196,9 @@ static void buttonHandler_disarmTimerActionStep() {
     ///////
 		//revert to original sound
 		//make changes temporary while an automation step is armed - revert to original value
-		if (buttonHandler_resetLock1 == 1) {
-			activeParameters[buttonHandler_originalParameter[0]] =
-					buttonHandler_originalValue[0];
-      // memcpy(activeParameters, buttonHandler_originalValue, NUM_PARAMS);
-		}
-    if (buttonHandler_resetLock2 == 1) {
-      activeParameters[buttonHandler_originalParameter[1]] =
-          buttonHandler_originalValue[1];
-      // memcpy(activeParameters, buttonHandler_originalValue, NUM_PARAMS);
-		}
+		for (uint8_t k = 2; k-- > 0;)	//LICHOMAT v0.14: the last first, both may be of one parameter
+			if (buttonHandler_locked[k])
+				activeParameters[buttonHandler_originalParameter[k]] = buttonHandler_originalValue[k];
     /////////
 
 		buttonHandler_armedAutomationStep = NO_STEP_SELECTED;
@@ -222,59 +237,20 @@ static void buttonHandler_disarmTimerActionStep() {
     // }
 
     /////////
-    if (buttonHandler_resetLock1 == 1)
-    {
-      buttonHandler_resetLock1 = 0;
-
-      if (buttonHandler_originalParameter[0] != 0)
-      {
-        //&revert to original value
-        if (buttonHandler_originalParameter[0] < 128) // => Sound Parameter
-        {
-          frontPanel_sendData(MIDI_CC,
-              (uint8_t) (buttonHandler_originalParameter[0]),
-              buttonHandler_originalValue[0]);
-        } 
-        else if (buttonHandler_originalParameter[0] >= 128 && (buttonHandler_originalParameter[0] < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
-        {
-          frontPanel_sendData(CC_2,
-          (uint8_t) (buttonHandler_originalParameter[0] - 128),
-          buttonHandler_originalValue[0]);
-        } 
-        else
-        {
-          menu_parseGlobalParam(buttonHandler_originalParameter[0],
-          activeParameters[buttonHandler_originalParameter[0]]);
-        }
-        menu_repaintAll();
-      }
-    }
-
-    if (buttonHandler_resetLock2 == 1)
-    {
-      buttonHandler_resetLock2 = 0;
-
-      if (buttonHandler_originalParameter[1] != 0)
-      {
-        if (buttonHandler_originalParameter[1] < 128) // => Sound Parameter
-        {
-          frontPanel_sendData(MIDI_CC,
-          (uint8_t) (buttonHandler_originalParameter[1]),
-          buttonHandler_originalValue[1]);
-        }
-        else if (buttonHandler_originalParameter[1] >= 128 && (buttonHandler_originalParameter[1] < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
-        {
-          frontPanel_sendData(CC_2,
-          (uint8_t) (buttonHandler_originalParameter[1] - 128),
-          buttonHandler_originalValue[1]);
-        }
-        else
-        {
-          menu_parseGlobalParam(buttonHandler_originalParameter[1],
-          activeParameters[buttonHandler_originalParameter[1]]);
-        }
-        menu_repaintAll();
-      }
+		for (uint8_t k = 2; k-- > 0;)
+		{
+			if (!buttonHandler_locked[k])
+				continue;
+			buttonHandler_locked[k] = 0;
+			//&revert to original value
+			const uint16_t par = buttonHandler_originalParameter[k];
+			if (par < 128) // => Sound Parameter
+				frontPanel_sendData(MIDI_CC, (uint8_t) par, buttonHandler_originalValue[k]);
+			else if (par < END_OF_SOUND_PARAMETERS) // => Sound Parameter above 127
+				frontPanel_sendData(CC_2, (uint8_t) (par - 128), buttonHandler_originalValue[k]);
+			else
+				menu_parseGlobalParam(par, activeParameters[par]);
+			menu_repaintAll();
 		}
 		return;
 	}

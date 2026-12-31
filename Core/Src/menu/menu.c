@@ -8,6 +8,7 @@
  */
 
 #include "menu/menu.h"
+#include "Soundengine/MIDI/playTarget.h"	//LICHOMAT v0.14
 #include "lcd.h"
 #include <string.h>
 #include <stdlib.h>
@@ -298,6 +299,11 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_BED_MOVE, CAT_FX, LONG_BED_MOVE},/*TEXT_BED_MOVE*/
 		{SHORT_BED_SOUND, CAT_FX, LONG_BED_SOUND},/*TEXT_BED_SOUND*/
 		{SHORT_BED_KIND, CAT_FX, LONG_BED_KIND},/*TEXT_BED_KIND*/
+		{SHORT_TGT_VOID, CAT_FX, LONG_FX_VOID},/*TEXT_TGT_VOID*/
+		{SHORT_TGT_COLOUR, CAT_FX, LONG_BED_COLOUR},/*TEXT_TGT_COLOUR*/
+		{SHORT_TGT_SOUND, CAT_FX, LONG_BED_SOUND},/*TEXT_TGT_SOUND*/
+		{SHORT_TGT_DUB, CAT_FX, LONG_FX_DUB},/*TEXT_TGT_DUB*/
+		{SHORT_TGT_DJF, CAT_FX, LONG_DJ_FILTER},/*TEXT_TGT_DJF*/
 		{SHORT_RHY_CLAVE, CAT_PATTERN, LONG_RHY_CLAVE},/*TEXT_RHY_CLAVE*/
 		{SHORT_RHY_HITS, CAT_PATTERN, LONG_RHY_HITS},/*TEXT_RHY_HITS*/
 		{SHORT_RHY_SWING, CAT_PATTERN, LONG_RHY_SWING},/*TEXT_RHY_SWING*/
@@ -1629,7 +1635,7 @@ static void menu_displayModTargetShort(uint8_t curParmVal, char *valueAsText, ch
 		memcpy(valueAsText,menuText_off,3);
 	} else {
 		uint8_t off=0;
-		if(inclVoice){
+		if(inclVoice && (curParmVal < MOD_TARGET_PLAY)){	// LICHOMAT v0.14: a PLAY knob is no voice's
 			// first digit is voice #, subsequent two letters are part of short name
 			// remember that curParmVal is our index into modTargets, not an actual parameter number
 			valueAsText[off++]=(char)(voiceFromModTargValue(curParmVal) + '0');
@@ -1700,10 +1706,13 @@ void menu_repaintGeneric()
 				//  OFF
 				strcpy(&editDisplayBuffer[1][0], menuText_off);
 			} else {
+				if(curParmVal < MOD_TARGET_PLAY)	// LICHOMAT v0.14: a PLAY knob is no voice's
+				{
 				memcpy(&editDisplayBuffer[0][9],PSTR("Voice"),5);
 				//**AUTOM - determine voice number to display for edit mode
 				// remember that curParmVal is our index into modTargets, not an actual parameter number
 				numtostru(&editDisplayBuffer[0][15], voiceFromModTargValue(curParmVal));
+				}
 				// display the full mod target
 				menu_displayModTargetFull(curParmVal);
 
@@ -3344,9 +3353,16 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 // called when edit mode is active
 // encoder controls parameter value
 // given a delta, will apply that to the current parameter
+/** LICHOMAT v0.14: the kit is saved a while after a turn of what it holds. The PLAY knobs are in no kit, and a load
+ * leaves djf where it is: a hand that plays them does not write the card */
+static void menu_touchKit(uint16_t paramNr)
+{
+	if((paramNr != PAR_DJ_FILTER) && ((paramNr < PAR_FX_DUB) || (paramNr > PAR_BED_KIND)))
+		preset_touchTimer(PRESET_KIT_TIMER);
+}
+
 static void menu_encoderChangeParameter(int8_t inc)
 {
-	preset_touchTimer(PRESET_KIT_TIMER);
 
 	const uint8_t activeParameter	= menuIndex & MASK_PARAMETER;
 	const uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT;
@@ -3355,6 +3371,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 	uint16_t paramNr		= pgm_read_word(&menuPages[menu_activePage][activePage].bot1 + activeParameter);
 	//uint8_t *paramValue = &mainParameters[paramNr];
 	uint8_t *paramValue;
+	menu_touchKit(paramNr);
 
 	paramValue = &activeParameters[paramNr];
 
@@ -3381,14 +3398,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 		//**VELO encoder value limit to start and end of range for this voice
 		// get voice, and figure valid range, translate to param number before sending
 		uint8_t voiceNr=(uint8_t)(paramNr - PAR_VEL_DEST_1);
-		if(*paramValue < pgm_read_byte(&modTargetVoiceOffsets[voiceNr].start)) {
-			if(inc < 0) // going down, allow 0
-				*paramValue=0;
-			else // going up fix to start
-				*paramValue = pgm_read_byte(&modTargetVoiceOffsets[voiceNr].start);
-		} else if (*paramValue > pgm_read_byte(&modTargetVoiceOffsets[voiceNr].end)) {
-			*paramValue = pgm_read_byte(&modTargetVoiceOffsets[voiceNr].end);
-		}
+		*paramValue = modTarget_limit(voiceNr, *paramValue, inc);	//LICHOMAT v0.14: off, the voice's own, the PLAY knobs
 
 		// determine the parameter id to send across
 		uint8_t value = (uint8_t)pgm_read_word(&modTargets[*paramValue].param);
@@ -3415,7 +3425,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 
 		// **LFOTARGFIX - ensure that the lfo mod target is pointing to the same type of modulation
 		// on the new voice
-		const uint8_t newTargVal=getModTargetIdxFromGapIdx((uint8_t)(*paramValue-1),menu_TargetVoiceGapIndex);
+		const uint8_t newTargVal=modTarget_onVoice(activeParameters[PAR_TARGET_LFO1 + (paramNr - PAR_VOICE_LFO1)], (uint8_t)(*paramValue-1),menu_TargetVoiceGapIndex);
 		// update the lfo mod target
 		activeParameters[PAR_TARGET_LFO1 + (paramNr - PAR_VOICE_LFO1)] = newTargVal;
 
@@ -3440,14 +3450,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 		uint8_t voiceNr =  (uint8_t)(activeParameters[PAR_VOICE_LFO1+(paramNr - PAR_TARGET_LFO1)]-1);
 		if(voiceNr > 5)	//LICHOMAT (E4.13, sweep B11): voi 0, a kit never loaded (a blank card), read index 255 of 6
 			voiceNr = 0;
-		if(*paramValue < pgm_read_byte(&modTargetVoiceOffsets[voiceNr].start)) {
-			if(inc < 0) // going down, allow 0
-				*paramValue=0;
-			else // going up fix to start
-				*paramValue = pgm_read_byte(&modTargetVoiceOffsets[voiceNr].start);
-		} else if (*paramValue > pgm_read_byte(&modTargetVoiceOffsets[voiceNr].end)) {
-			*paramValue = pgm_read_byte(&modTargetVoiceOffsets[voiceNr].end);
-		}
+		*paramValue = modTarget_limit(voiceNr, *paramValue, inc);	//LICHOMAT v0.14: off, the voice's own, the PLAY knobs
 
 		// **LFOTARGFIX - save the gap index
 		menu_TargetVoiceGapIndex = getModTargetGapIndex(*paramValue);
@@ -3537,6 +3540,8 @@ static void menu_encoderChangeParameter(int8_t inc)
 		frontPanel_sendData(MIDI_CC,(uint8_t)paramNr,*paramValue);
 	else if(paramNr > 127 && (paramNr < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
 		frontPanel_sendData(CC_2,(uint8_t)(paramNr-128),*paramValue);
+	else if(playTarget_id(paramNr)) // LICHOMAT v0.14: these go the same way, so REC takes them too
+		frontPanel_sendData(CC_2,(uint8_t)(playTarget_id(paramNr)-128),*paramValue);
 	else // non sound parameters (ie current step data, etc)
 		menu_parseGlobalParam(paramNr,activeParameters[paramNr]);
 
@@ -4081,20 +4086,20 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		seq_setMuteSceneQuant(value);
 		break;
 
-	case PAR_FX_DUB:	// LICHOMAT v0.10: the macro effects on the whole mix (perfFx.h)
-		perfFx_set(PERFFX_DUB, value);
-		break;
+	case PAR_FX_DUB:	// LICHOMAT v0.10: the macro effects on the whole mix (perfFx.h), v0.14: and the bed under it (bed.h)
 	case PAR_FX_VOID:
-		atmo_setVoid(value);
+	case PAR_BED_COLOUR:
+	case PAR_BED_SOUND:
+		playTarget_apply(playTarget_id(paramNr), value);	// the ways home: a hand's turn goes through REC
 		break;
 	case PAR_FX_DIRT:
 		perfFx_set(PERFFX_DIRT, value);
 		break;
-	case PAR_BED_COLOUR:	// LICHOMAT v0.14: the bed under the groove (bed.h)
 	case PAR_BED_MOVE:
-	case PAR_BED_SOUND:
+		bed_set(BED_MOVE, value);
+		break;
 	case PAR_BED_KIND:
-		bed_set((bed_knob_t)(paramNr - PAR_BED_COLOUR), value);
+		bed_set(BED_KIND, value);
 		break;
 
 	case PAR_REV_SIZE:	// LICHOMAT v0.4: the kit block's settings go to the FX bus directly (plan D34)
@@ -4462,13 +4467,13 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 	screensaver_touch();
 	if(menu_isCpuPage())
 		return 0; // LICHOMAT: the CPU page is read only, the pots do nothing there
-	preset_touchTimer(PRESET_KIT_TIMER);
 
 	const uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT;
 	const uint8_t activeParameter	= menuIndex & MASK_PARAMETER;
 	const uint8_t isOn2ndPage		= ( activeParameter > 3) * 4;
 	uint16_t paramNr				= pgm_read_word(&menuPages[menu_activePage][activePage].bot1 +
 										potNr + isOn2ndPage);
+	menu_touchKit(paramNr);
 
 	//-------------------------------------------------
 
@@ -4497,7 +4502,6 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 
 	menu_processSpecialCaseValues(paramNr/*,&dtypeValue*/);
 
-  static uint8_t overwriteBufNr = 0;
 
   ////////////////////////////
 
@@ -4568,95 +4572,8 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 	// make changes temporary while an automation step is armed - save original value
 	if(buttonHandler_getArmedAutomationStep() != NO_STEP_SELECTED)
 	{
-    if(buttonHandler_originalParameter[0] == 0 && (buttonHandler_resetLock1 == 0)) // Space in buf 1
-    {
-      buttonHandler_originalParameter[0] = paramNr;
-      buttonHandler_originalValue[0] = activeParameters[paramNr];
-      seq_setActiveAutomationTrack(0);
-      buttonHandler_resetLock1 = 1;
-    }
-    else if (buttonHandler_originalParameter[0] == paramNr)
-    {
-      seq_setActiveAutomationTrack(0);
-      buttonHandler_resetLock1 = 1;
-    }
-    else if (buttonHandler_originalParameter[1] == 0 && (buttonHandler_resetLock2 == 0)) // No space in buf 1, but space in buf 2
-    {
-      buttonHandler_originalParameter[1] = paramNr;
-      buttonHandler_originalValue[1] = activeParameters[paramNr];
-      seq_setActiveAutomationTrack(1);
-      buttonHandler_resetLock2 = 1;
-    }
-    else if (buttonHandler_originalParameter[1] == paramNr)
-    {
-      seq_setActiveAutomationTrack(1);
-      buttonHandler_resetLock2 = 1;
-    }
-    else if (buttonHandler_originalParameter[0] != 0 && // New param but both DESTINATION buffers taken
-             buttonHandler_originalParameter[1] != 0)
-    {
-      if (overwriteBufNr == 0)
-      {
-        overwriteBufNr = 1; // Next overwrite on buf 1
-        seq_setActiveAutomationTrack(0);
-        buttonHandler_resetLock1 = 1;
-        seq_clearAutomation(0, seq_activePattern, 0);
-        activeParameters[buttonHandler_originalParameter[0]] = buttonHandler_originalValue[0];
-        if (buttonHandler_originalParameter[0] < 128) // => Sound Parameter
-        {
-          frontPanel_sendData(MIDI_CC,
-              (uint8_t) (buttonHandler_originalParameter[0]),
-              buttonHandler_originalValue[0]);
-        } 
-        else if (buttonHandler_originalParameter[0] >= 128 && (buttonHandler_originalParameter[0] < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
-        {
-          frontPanel_sendData(CC_2,
-          (uint8_t) (buttonHandler_originalParameter[0] - 128),
-          buttonHandler_originalValue[0]);
-        } 
-        else
-        {
-          menu_parseGlobalParam(buttonHandler_originalParameter[0],
-          activeParameters[buttonHandler_originalParameter[0]]);
-        }
-
-        menu_repaintAll();
-
-        buttonHandler_originalParameter[0] = paramNr;
-        buttonHandler_originalValue[0] = activeParameters[paramNr];
-      }
-      else if (overwriteBufNr == 1)
-      {
-        overwriteBufNr = 0; // Next overwrite on buf 1
-        seq_setActiveAutomationTrack(1);
-        buttonHandler_resetLock2 = 1;
-        seq_clearAutomation(1, seq_activePattern, 1);
-        activeParameters[buttonHandler_originalParameter[1]] = buttonHandler_originalValue[1];
-        if (buttonHandler_originalParameter[1] < 128) // => Sound Parameter
-        {
-          frontPanel_sendData(MIDI_CC,
-              (uint8_t) (buttonHandler_originalParameter[1]),
-              buttonHandler_originalValue[1]);
-        } 
-        else if (buttonHandler_originalParameter[1] >= 128 && (buttonHandler_originalParameter[1] < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
-        {
-          frontPanel_sendData(CC_2,
-          (uint8_t) (buttonHandler_originalParameter[1] - 128),
-          buttonHandler_originalValue[1]);
-        } 
-        else
-        {
-          menu_parseGlobalParam(buttonHandler_originalParameter[1],
-          activeParameters[buttonHandler_originalParameter[1]]);
-        }
-
-        menu_repaintAll();
-
-        buttonHandler_originalParameter[1] = paramNr;
-        buttonHandler_originalValue[1] = activeParameters[paramNr];
-      }
-    }
-  }
+		buttonHandler_lockParameter(paramNr);	//LICHOMAT v0.14
+	}
     /////////////////////////////
 
 	
@@ -4680,14 +4597,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 		// this is a value from 1 to 6, so we adjust to be 0 based
 		uint8_t value = dtypeValue;
 		uint8_t voiceNr =  (paramNr - PAR_VEL_DEST_1);
-		if(dtypeValue < pgm_read_byte(&modTargetVoiceOffsets[voiceNr].start)) {
-			if(diff < 0) // going down, allow 0
-				value=0;
-			else // going up fix to start
-				value = pgm_read_byte(&modTargetVoiceOffsets[voiceNr].start);
-		} else if (dtypeValue > pgm_read_byte(&modTargetVoiceOffsets[voiceNr].end)) {
-			value = pgm_read_byte(&modTargetVoiceOffsets[voiceNr].end);
-		}
+		value = modTarget_limit(voiceNr, value, diff);	//LICHOMAT v0.14
 
 		activeParameters[paramNr] = value;
 		//**VELO knob value range. convert to param before sending
@@ -4709,7 +4619,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 	{
 		// **LFOTARGFIX - ensure that the lfo mod target is pointing to the same type of modulation
 		// on the new voice
-		const uint8_t newTargVal=getModTargetIdxFromGapIdx((uint8_t)(dtypeValue-1),menu_TargetVoiceGapIndex);
+		const uint8_t newTargVal=modTarget_onVoice(activeParameters[PAR_TARGET_LFO1 + (paramNr - PAR_VOICE_LFO1)], (uint8_t)(dtypeValue-1),menu_TargetVoiceGapIndex);
 
 		// update the lfo mod target if applicable
 		activeParameters[PAR_TARGET_LFO1 + (paramNr - PAR_VOICE_LFO1)] = newTargVal;
@@ -4733,14 +4643,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 		uint8_t voiceNr =  (uint8_t)(activeParameters[PAR_VOICE_LFO1+(paramNr - PAR_TARGET_LFO1)]-1);
 		if(voiceNr > 5)	//LICHOMAT (E4.13, sweep B11): voi 0, a kit never loaded (a blank card), read index 255 of 6
 			voiceNr = 0;
-		if(dtypeValue < pgm_read_byte(&modTargetVoiceOffsets[voiceNr].start)) {
-			if(diff < 0) // going down, allow 0
-				value=0;
-			else // going up fix to start
-				value = pgm_read_byte(&modTargetVoiceOffsets[voiceNr].start);
-		} else if (dtypeValue > pgm_read_byte(&modTargetVoiceOffsets[voiceNr].end)) {
-			value = pgm_read_byte(&modTargetVoiceOffsets[voiceNr].end);
-		}
+		value = modTarget_limit(voiceNr, value, diff);	//LICHOMAT v0.14
 
 		activeParameters[paramNr] = value;
 
@@ -4785,6 +4688,8 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 			frontPanel_sendData(MIDI_CC,(uint8_t)paramNr,dtypeValue);
 		else if(paramNr>=128 && (paramNr < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
 			frontPanel_sendData(CC_2,(uint8_t)(paramNr-128),dtypeValue);
+		else if(playTarget_id(paramNr))	//LICHOMAT v0.14: these go the same way, so REC takes them too
+			frontPanel_sendData(CC_2,(uint8_t)(playTarget_id(paramNr)-128),dtypeValue);
 		else
 			menu_parseGlobalParam(paramNr,dtypeValue);
 		break;

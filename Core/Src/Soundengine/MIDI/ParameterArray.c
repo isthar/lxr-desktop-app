@@ -25,8 +25,25 @@
 #include "Soundengine/MIDI/MidiParser.h"
 #include "frontPanelParser_ui.h"
 #include "menu/menu.h"
+#include "Soundengine/DSPAudio/FX/atmo.h"
+#include "Soundengine/DSPAudio/FX/bed.h"
+#include "Soundengine/DSPAudio/FX/perfFx.h"
 
- Parameter parameterArray[END_OF_SOUND_PARAMETERS];
+ Parameter parameterArray[END_OF_SOUND_PARAMETERS + PLAY_TARGETS];
+//####################################################################
+//LICHOMAT v0.14
+void playTarget_apply(uint16_t id, uint8_t value)
+{
+	switch(playTarget_par(id))
+	{
+	case PAR_FX_VOID:	atmo_setVoid(value);			break;
+	case PAR_BED_COLOUR:	bed_set(BED_COLOUR, value);		break;
+	case PAR_BED_SOUND:	atmo_setSounds(value);			break;
+	case PAR_FX_DUB:	perfFx_set(PERFFX_DUB, value);		break;
+	default:							break;
+	}
+}
+
 //the parameter numbers from the AVR/Frontpanel
 //####################################################################
  IN_ITCM_RAM void paramArray_setParameter(uint16_t idx, ptrValue newValue)
@@ -40,7 +57,7 @@
 		return;
 
 	MidiMsg msg;
-	uint8_t val = activeParameters[idx];
+	uint8_t val = activeParameters[playTarget_par(idx)];	//LICHOMAT v0.14: the knob of a PLAY target
 
 	if(idx < 128)
 	{
@@ -735,6 +752,12 @@ void parameterArray_init()
 
 
 
+	//LICHOMAT v0.14: the PLAY targets have no place of their own; the address only says that there is one
+	for(uint8_t k=0;k<PLAY_TARGETS;k++)
+	{
+		parameterArray[PLAY_TARGET_FIRST + k].ptr	= parameterArray;
+		parameterArray[PLAY_TARGET_FIRST + k].type	= TYPE_SPECIAL_F;
+	}
 
 	//#########################################
 	//######## End of sound Parameters ########

@@ -766,29 +766,21 @@ static void nrpn(uint16_t number, uint8_t value)
 	controlChange(NRPN_DATA_ENTRY_COARSE, value);
 }
 
-#define NRPN_ACTIVE_STEP (PAR_ACTIVE_STEP - 128)	/* the NRPN number is the parameter - 128 */
-_Static_assert(NRPN_ACTIVE_STEP == 121, "NRPN 121 is PAR_ACTIVE_STEP");
-
-TEST(presets_nrpn_121_sets_the_active_step)
+TEST(presets_nrpn_119_to_122_turn_the_play_knobs)
 {
-	for (int v = 0; v < NUM_STEPS; v++) {
-		reset();
-		activeParameters[PAR_ACTIVE_STEP] = 7;
-		nrpn(NRPN_ACTIVE_STEP, (uint8_t)v);
-		ASSERT_EQ(activeParameters[PAR_ACTIVE_STEP], v);
-	}
-}
-
-TEST(presets_nrpn_121_past_the_64_steps_is_ignored)
-{
-	/* the step page writes the step's note (MidiParser.c) and its automation
-	 * (menu.c, CortexParser.c) at the active step */
-	for (int v = NUM_STEPS; v < 128; v++) {
-		reset();
-		activeParameters[PAR_ACTIVE_STEP] = 7;
-		nrpn(NRPN_ACTIVE_STEP, (uint8_t)v);
-		ASSERT_EQ(activeParameters[PAR_ACTIVE_STEP], 7);
-	}
+	/* LICHOMAT v0.14: voi, col, snd, dub. fw 1.7 wrote the menu's copies of the roll rate, the morph, the active step
+	 * (0-127: past the 64 steps, E4.8) and its volume, and nothing followed them */
+	static const uint16_t knob[4] = { PAR_FX_VOID, PAR_BED_COLOUR, PAR_BED_SOUND, PAR_FX_DUB };
+	for (int k = 0; k < 4; k++)
+		for (int v = 0; v < 128; v += 7) {
+			reset();
+			for (int p = 0; p < NUM_PARAMS; p++)
+				activeParameters[p] = (uint8_t)(p & 0x3f);
+			nrpn((uint16_t)(119 + k), (uint8_t)v);
+			for (int p = 0; p < NUM_PARAMS; p++)
+				if (p < 95 || p > 100)		/* the NRPN's own CCs, as their parameters */
+					ASSERT_EQ(activeParameters[p], p == knob[k] ? v : p == NRPN_DATA_ENTRY_COARSE - 1 ? v : (p & 0x3f));
+		}
 }
 
 TEST(presets_nrpn_to_the_kit_block_is_ignored)
@@ -2339,7 +2331,7 @@ uint8_t lcd_process_display_interrupt;
 uint8_t activeParameters[NUM_PARAMS];
 uint8_t *morphParameters;
 uint8_t parameterOrder[END_OF_SOUND_PARAMETERS];
-uint8_t paramToModTarget[END_OF_SOUND_PARAMETERS];
+uint8_t paramToModTarget[END_OF_SOUND_PARAMETERS + 4];
 const uint8_t initKit[INIT_KIT_SIZE];
 const ModTarg modTargets[256];
 

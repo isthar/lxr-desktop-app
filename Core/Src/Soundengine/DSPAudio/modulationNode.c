@@ -225,10 +225,13 @@ void modNode_updateValue(ModulationNode* vm, float val)
 #if 1
 
 	MidiMsg msg;
-	float originalValue = activeParameters[vm->destination]/127.f;
+	const uint8_t knob = activeParameters[playTarget_par(vm->destination)];	//LICHOMAT v0.14: a PLAY target's is elsewhere
+	float originalValue = knob/127.f;
 	//val is [0:1] make [-1:1] for bipolar modulation around original value
 	float newValue = originalValue + vm->amount * (val*2.f-1.f);
 	newValue = newValue < 0.f ? 0 : newValue > 1.f ? 1.f : newValue;
+	if(vm->destination >= PLAY_TARGET_FIRST)
+		newValue = playTarget_mod(vm->destination, knob, newValue);
 	if(vm->destination < 128)
 	{
 		/* comes from cortex midi handler

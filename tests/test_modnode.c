@@ -22,6 +22,7 @@
  * permission and terms in NOTICE.md. See LICENSE and NOTICE.md in the root of
  * the repository.
  */
+#include <math.h>
 #include "seqc_test.h"
 
 #include "menu/menu.h"
@@ -39,7 +40,7 @@
 // Firmware state that modulationNode.c reads and writes
 //------------------------------------------------------------------------------
 uint8_t activeParameters[NUM_PARAMS];
-Parameter parameterArray[END_OF_SOUND_PARAMETERS];
+Parameter parameterArray[END_OF_SOUND_PARAMETERS + PLAY_TARGETS];
 DrumVoice voiceArray[NUM_DRUM_VOICES];
 SnareVoice snareVoice;
 CymbalVoice cymbalVoice;
@@ -54,9 +55,13 @@ void paramArray_setParameter(uint16_t idx, ptrValue newValue)
 	(void)newValue;
 }
 
+static uint8_t sentTo;		/* what a node wrote last */
+static float sent;
 void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFloatModulator, float v)
 {
-	(void)msg; (void)updateOriginalValue; (void)isFloatModulator; (void)v;
+	(void)updateOriginalValue; (void)isFloatModulator;
+	sentTo = msg.data1;
+	sent = v;
 }
 
 //------------------------------------------------------------------------------
@@ -106,6 +111,39 @@ TEST(modnode_a_node_with_a_parameter_takes_its_new_value)
 	modNode_originalValueChanged(5);
 	ASSERT_EQ(node(3)->originalValue.itg, 42u);
 	ASSERT_EQ(node(4)->originalValue.itg, 104u);	/* at destination 0: unchanged */
+}
+
+/* LICHOMAT v0.14: a PLAY knob as a target: its centre is where the knob stands; one that is down stays down, one that is
+ * up is never shut; the colour goes all the way */
+TEST(modnode_turns_a_play_knob)
+{
+	static const struct { uint16_t par; uint8_t rests; } knob[PLAY_TARGETS] = {
+		{ PAR_FX_VOID, 1 }, { PAR_BED_COLOUR, 0 }, { PAR_BED_SOUND, 1 }, { PAR_FX_DUB, 1 },
+	};
+	resetNodes();
+	for (int k = 0; k < PLAY_TARGETS; k++)
+	{
+		const uint16_t id = (uint16_t)(PLAY_TARGET_FIRST + k);
+		parameterArray[id].ptr = parameterArray;
+		parameterArray[id].type = TYPE_SPECIAL_F;
+		modNode_setDestination(node(7), id);
+		ASSERT_EQ(node(7)->destination, id);
+		node(7)->amount = 1.f;
+		activeParameters[id] = 127;			/* the menu's own parameter of that number is none of it */
+		for (int at = 0; at < 128; at += 9)
+			for (float lfo = 0.f; lfo <= 1.f; lfo += .125f)
+			{
+				activeParameters[knob[k].par] = (uint8_t)at;
+				modNode_updateValue(node(7), lfo);
+				ASSERT_EQ(sentTo, id - 128);
+				float want = fminf(fmaxf(at / 127.f + 2.f * lfo - 1.f, 0.f), 1.f);
+				if (knob[k].rests)
+					want = at == 0 ? 0.f : fmaxf(want, 1.5f / 127.f);
+				ASSERT_NEAR(sent, want, 1e-6);
+				ASSERT_TRUE(at == 0 || !knob[k].rests || (int)(sent * 127) >= 1);
+			}
+		modNode_setDestination(node(7), 0);
+	}
 }
 
 TEST_MAIN()

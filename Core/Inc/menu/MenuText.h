@@ -414,7 +414,7 @@ const char rollRateNames[][4]  =
 //-----------------------------------------------------------------
 const char syncRateNames[][4]  =
 {
-	{12},		//number of entries
+	{14},		//number of entries
 	{"off"},
 	{"4/1"},
 	{"2/1"},
@@ -427,6 +427,8 @@ const char syncRateNames[][4]  =
 	{"12"},
 	{"16"},
 	{"32"},
+	{"8B"},		// LICHOMAT v0.14: 8 and 16 bars, last: a kit stores the place in this list
+	{"16B"},
 };
 //-----------------------------------------------------------------
 const char waveformNames[][4]  =
@@ -623,6 +625,7 @@ const char shortNames[][4]  =
 	{"typ"}, {"sty"}, {"den"}, {"lev"}, {"var"}, {"not"}, {"sed"}, {"und"}, {"src"}, {"shf"},	// LICHOMAT v0.8
 	{"dub"}, {"voi"}, {"drt"},	// LICHOMAT v0.9
 	{"col"}, {"mov"}, {"snd"}, {"knd"},	// LICHOMAT v0.14
+	{"VOI"}, {"COL"}, {"SND"}, {"DUB"}, {"DJF"},	// capitals: the PLAY knob, not something of the voice
 	{"clv"}, {"dst"}, {"swg"},	// LICHOMAT v0.11
 
 };

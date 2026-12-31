@@ -17,6 +17,7 @@
 #include "Soundengine/DSPAudio/FX/atmo.h"
 #include "Soundengine/DSPAudio/FX/bed.h"
 #include "Soundengine/DSPAudio/FX/perfFx.h"
+#include "Soundengine/MIDI/MidiParser.h"
 #include "Soundengine/Sequencer/seq_core.h"
 #include "Soundengine/Sequencer/sequencer.h"
 
@@ -52,26 +53,29 @@ static struct
 	volatile uint32_t step, stepAt;	/* the 16th that plays and its start, from the sequencer */
 } ph;
 
-static void ph_set(uint8_t k, uint8_t v)
+static void ph_set(uint8_t k, uint8_t v, uint8_t always)
 {
 	const uint16_t par = ph_knob[k].par;
 	ph.last[k] = v;
-	if(activeParameters[par] == v)
+	if(!always && (activeParameters[par] == v))
 		return;
 	activeParameters[par] = v;
 	if(par == PAR_DJ_FILTER)
+	{
 		atmo_setParam(par, v / 127.f);
+		midiParser_originalCcValues[par] = v;	/* v0.14: a step's own djf goes back to it too */
+	}
 	else
 		menu_parseGlobalParam(par, v);
 }
 
 /* every knob but those in the hand is home. At once the tails are cut too; at the end of a glide they have
- * gone, and what still rings of the room may */
+ * gone, and what still rings of the room may. At once counts for a step's value too, which the knob does not show */
 static void ph_home(uint16_t hand, uint8_t cut)
 {
 	for(uint8_t k = 0; k < KNOBS; k++)
 		if(!(hand & (1u << k)))
-			ph_set(k, ph_knob[k].home);
+			ph_set(k, ph_knob[k].home, cut);
 	if(cut && (hand == 0))
 		perfFx_drop();
 	if(activeParameters[PAR_REV_FREEZE])
@@ -220,7 +224,7 @@ void perfHome_tick(void)
 			else if(ph.start[k] > FLAT)
 				home = ph.start[k];
 		}
-		ph_set(k, (uint8_t)((float)ph.start[k] + w * (float)(home - (int)ph.start[k]) + 0.5f));
+		ph_set(k, (uint8_t)((float)ph.start[k] + w * (float)(home - (int)ph.start[k]) + 0.5f), 0);
 	}
 	if((now - ph.paintAt) >= REPAINT)
 	{

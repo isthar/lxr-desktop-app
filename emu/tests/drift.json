@@ -18,7 +18,7 @@
   "USBD_CDC_DataOut": "e340058acbd5f87e0a49c1d660180b1bcf10f1be0a706eaff9325d7388457f81",
   "USBD_CDC_TransmitPacket": "e797662c205692a19b006e60503ce25d18fba0d82804a8cdf885f0a3510492f5",
   "getMaxEntriesForMenu": "db9dd83fde3393d323f4799d9a85870be801c67d470a3fde071d5989f7c1ea5a",
-  "menu_encoderChangeParameter": "3f33748bc0847f9af6dff5f2acbfd424971c9de2a50a85e56ef773477a9a818a",
+  "menu_encoderChangeParameter": "86365983096b0748390565831c7673cf3961fa23fc3f064bfa59e62d12273210",
   "sd_formatRoutine": "1640c92455984a4bedd27eee0b7465b48c82e1ddbd1bf6e6e9cd17e95ac26c88",
   "the menu ids of MenuText.h": "f84b3ec3645b1c1df831dbb986994482518f18b26cd81941a10500baff8f1795",
   "the save page project save": "7c3e85173e7dd4013a462f4c3877dd723b062e92665b612b0e28a5d12f5d1635"

@@ -32,6 +32,7 @@
 
 volatile uint32_t systick_ticks;
 uint8_t activeParameters[NUM_PARAMS];
+uint8_t midiParser_originalCcValues[0xff];	/* where a step's own value goes back to */
 
 static int drops, freezes, running = 1;
 static uint32_t now;		/* the 16th that plays */
@@ -114,6 +115,16 @@ TEST(PH1_at_once)
 	perfHome_now();			/* once more does no harm */
 	ASSERT_TRUE(home());
 	ASSERT_EQ(freezes, 1);
+	/* v0.14: a step's own value sounds, and no knob shows it: it goes too, and what the filter's steps go back to */
+	ASSERT_EQ(midiParser_originalCcValues[PAR_DJ_FILTER], 64);
+	for(size_t k = 0; k < KNOBS; k++)
+		told[knob[k].par] = 110;
+	filter = 1.f;
+	perfHome_now();
+	for(size_t k = 0; k < KNOBS; k++)
+		if(knob[k].par != PAR_DJ_FILTER)
+			ASSERT_EQ(told[knob[k].par], knob[k].home);
+	ASSERT_NEAR(filter, 64.f / 127.f, 1e-6);
 }
 
 TEST(PH2_the_glide_arrives_on_the_phrase)

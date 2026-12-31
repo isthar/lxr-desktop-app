@@ -1,0 +1,30 @@
+/*
+ * playTarget.h
+ *
+ * LICHOMAT v0.14: the PLAY knobs that an LFO, the velocity, a step and MIDI reach: voi, col, snd, dub.
+ *
+ * Copyright (C) 2026 Tomasz Krzywicki
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * Licensed under the GNU General Public License version 3, with the additional
+ * permission and terms in NOTICE.md. See LICENSE and NOTICE.md in the root of
+ * the repository.
+ */
+#ifndef PLAYTARGET_H_
+#define PLAYTARGET_H_
+
+#include <stdint.h>
+#include "Parameters.h"
+
+/* The knobs' own numbers do not fit the byte that an LFO and a step keep, so they have four right after the sound
+ * parameters: 247-250, which fw 1.7 and LICHOMAT up to 0.13 play as nothing. Not one more: in those versions a held
+ * step with 251-254 changes the step itself */
+#define PLAY_TARGET_FIRST	END_OF_SOUND_PARAMETERS
+#define PLAY_TARGETS		4
+
+uint8_t playTarget_id(uint16_t par);		/* 247-250 for one of the four knobs, 0 for any other parameter */
+uint16_t playTarget_par(uint16_t id);		/* and back; any other id is the parameter itself */
+float playTarget_mod(uint16_t id, uint8_t knob, float value);	/* what an LFO or the velocity may make of the knob */
+void playTarget_apply(uint16_t id, uint8_t value);	/* to the sound; the knob stays where it is (ParameterArray.c) */
+
+#endif /* PLAYTARGET_H_ */

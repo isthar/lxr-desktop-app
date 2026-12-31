@@ -408,6 +408,7 @@ enum ParamEnums
 };
 #endif
 #include "stm32f7xx_hal.h"
+#include "Soundengine/MIDI/playTarget.h"	//LICHOMAT v0.14
 
 typedef union
 {
@@ -422,7 +423,7 @@ typedef struct ParameterStruct
 
 } Parameter;
 
-extern Parameter parameterArray[END_OF_SOUND_PARAMETERS];
+extern Parameter parameterArray[END_OF_SOUND_PARAMETERS + PLAY_TARGETS];
 void paramArray_setParameter(uint16_t idx, ptrValue newValue);
 void parameterArray_init();
 

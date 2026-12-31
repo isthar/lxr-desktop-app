@@ -243,7 +243,7 @@ endif()
 # a system directory for it, so that -Wextra warnings in fw 1.7 headers do not
 # stop -Werror, and buttonHandler.c, fw 1.7 code that the firmware build checks,
 # is compiled without warnings.
-seqc_add_test(test_buttons   IDS buttons EXTRA ${LXR_ROOT}/Core/Src/buttonHandler.c)  # E2.7  buttons of the global menu
+seqc_add_test(test_buttons   IDS buttons EXTRA ${LXR_ROOT}/Core/Src/buttonHandler.c ${LXR_ROOT}/Core/Src/Soundengine/MIDI/playTarget.c)  # E2.7  buttons of the global menu
 if(TARGET test_buttons)
     target_include_directories(test_buttons BEFORE PRIVATE stubs/buttons stubs)
     target_include_directories(test_buttons SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
@@ -275,7 +275,7 @@ seqc_add_test(test_usbtx     IDS usbtx EXTRA ${LXR_ROOT}/Core/Src/Soundengine/US
 # device class) and the firmware's own FX bus header. For this target the table,
 # midiParser_originalCcValues, is a pointer to a 255-byte array, which the test
 # points into a buffer with guard bytes around it.
-seqc_add_test(test_midicc    IDS midicc EXTRA ${LXR_ROOT}/Core/Src/Soundengine/MIDI/MidiParser.c)  # E4.5  CC values stay in their table; E4.8 the step page's Note On
+seqc_add_test(test_midicc    IDS midicc EXTRA ${LXR_ROOT}/Core/Src/Soundengine/MIDI/MidiParser.c ${LXR_ROOT}/Core/Src/Soundengine/MIDI/playTarget.c)  # E4.5  CC values stay in their table; E4.8 the step page's Note On
 if(TARGET test_midicc)
     target_include_directories(test_midicc BEFORE PRIVATE stubs)
     target_include_directories(test_midicc SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
@@ -290,7 +290,7 @@ endif()
 # is forced into sequencer.c: its probability draw, SEQ_RANDOM(), becomes the
 # test's seqTest_random() (stage 1b F5). LICHOMAT v0.8 (plan v0.8 Task 4): with the pattern
 # generator, PatternGen.c, which keeps its warnings (-w is sequencer.c's only).
-seqc_add_test(test_sequencer IDS sequencer record_micro own_capture gen_glue rhythm_glue EXTRA ${LXR_ROOT}/Core/Src/Soundengine/Sequencer/sequencer.c ${PGEN_SOURCE} ${RHYTHM_SOURCE})  # E4.6  song page position, automation step; stage 1b F5 SEQ_RANDOM(); v0.8 Task 4 the generator's glue
+seqc_add_test(test_sequencer IDS sequencer record_micro own_capture gen_glue rhythm_glue EXTRA ${LXR_ROOT}/Core/Src/Soundengine/Sequencer/sequencer.c ${PGEN_SOURCE} ${RHYTHM_SOURCE} ${LXR_ROOT}/Core/Src/Soundengine/MIDI/playTarget.c)  # E4.6  song page position, automation step; stage 1b F5 SEQ_RANDOM(); v0.8 Task 4 the generator's glue
 if(TARGET test_sequencer)
     target_include_directories(test_sequencer BEFORE PRIVATE stubs)
     target_include_directories(test_sequencer SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
@@ -304,7 +304,7 @@ endif()
 # and configuration, and an in-memory card in the test. For this target
 # currentFolder, savefileNames and mainParameters are pointers to arrays of their
 # size, which the test points into buffers with guard bytes after the arrays.
-seqc_add_test(test_presets   IDS presets pattern_block2 pattern_block3 user_templates EXTRA ${LXR_ROOT}/Core/Src/Preset/presetManager.c ${LXR_ROOT}/Core/Src/frontPanelParser.c)  # E4.7  project re-save, kit and project slot numbers; E4.8 NRPN 121
+seqc_add_test(test_presets   IDS presets pattern_block2 pattern_block3 user_templates EXTRA ${LXR_ROOT}/Core/Src/Preset/presetManager.c ${LXR_ROOT}/Core/Src/frontPanelParser.c ${LXR_ROOT}/Core/Src/Soundengine/MIDI/playTarget.c)  # E4.7  project re-save, kit and project slot numbers; E4.8 NRPN 121
 if(TARGET test_presets)
     target_include_directories(test_presets BEFORE PRIVATE stubs/presets stubs)
     target_include_directories(test_presets SYSTEM PRIVATE
@@ -470,7 +470,7 @@ endif()
 # modulationNode.c with the stand-in headers in stubs/. A node at destination 0,
 # PAR_NONE, has no parameter pointer, and fw 1.7 read its original value through
 # it at every CC 1.
-seqc_add_test(test_modnode   IDS modnode EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/modulationNode.c)  # stage 1b F1  nodes at PAR_NONE keep their value
+seqc_add_test(test_modnode   IDS modnode EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/modulationNode.c ${LXR_ROOT}/Core/Src/Soundengine/MIDI/playTarget.c)  # stage 1b F1  nodes at PAR_NONE keep their value
 if(TARGET test_modnode)
     target_include_directories(test_modnode BEFORE PRIVATE stubs)
     target_include_directories(test_modnode SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)

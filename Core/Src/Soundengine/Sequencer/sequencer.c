@@ -32,6 +32,7 @@
 #include "Soundengine/USB/usb_manager.h"
 #include "Soundengine/MIDI/MidiParser.h"
 #include "Soundengine/DSPAudio/automationNode.h"
+#include "Soundengine/MIDI/playTarget.h"	//LICHOMAT v0.14
 //#include "SomGenerator.h"
 #include "Soundengine/TriggerOut.h"
 #include "Soundengine/FxBus.h"
@@ -450,6 +451,12 @@ static void seq_sendMidi(MidiMsg msg)
 
 
 //------------------------------------------------------------------------------
+static uint8_t seq_mixLocks;	/**< LICHOMAT v0.14: a bit for each track with a step's value on the whole mix */
+static uint8_t seq_isMixTarget(uint16_t dest)
+{
+	return (dest == PAR_DJ_FILTER) || (playTarget_par(dest) != dest);
+}
+//------------------------------------------------------------------------------
 static void seq_parseAutomationNodes(uint8_t track, const Step* stepData)
 {
 	//set new destination
@@ -458,6 +465,22 @@ static void seq_parseAutomationNodes(uint8_t track, const Step* stepData)
 	//set new mod value
 	autoNode_updateValue(&seq_automationNodes[track][0], stepData->param1Val);
 	autoNode_updateValue(&seq_automationNodes[track][1], stepData->param2Val);
+	if(seq_isMixTarget(stepData->param1Nr) || seq_isMixTarget(stepData->param2Nr))
+		seq_mixLocks |= (uint8_t)(1u << track);
+}
+//------------------------------------------------------------------------------
+/** LICHOMAT v0.14: a step's value stays until its track plays again. On the whole mix (a PLAY knob, the DJ filter) it
+ * goes back to the knob's when that will not come: the track is muted, or the sequencer has stopped */
+static void seq_dropMixLocks(void)
+{
+	for(uint8_t track=0;track<NUM_TRACKS;track++)
+		if((seq_mixLocks & (1u << track)) && (!seq_running || (seq_mutedTracks & (1u << track))))
+		{
+			seq_mixLocks &= (uint8_t)~(1u << track);
+			for(uint8_t k=0;k<2;k++)
+				if(seq_isMixTarget(seq_automationNodes[track][k].destination))
+					autoNode_setDestination(&seq_automationNodes[track][k], NO_AUTOMATION);
+		}
 }
 //------------------------------------------------------------------------------
 /** LICHOMAT v0.5: a record's own p-locks, applied by vsched.c at the record's sample (S8) */
@@ -2586,6 +2609,8 @@ void seq_tick()
 	//again: the nested call must not touch the mailbox, the queues or the core
 	if(seq_inTick || !seq_coreReady)
 		return;
+	if(seq_mixLocks)
+		seq_dropMixLocks();
 	if(!seq_mailboxPosted && !seq_voiceOffPending && !seqp_syncWaiting() && !uart_midiWaiting() && !usb_midiWaiting()
 			&& seqc_idle(seqp_now()))
 		return;

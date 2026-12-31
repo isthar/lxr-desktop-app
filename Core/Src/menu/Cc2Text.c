@@ -13,6 +13,7 @@
  */ 
 #include "menu/CcNr2Text.h"
 #include "menu/menu.h"
+#include "Soundengine/MIDI/playTarget.h"	// LICHOMAT v0.14
 
 
 //-----------------------------------------------------------------
@@ -338,6 +339,12 @@ const ModTarg modTargets[] ={
 {TEXT_FX_P2,PAR_FX_P2},
 {TEXT_FX_P3,PAR_FX_P3},
 {TEXT_FX_P4,PAR_FX_P4},						//228
+// LICHOMAT v0.14: the PLAY knobs, after every voice's own (MOD_TARGET_PLAY)
+{TEXT_TGT_VOID,PLAY_TARGET_FIRST},
+{TEXT_TGT_COLOUR,PLAY_TARGET_FIRST + 1},
+{TEXT_TGT_SOUND,PLAY_TARGET_FIRST + 2},
+{TEXT_TGT_DUB,PLAY_TARGET_FIRST + 3},
+{TEXT_TGT_DJF,PAR_DJ_FILTER},
 
 };
 
@@ -368,7 +375,7 @@ const uint8_t modTargetGapMap[] = {
 
 //**AUTOM paramToModTarget definition
 // see menu.h for more info
-uint8_t paramToModTarget[END_OF_SOUND_PARAMETERS] ={};
+uint8_t paramToModTarget[END_OF_SOUND_PARAMETERS + PLAY_TARGETS] ={};
 
 // **LFOTARGFIX given an index into modTargets
 // will return an index into modTargetGapMap.
@@ -433,6 +440,27 @@ uint8_t getModTargetIdxFromGapIdx(uint8_t v, uint8_t gapidx)
 	// calc index into modTargets using input voice and calculated value above
 	return (uint8_t)(pgm_read_byte(&modTargetVoiceOffsets[v].start) + ctr);
 
+}
+
+//LICHOMAT v0.14
+_Static_assert(sizeof modTargets / sizeof modTargets[0] == MOD_TARGET_PLAY + PLAY_TARGETS + 1, "MOD_TARGET_PLAY");
+_Static_assert(sizeof paramToModTarget / sizeof paramToModTarget[0] == END_OF_SOUND_PARAMETERS + PLAY_TARGETS, "menu.h");
+
+uint8_t modTarget_limit(uint8_t voice, uint8_t value, int16_t way)
+{
+	const uint8_t start = modTargetVoiceOffsets[voice].start, end = modTargetVoiceOffsets[voice].end;
+	if(value < start)	//off comes before the voice's first
+		return (way < 0) ? 0 : start;
+	if(value <= end)
+		return value;
+	if(value < MOD_TARGET_PLAY)
+		return (way < 0) ? end : MOD_TARGET_PLAY;
+	return (value < getNumModTargets()) ? value : (uint8_t)(getNumModTargets() - 1);
+}
+
+uint8_t modTarget_onVoice(uint8_t target, uint8_t voice, uint8_t gapidx)
+{
+	return (target >= MOD_TARGET_PLAY) ? target : getModTargetIdxFromGapIdx(voice, gapidx);
 }
 
 //**AUTOM getNumModTargets() definition

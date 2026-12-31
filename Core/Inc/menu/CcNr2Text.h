@@ -39,4 +39,11 @@ uint8_t getModTargetIdxFromGapIdx(uint8_t v, uint8_t gapidx);
 // return an index into mod target gap array given an index into modTargets
 uint8_t getModTargetGapIndex(uint8_t modTargetIdx);
 
+// LICHOMAT v0.14: modTargets[] goes on after the voices' own with the PLAY knobs, for every voice
+#define MOD_TARGET_PLAY 229
+// what a turn (way < 0: down) that came to value stands on in voice's list (0-5): off, its own, the PLAY knobs
+uint8_t modTarget_limit(uint8_t voice, uint8_t value, int16_t way);
+// the target of an LFO that goes over to another voice: the same of that voice; a PLAY knob is nobody's
+uint8_t modTarget_onVoice(uint8_t target, uint8_t voice, uint8_t gapidx);
+
 #endif /* CCNR2TEXT_H_ */

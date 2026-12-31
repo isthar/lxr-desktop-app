@@ -25,6 +25,7 @@
 //#include <util/atomic.h>
 #include "Preset/PresetManager.h"
 #include "Soundengine/Sequencer/sequencer.h"
+#include "Soundengine/MIDI/playTarget.h"	//LICHOMAT v0.14
 //--
 
 static uint8_t frontParser_rxCnt=0;
@@ -48,10 +49,13 @@ void frontParser_parseNrpn(uint8_t value)
 {
 	uint16_t paramNr=frontParser_nrpnNr+128;
 
-	// LICHOMAT (E4.8): the active step indexes the 64 steps of a track. fw 1.7 took
-	// 0-127 from NRPN 121, and the step page then wrote the step's note and its
-	// automation past them (the next track, or past the step array).
-	if(paramNr == PAR_ACTIVE_STEP && value >= NUM_STEPS) return;
+	//LICHOMAT v0.14: NRPN 119-122 are voi, col, snd and dub; fw 1.7 wrote the menu's copies of the roll rate, the
+	//morph, the active step and its volume, and nothing followed them
+	if(playTarget_par(paramNr) != paramNr)
+	{
+		activeParameters[playTarget_par(paramNr)] = value;
+		return;
+	}
 
 	//LICHOMAT v0.4: not the kit block's parameters 302-308 (NRPN 174-180), which only the menu
 	//sets, checked, through atmo_setParam() (plan D34); NUM_PARAMS was END_OF_GLOBALS before v0.4
@@ -323,7 +327,7 @@ void frontPanel_parseData(uint8_t data)
 					uint8_t dst=(uint8_t)((frontParser_midiMsg.data1<<7) | frontParser_midiMsg.data2);
 					if(dst==0xFF)
 						dst=0;
-					activeParameters[PAR_P1_DEST] = paramToModTarget[dst];
+					activeParameters[PAR_P1_DEST] = (dst < sizeof paramToModTarget) ? paramToModTarget[dst] : 0;	//LICHOMAT v0.14: 251-254 are nothing
 					menu_repaintAll();
 				}
 				else if(frontParser_midiMsg.status == SET_P2_DEST)
@@ -332,7 +336,7 @@ void frontPanel_parseData(uint8_t data)
 					uint8_t dst=(uint8_t)((frontParser_midiMsg.data1<<7) | frontParser_midiMsg.data2);
 					if(dst==0xFF)
 						dst=0;
-					activeParameters[PAR_P2_DEST] = paramToModTarget[dst];
+					activeParameters[PAR_P2_DEST] = (dst < sizeof paramToModTarget) ? paramToModTarget[dst] : 0;
 					menu_repaintAll();
 				}
 				else if(frontParser_midiMsg.status == SET_P1_VAL)

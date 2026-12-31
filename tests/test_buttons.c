@@ -35,6 +35,7 @@
 #include "Preset/PresetManager.h"
 #include "Soundengine/FxBus.h"
 #include "Soundengine/globals.h"
+#include "Soundengine/MIDI/playTarget.h"
 #include "Soundengine/Sequencer/sequencer.h"
 
 //------------------------------------------------------------------------------
@@ -546,6 +547,89 @@ TEST(buttons_automation_step_in_range)
 	ASSERT_EQ(activeParameters[9], 99);
 	releaseShiftAndSelect(BUT_SELECT3);
 	ASSERT_EQ(activeParameters[9], 3);
+}
+
+/** a step's place k as the sequencer keeps it: a parameter below 128 one higher */
+static void lock(int track, int step, int k, uint8_t nr, uint8_t value)
+{
+	Step *s = &seq_patternSet.seq_subStepPattern[0][track][step];
+	*(k ? &s->param2Nr : &s->param1Nr) = nr;
+	*(k ? &s->param2Val : &s->param1Val) = value;
+}
+
+TEST(buttons_held_step_shows_what_its_own_track_locks)
+{
+	/* LICHOMAT v0.14: fw 1.7 looked at the kick's step on every track, and took 200 for 199 */
+	reset();
+	clearLocks();
+	for (int t = 2; t < NUM_TRACKS; t++)
+		for (int s = 0; s < NUM_STEPS; s++)
+			lock(t, s, 0, NO_AUTOMATION, 0), lock(t, s, 1, NO_AUTOMATION, 0);
+	press(BUT_SEQ1);
+	for (int p = 0; p < NUM_PARAMS; p++)
+		activeParameters[p] = 11;
+	menu_activeVoice = 3;
+	lock(0, 2, 0, 10, 99);				/* the kick's: 9 */
+	lock(3, 2, 0, 200, 88);				/* the snare's: 200, and voi */
+	lock(3, 2, 1, PLAY_TARGET_FIRST, 77);
+	holdShiftAndSelect(BUT_SELECT3);
+	for (int p = 0; p < NUM_PARAMS; p++)
+		ASSERT_EQ(activeParameters[p], p == 200 ? 88 : p == PAR_FX_VOID ? 77 : 11);
+	releaseShiftAndSelect(BUT_SELECT3);
+	for (int p = 0; p < NUM_PARAMS; p++)
+		ASSERT_EQ(activeParameters[p], 11);
+	/* both places with one parameter: the knob's own value comes back */
+	lock(3, 2, 1, 200, 55);
+	holdShiftAndSelect(BUT_SELECT3);
+	releaseShiftAndSelect(BUT_SELECT3);
+	ASSERT_EQ(activeParameters[200], 11);
+}
+
+/** a knob turns p to v while a step is held, as menu_parseKnobValue() does it */
+static int lockPlace;				/* seq_setActiveAutomationTrack() */
+void seq_setActiveAutomationTrack(uint8_t trackNr) { lockPlace = trackNr; }
+static int turnLocked(uint16_t p, uint8_t v)
+{
+	buttonHandler_lockParameter(p);
+	activeParameters[p] = v;
+	return lockPlace;
+}
+
+TEST(buttons_held_step_takes_two_parameters)
+{
+	reset();
+	clearLocks();
+	press(BUT_SEQ1);
+	for (int p = 0; p < NUM_PARAMS; p++)
+		activeParameters[p] = 11;
+	for (int round = 0; round < 3; round++) {	/* each held step begins anew */
+		holdShiftAndSelect(BUT_SELECT3);
+		ASSERT_EQ(turnLocked(30, 1), 0);
+		ASSERT_EQ(turnLocked(30, 2), 0);
+		ASSERT_EQ(turnLocked(140, 3), 1);
+		ASSERT_EQ(turnLocked(30, 4), 0);
+		/* a third takes the place of the first, and that knob is as it was; nothing is cleared elsewhere */
+		lock(0, 40, 0, 10, 99);
+		lock(1, 41, 1, 10, 98);
+		ASSERT_EQ(turnLocked(50, 5), 0);
+		ASSERT_EQ(activeParameters[30], 11);
+		ASSERT_EQ(turnLocked(60, 6), 1);
+		ASSERT_EQ(activeParameters[140], 11);
+		ASSERT_EQ(turnLocked(50, 7), 0);
+		ASSERT_EQ(seq_patternSet.seq_subStepPattern[0][0][40].param1Nr, 10);
+		ASSERT_EQ(seq_patternSet.seq_subStepPattern[0][1][41].param2Nr, 10);
+		releaseShiftAndSelect(BUT_SELECT3);
+		for (int p = 0; p < NUM_PARAMS; p++)
+			ASSERT_EQ(activeParameters[p], 11);
+	}
+	/* a step that has one keeps it, the next goes beside it */
+	lock(0, 2, 0, 31, 20);
+	holdShiftAndSelect(BUT_SELECT3);
+	ASSERT_EQ(turnLocked(50, 5), 1);
+	ASSERT_EQ(turnLocked(30, 6), 0);
+	releaseShiftAndSelect(BUT_SELECT3);
+	ASSERT_EQ(activeParameters[30], 11);
+	ASSERT_EQ(activeParameters[50], 11);
 }
 
 TEST(buttons_automation_step_past_63_is_not_armed)

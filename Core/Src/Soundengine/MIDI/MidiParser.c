@@ -1443,6 +1443,13 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 				fxBus.delay.delayType = value.itg;
 			break;
 
+			case PLAY_TARGET_FIRST - 128:	//LICHOMAT v0.14: voi, col, snd, dub
+			case PLAY_TARGET_FIRST - 127:
+			case PLAY_TARGET_FIRST - 126:
+			case PLAY_TARGET_FIRST - 125:
+				playTarget_apply(paramNr, value.itg);
+				break;
+
 			default:
 				break;
 		}
