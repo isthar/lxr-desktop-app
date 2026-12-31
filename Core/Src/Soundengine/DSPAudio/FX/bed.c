@@ -633,12 +633,12 @@ const bed_way_t *bed_look(float bars, float without, float at)
 	look.move += 0.2f * (bed_knob[BED_MOVE] * (1.f / 127.f) - look.move);
 	const float c = 2.f * look.colour, m = look.move;
 
-	/* most of a bar without a kick and it opens, over four; back, the kick presses it at once, and what has opened
-	 * goes over four more */
+	/* most of a bar without a kick and it opens, over four. The kick is back and takes half of that at once, and the
+	 * rest over two */
 	const uint8_t away = without > 0.8f;
 	const uint8_t back = !away && (look.free > 0.25f) && (look.was != 0);
 	look.was = away;
-	look.free = clamp01(look.free + (away ? 0.25f : -0.25f) * bars);
+	look.free = clamp01(fminf(look.free, back ? 0.5f : 1.f) + (away ? 0.25f : -0.25f) * bars);
 	const float open = smooth(look.free);
 
 	const uint32_t i = (c < 1.f) ? 0 : 1;
