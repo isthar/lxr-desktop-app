@@ -138,14 +138,15 @@ TEST(PF3_everything_full_stays_in_bounds)
 }
 
 /** a loop of a beat at 120 BPM: a kick of 50 Hz and a click of noise off the beat, 0.5 of full scale */
+static double kick = 0.5, click = 0.15;
 static void beat(int k)
 {
 	for(int i = 0; i < N; i++) {
 		const double t = fmod((double)k * N + i, 22070.0) / FS, off = t - 0.25;
 		rnd = rnd * 1664525u + 1013904223u;
-		double x = 0.5 * exp(-t * 9.0) * sin(2 * 3.14159265358979 * 50.0 * t);
+		double x = kick * exp(-t * 9.0) * sin(2 * 3.14159265358979 * 50.0 * t);
 		if(off >= 0)
-			x += 0.15 * exp(-off * 60.0) * ((double)(rnd >> 16) / 32768.0 - 1.0);
+			x += click * exp(-off * 60.0) * ((double)(rnd >> 16) / 32768.0 - 1.0);
 		a[2 * i] = a[2 * i + 1] = (int16_t)(32767.0 * x);
 		b[2 * i] = b[2 * i + 1] = 0;
 	}
@@ -304,6 +305,65 @@ TEST(PF8_the_echo_stays_under_the_mix)
 				e += (double)a[i] * a[i];
 	}
 	ASSERT_TRUE(sqrt(e / (499.0 * 2 * N)) > 300);
+}
+
+/** a knob that is opened for 0.4 s on a click and closed: what comes of it in the two seconds after, seen from then */
+static double thrown(void)
+{
+	double e = 0;
+	while(fabs(fmod((double)now * N, 22070.0) / FS - 0.245) > 0.001) {
+		beat(now++);
+		perfFx_process(a, b, N);
+	}
+	perfFx_set(PERFFX_DUB, 90);
+	for(int k = 0; k < 1650; k++) {
+		if(k == 276)
+			perfFx_set(PERFFX_DUB, 0);
+		beat(now++);
+		perfFx_process(a, b, N);
+		for(int i = 0; (k > 276) && (i < 2 * N); i++)
+			e += ((double)a[i] - a0[i]) * ((double)a[i] - a0[i]);
+	}
+	return e;
+}
+
+TEST(PF11_the_echo_goes_down_with_the_faders)
+{
+	/* LICHOMAT v0.14: levelled at its send, it stayed as loud as it was and stood over the groove */
+	double e[4];
+	static const double hats[4] = { 0.9, 0.6, 0.12, 0.03 };
+	kick = 0.05;
+	for(int i = 0; i < 4; i++) {
+		perfFx_drop();
+		perfFx_set(PERFFX_DUB, 40);
+		click = hats[i];
+		listen(12.0);
+		e[i] = addMs;
+	}
+	printf("0.9 against 0.6: %.1f dB, 0.12 against 0.03: %.1f dB\n", dB(e[0], e[1]), dB(e[2], e[3]));
+	ASSERT_TRUE(fabs(dB(e[0], e[1])) < 1.0);		/* one kit's as loud as another's */
+	ASSERT_NEAR(dB(e[2], e[3]), 12.0, 1.5);			/* and under that it goes with what it hears */
+	/* while it plays, in some seconds */
+	perfFx_drop();
+	perfFx_set(PERFFX_DUB, 40);
+	click = 0.6;
+	listen(12.0);
+	const double up = addMs;
+	click = 0.06;
+	listen(16.0);
+	printf("20 dB down: the echo %.1f dB\n", dB(up, addMs));
+	ASSERT_TRUE(dB(up, addMs) > 13.0);
+	/* a knob opened for one hit finds it there: the first is as loud as one after many */
+	click = 0.45;
+	perfFx_drop();
+	const double first = thrown();
+	perfFx_set(PERFFX_DUB, 1);
+	listen(12.0);
+	const double later = thrown();
+	printf("the first throw against a later one: %.1f dB\n", dB(first, later));
+	ASSERT_NEAR(dB(first, later), 0.0, 2.5);
+	kick = 0.5;
+	click = 0.15;
 }
 
 TEST(PF9_the_echo_stays_on_its_output)

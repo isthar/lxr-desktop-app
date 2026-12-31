@@ -53,7 +53,7 @@ static struct
 	/* what the echo hears */
 	uint8_t hearOn;
 	float hp1, hp2, hp3, hp4;
-	float env, sendEnv, sendGain;		/* the mix's peak; the echo's send and its leveller */
+	float env, sendEnv, sendRef, sendGain;	/* the mix's peak; the echo's send, now and over seconds, and its leveller */
 	float kick, kickMax, ref;		/* the bottom's peak, its loudest of the last seconds; the mix's mean square */
 
 	uint8_t echoOn, clear;			/* the parts of a cut line that still hold it */
@@ -789,6 +789,8 @@ static float pfx_hear(const float *mid, float *src, uint32_t n)
 	/* levelled: a quiet hat reaches the echo as loud as a stab, whatever the kit; silence is not raised */
 	s.sendEnv = fmaxf(srcPeak, s.sendEnv * 0.994f);
 	s.env = fmaxf(peak, s.env * 0.985f);
+	/* how loud what it hears is, the kick aside. As s.ref below, it holds when all of it is taken away */
+	s.sendRef += ((s.sendEnv > s.sendRef) ? 0.05f : (s.sendEnv > 0.1f * s.sendRef) ? 0.0006f : 0.00003f) * (s.sendEnv - s.sendRef);
 	/* the kick, from the bottom alone and against its own loudest: hats do not hold the loop down */
 	s.kick = fmaxf(low, s.kick * 0.96f);
 	s.kickMax = fmaxf(fmaxf(low, s.kickMax * 0.9998f), 0.02f);
@@ -910,7 +912,10 @@ static void pfx_echo(const float *in, float *wet, uint32_t n, float hit)
 
 	/* the repeats step back while the mix hits and swell up between the hits; the loop may grow by itself, but
 	 * it stays under the mix's loud moments (s.ref) */
-	const float step1 = 1.5f * (1.f - 0.5f * clamp01(1.2f * s.env));
+	/* v0.14: and it goes down with the faders. Levelled as its send is, it stayed where it was and brought the hats up
+	 * between the hits; the same number as in the send's leveller, so that a soft kit's echo follows it one to one */
+	const float level = fminf(1.f, (s.sendRef + 0.03f) * (1.f / 0.43f));
+	const float step1 = 1.5f * level * (1.f - 0.5f * clamp01(1.2f * s.env / level));
 	e2 *= 0.5f * n1 * step1 * step1;
 	s.echoMs += ((e2 > s.echoMs) ? 0.02f : 0.004f) * (e2 - s.echoMs);
 	const float most = 0.4f * s.ref + 1e-6f;
@@ -1130,7 +1135,7 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 			if(!s.hearOn)
 			{
 				s.hearOn = 1;
-				s.hp1 = s.hp2 = s.hp3 = s.hp4 = s.env = s.sendEnv = s.kick = s.kickMax = s.ref = 0.f;
+				s.hp1 = s.hp2 = s.hp3 = s.hp4 = s.env = s.sendEnv = s.sendRef = s.kick = s.kickMax = s.ref = 0.f;
 				s.sendGain = 1.f;
 			}
 			const float hit = pfx_hear(mid, src, frames);
