@@ -472,7 +472,9 @@ enum ParamEnums
 	// LICHOMAT v0.11: the rhythm page, menu only; its len, dst and rot are PAR_EUKLID_LENGTH..ROTATION
 	PAR_RHY_CLAVE,		/*332*/
 	PAR_RHY_SWING,
-	NUM_PARAMS	/*334*/
+	// LICHOMAT v0.13: what the void is made of (perfFx_void_t), menu only, not saved, as its knob
+	PAR_VOID_KIND,		/*334*/
+	NUM_PARAMS	/*335*/
 };
 
 extern uint8_t parameterOrder[END_OF_SOUND_PARAMETERS];

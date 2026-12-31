@@ -244,7 +244,7 @@ if(TARGET test_buttons)
 endif()
 
 # LICHOMAT v0.11: the way back to the defaults, perfHome.c as it is with the test's own clock and sequencer
-seqc_add_test(test_perfhome  IDS PH1 PH2 PH3 PH4 PH5 PH6 PH7 PH8 PH9 EXTRA ${LXR_ROOT}/Core/Src/perfHome.c)
+seqc_add_test(test_perfhome  IDS PH1 PH2 PH3 PH4 PH5 PH6 PH7 PH8 PH9 PH10 PH11 EXTRA ${LXR_ROOT}/Core/Src/perfHome.c)
 if(TARGET test_perfhome)
     target_include_directories(test_perfhome BEFORE PRIVATE stubs/buttons stubs)
     target_include_directories(test_perfhome SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)

@@ -348,4 +348,5 @@ static const struct { const char *name; uint16_t par; } render_params[] = {
 	{ "sct_gap", PAR_SCT_GAP },
 	{ "rhy_clave", PAR_RHY_CLAVE },
 	{ "rhy_swing", PAR_RHY_SWING },
+	{ "void_kind", PAR_VOID_KIND },
 };

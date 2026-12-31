@@ -4,7 +4,8 @@
  * LICHOMAT v0.11: the way back to the defaults (perfHome.c) with a clock and a sequencer of the
  * test's own. PH1 at once; PH2 the glide arrives on its line with every knob home and the tails
  * cut at the boundary; PH3 a knob in the hand stays there; PH4 pressed again; PH5 the landing;
- * PH6 stopped; PH7 to PH9 the landing called off, transport changes, pressed again late.
+ * PH6 stopped; PH7 to PH9 the landing called off, transport changes, pressed again late; PH10 what
+ * the display says; PH11 whether anything is away from home.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -42,6 +43,9 @@ void atmo_setParam(uint16_t paramNr, float v) { (void)paramNr; (void)v; }
 void menu_parseGlobalParam(uint16_t paramNr, uint8_t value) { (void)paramNr; (void)value; }
 void menu_repaint(void) {}
 void menu_repaintAll(void) {}
+static char said[17];		/* LICHOMAT v0.13: the last menu_say() */
+static int saidMs, says;
+void menu_say(const char *text, uint16_t ms) { snprintf(said, sizeof said, "%s", text); saidMs = ms; says++; }
 uint8_t menu_getActivePage(void) { return PERF_PAGE; }
 uint8_t seq_isRunning(void) { return (uint8_t)running; }
 void seq_landHold(void) { holds++; landStep = 0; }
@@ -316,6 +320,72 @@ TEST(PH9_pressed_again_when_it_is_about_to_land)
 	perfHome_morph();
 	ASSERT_EQ(landStep, 16u);
 	perfHome_now();
+}
+
+TEST(PH10_the_display_says_it)
+{
+	setUp(5);
+	perfHome_now();
+	ASSERT_EQ(strcmp(said, "home"), 0);
+	ASSERT_EQ(saidMs, 1000);
+	/* the glide counts the bars down, each once, and says home when it is there */
+	setUp(5);
+	perfHome_morph();
+	ASSERT_EQ(strcmp(said, "morph 4 bars"), 0);
+	says = 0;
+	for(uint32_t n = 6; n < 64; n++) {
+		static const char *const bars[4] = { "morph 4 bars", "morph 3 bars", "morph 2 bars", "morph 1 bar" };
+		step(NULL);
+		ASSERT_EQ(now, n);
+		ASSERT_EQ(strcmp(said, bars[n / 16]), 0);
+	}
+	ASSERT_EQ(says, 3);
+	step(NULL);
+	ASSERT_EQ(strcmp(said, "home"), 0);
+	ASSERT_EQ(says, 4);
+	/* pressed again: the bars left are fewer */
+	setUp(65);
+	perfHome_morph();
+	step(NULL);
+	perfHome_morph();
+	ASSERT_EQ(strcmp(said, "morph 1 bar"), 0);
+	perfHome_now();
+	/* the landing by hand */
+	setUp(5);
+	perfHome_hold();
+	ASSERT_EQ(strcmp(said, "land"), 0);
+	perfHome_release();
+	ASSERT_EQ(strcmp(said, "land on the 1"), 0);
+	while(now < 16)
+		step(NULL);
+	ASSERT_EQ(strcmp(said, "home"), 0);
+	/* stopped there are no bars to count */
+	setUp(5);
+	running = 0;
+	perfHome_morph();
+	ASSERT_EQ(strcmp(said, "morph"), 0);
+	perfHome_now();
+}
+
+TEST(PH11_away_from_home)
+{
+	setUp(5);
+	ASSERT_EQ(perfHome_away(), 1);
+	perfHome_now();
+	ASSERT_EQ(perfHome_away(), 0);
+	for(size_t k = 0; k < KNOBS; k++) {
+		activeParameters[knob[k].par] = (uint8_t)(knob[k].home + 1);
+		ASSERT_EQ(perfHome_away(), 1);
+		activeParameters[knob[k].par] = knob[k].home;
+	}
+	activeParameters[PAR_REV_FREEZE] = 1;
+	ASSERT_EQ(perfHome_away(), 1);
+	perfHome_now();
+	/* the void's kind is a setting: it is not away, and going home leaves it */
+	activeParameters[PAR_VOID_KIND] = 2;
+	ASSERT_EQ(perfHome_away(), 0);
+	perfHome_now();
+	ASSERT_EQ(activeParameters[PAR_VOID_KIND], 2);
 }
 
 TEST_MAIN()

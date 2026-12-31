@@ -302,6 +302,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_RHY_CLAVE, CAT_PATTERN, LONG_RHY_CLAVE},/*TEXT_RHY_CLAVE*/
 		{SHORT_RHY_HITS, CAT_PATTERN, LONG_RHY_HITS},/*TEXT_RHY_HITS*/
 		{SHORT_RHY_SWING, CAT_PATTERN, LONG_RHY_SWING},/*TEXT_RHY_SWING*/
+		{SHORT_VOID_KIND, CAT_FX, LONG_VOID_KIND},/*TEXT_VOID_KIND, LICHOMAT v0.13*/
 
 
 };
@@ -651,6 +652,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_SCT_GAP*/	DTYPE_0B127,
 		/*PAR_RHY_CLAVE*/	DTYPE_MENU | (MENU_CLAVE<<8),	// LICHOMAT v0.11
 		/*PAR_RHY_SWING*/	DTYPE_0B100,
+		/*PAR_VOID_KIND*/	DTYPE_MENU | (MENU_VOID_KIND<<8),	// LICHOMAT v0.13
 };
 
 
@@ -776,6 +778,17 @@ uint8_t menu_activePatternBank = 0;
 static uint8_t editModeActive = 0;			/**< when edit mode is active, only the currently active parameter is shown with full name*/
 static uint8_t lastEncoderButton = 0;		/**< stores the state of the encoder button so the edit mode is only switched once when the button is pressed*/
 static uint32_t menu_cpuPageTimer = 0;		/**< LICHOMAT: systick_ticks of the last CPU page repaint */
+/** LICHOMAT v0.13: the words on the PLAY screen (menu_say(), menu_help()); times in systick_ticks, 4 kHz */
+#define HELP_WAIT (400u * 4u)		/**< SHIFT held this long without another key */
+#define HELP_PAGE (2000u * 4u)		/**< then the ways back, and in turn the other four keys */
+enum { HELP_OFF, HELP_WAITS, HELP_BACK, HELP_MORE };
+static struct
+{
+	char text[17];
+	volatile uint8_t on, help;	/**< the text shows, HELP_*; menu_tick() paints from an interrupt */
+	uint8_t drawn;			/**< the last repaint wrote over the columns' gaps too */
+	uint32_t until, helpAt;		/**< the text goes, the help's next page comes */
+} menu_words;
 
 /** LICHOMAT: true while the read-only CPU meter sub-page of the global menu is shown */
 static uint8_t menu_isCpuPage(void)
@@ -1765,6 +1778,11 @@ void menu_repaintGeneric()
 					const char *n = claveLongNames[(curParmVal < claveNames[0][0]) ? curParmVal : 0];
 					memcpy(&editDisplayBuffer[1][0], n, strlen(n));
 				}
+				else if(menuId == MENU_VOID_KIND)	// LICHOMAT v0.13: the kind's long name
+				{
+					const char *n = voidKindLongNames[(curParmVal < voidKindNames[0][0]) ? curParmVal : 0];
+					memcpy(&editDisplayBuffer[1][0], n, strlen(n));
+				}
 				else if((menuId == MENU_GEN_UND) && (curParmVal == 1))	// LICHOMAT v0.8 (G13)
 				{
 					const char *n = (menu_getViewedPattern() == seq_activePattern) ? "push: undo" : "not playing";
@@ -2016,6 +2034,93 @@ static void menu_repaintCpuPage(void)
 }
 
 //-----------------------------------------------------------------
+/** LICHOMAT v0.13: the words show only where SHIFT + steps 1-8 are the PLAY screen's keys: there and
+ * on a voice page opened from it by a select button */
+static uint8_t menu_wordsShown(void)
+{
+	return (buttonHandler_getMode() == SELECT_MODE_PERF) && ((menu_activePage == PERF_PAGE) || (menu_activePage < 7))
+		&& (copyClear_showClearMenu != 1);
+}
+//-----------------------------------------------------------------
+/** LICHOMAT v0.13: over the page as it is painted: the help in both rows, or the text in the first */
+static void menu_paintWords(void)
+{
+	static const char help[2][2][17] = {
+		{ "5home   6land   ", "7morph  8undo   " },
+		{ "1void   2kick   ", "3freeze 4throw  " },
+	};
+	if(!menu_wordsShown())
+		return;
+	if(menu_words.help >= HELP_BACK)
+	{
+		memcpy(&editDisplayBuffer[0][0], help[menu_words.help - HELP_BACK][0], 16);
+		memcpy(&editDisplayBuffer[1][0], help[menu_words.help - HELP_BACK][1], 16);
+	}
+	else if(menu_words.on)
+	{
+		memset(&editDisplayBuffer[0][0], ' ', 16);
+		memcpy(&editDisplayBuffer[0][0], menu_words.text, strlen(menu_words.text));
+	}
+	else
+		return;
+	menu_words.drawn = 1;
+}
+//-----------------------------------------------------------------
+void menu_say(const char *text, uint16_t ms)
+{
+	if(!menu_wordsShown())
+		return;
+	menu_words.on = 0;	// not half of it, menu_tick() may paint in between
+	size_t n = 0;
+	for(; (n < sizeof menu_words.text - 1) && text[n]; n++)
+		menu_words.text[n] = text[n];
+	menu_words.text[n] = 0;
+	menu_words.until = systick_ticks + 4u * ms;
+	menu_words.on = 1;
+	menu_repaint();
+}
+//-----------------------------------------------------------------
+void menu_help(uint8_t on)
+{
+	const uint8_t shown = menu_words.help >= HELP_BACK;
+	menu_words.helpAt = systick_ticks + HELP_WAIT;
+	menu_words.help = on ? HELP_WAITS : HELP_OFF;
+	if(shown)
+		menu_repaint();
+}
+//-----------------------------------------------------------------
+void menu_quiet(void)
+{
+	const uint8_t shown = menu_words.on || (menu_words.help >= HELP_BACK);
+	menu_words.on = 0;
+	menu_words.help = HELP_OFF;
+	if(shown)
+		menu_repaint();
+}
+//-----------------------------------------------------------------
+void menu_wordsTick(void)
+{
+	const uint32_t now = systick_ticks;
+	if(menu_words.on && ((int32_t)(now - menu_words.until) >= 0))
+	{
+		menu_words.on = 0;
+		menu_repaint();
+	}
+	if((menu_words.help != HELP_OFF) && ((int32_t)(now - menu_words.helpAt) >= 0))
+	{
+		menu_words.help = (menu_words.help == HELP_BACK) ? HELP_MORE : HELP_BACK;
+		menu_words.helpAt = now + HELP_PAGE;
+		menu_repaint();
+	}
+}
+//-----------------------------------------------------------------
+void menu_nextVoidKind(void)
+{
+	activeParameters[PAR_VOID_KIND] = (uint8_t)((activeParameters[PAR_VOID_KIND] + 1) % PERFFX_VOID_KINDS);
+	menu_parseGlobalParam(PAR_VOID_KIND, activeParameters[PAR_VOID_KIND]);
+}
+
+//-----------------------------------------------------------------
 // repaint the screen
 void menu_repaint()
 {
@@ -2038,7 +2143,15 @@ void menu_repaint()
 		menu_repaintCpuPage();
 	}
 	else {
+		//LICHOMAT v0.13: the page writes its columns only, the words went over the gaps between them too
+		if(menu_words.drawn)
+		{
+			menu_words.drawn = 0;
+			memset(&editDisplayBuffer[0][0], ' ', 16);
+			memset(&editDisplayBuffer[1][0], ' ', 16);
+		}
 		menu_repaintGeneric();
+		menu_paintWords();
 	}
 
 	//now send the changes from the edit buffer to the display
@@ -2858,6 +2971,7 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_GEN_SHF: return 2 * PG_SHF_MAX + 1;
 	case MENU_CLAVE: return claveNames[0][0];	// LICHOMAT v0.11
 	case MENU_HITS: return NUM_STEPS + 1;
+	case MENU_VOID_KIND: return voidKindNames[0][0];	// LICHOMAT v0.13
 
 	default:
 		return 0;
@@ -3034,6 +3148,7 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 	case MENU_GEN_TYP: p = MENU_NAME(genTypeNames); break;	// LICHOMAT v0.8 (G2): past prp ---, as patternGen_checked()
 	case MENU_GEN_UND: p = MENU_NAME(genUndoNames); break;
 	case MENU_CLAVE: p = MENU_NAME(claveNames); break;	// LICHOMAT v0.11
+	case MENU_VOID_KIND: p = MENU_NAME(voidKindNames); break;	// LICHOMAT v0.13
 	case MENU_HITS:
 	case MENU_GEN_STY:
 	case MENU_GEN_DEN:
@@ -3163,6 +3278,7 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 	} else if(inc==0)
 		return; // nothing has changed. do nothing
 
+	menu_quiet();	// LICHOMAT v0.13
 	screensaver_touch();
 
 
@@ -3653,6 +3769,8 @@ void menu_switchPage(uint8_t pageNr)
 	}
 	*/
 
+	menu_quiet();	//LICHOMAT v0.13: another screen: its names, no words of the last one
+
 	//clear all sequencer buttons
 	led_clearSequencerLeds();
 
@@ -3976,6 +4094,15 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		break;
 	case PAR_FX_DIRT:
 		perfFx_set(PERFFX_DIRT, value);
+		break;
+	case PAR_VOID_KIND:	// LICHOMAT v0.13: its whole name over the row, three letters are few
+		perfFx_setVoidKind(value);
+		if(!editModeActive)	// there it is in the second row
+		{
+			char text[17] = "void: ";
+			strcpy(&text[6], voidKindLongNames[(value < voidKindNames[0][0]) ? value : 0]);
+			menu_say(text, 1000);
+		}
 		break;
 
 	case PAR_SCT_GHOST:	// LICHOMAT v0.11: the four scatter parts
@@ -4352,6 +4479,7 @@ uint8_t getMenuIndx(void)
 //-----------------------------------------------------------------
 uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 {
+	menu_quiet();	// LICHOMAT v0.13: the knobs' names and values come first
 	screensaver_touch();
 	if(menu_isCpuPage())
 		return 0; // LICHOMAT: the CPU page is read only, the pots do nothing there
