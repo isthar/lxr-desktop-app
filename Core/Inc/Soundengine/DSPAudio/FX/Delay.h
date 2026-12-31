@@ -41,7 +41,8 @@
 enum DelayTypesEnum
 {
 	DELAY_NORMAL,
-	DELAY_PINGPONG
+	DELAY_PINGPONG,
+	DELAY_LEFT_RIGHT	//LICHOMAT v0.14: v0.6-v0.13's ping-pong
 };
 
 typedef struct DelayStruct

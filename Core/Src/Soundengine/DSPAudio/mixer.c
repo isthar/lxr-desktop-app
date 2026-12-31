@@ -482,6 +482,8 @@ __attribute__((noinline)) static uint8_t mixer_silentVoices(void)
 //k of every block, 64 samples each, until the voice's next record.
 //- a phase split at phi: [0, phi) ends the step that began at phi in the block before, then the
 //  note's next step; skipped when a record at k <= phi cuts that step (the old note's tail);
+//  the LFOs that the voice restarts step there too (v0.14): in block steps they are up to 63 samples
+//  from the note, and one on its own filter made each hit another;
 //- a record split at k: up to k with the values the voice has, then its records and the LFOs it
 //  retriggers (S15), a control step, [k, 64), and the phase k;
 //- both when phi < k: [0, phi), a step, [phi, k), the split, [k, 64);
@@ -497,6 +499,7 @@ IN_ITCM_RAM static void mixer_voice(const uint8_t v, int16_t* sampleData, int16_
 	if(phi)
 	{
 		voices_render(v, sampleData, phi);
+		voices_redispatchLfos(v);
 		voices_control(v);
 		pos = phi;
 	}
@@ -526,6 +529,13 @@ IN_ITCM_RAM static void mixer_voice(const uint8_t v, int16_t* sampleData, int16_
 	}
 }
 //-----------------------------------------------------------------------
+//LICHOMAT v0.14: an LFO steps with the block, or with the notes of the voice that restarts it (mixer_voice())
+static void mixer_lfo(Lfo *l)
+{
+	if((l->retrigger == 0) || (l->retrigger > VOICES_COUNT) || !vsched_phase((uint8_t)(l->retrigger - 1u)))
+		lfo_dispatchNextValue(l);
+}
+//-----------------------------------------------------------------------
 IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 {
 
@@ -545,12 +555,12 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	modNode_reassignVeloMod();
 
 	//calc and dispatch LFO
-	lfo_dispatchNextValue(&voiceArray[0].lfo);
-	lfo_dispatchNextValue(&voiceArray[1].lfo);
-	lfo_dispatchNextValue(&voiceArray[2].lfo);
-	lfo_dispatchNextValue(&snareVoice.lfo);
-	lfo_dispatchNextValue(&cymbalVoice.lfo);
-	lfo_dispatchNextValue(&hatVoice.lfo);
+	mixer_lfo(&voiceArray[0].lfo);
+	mixer_lfo(&voiceArray[1].lfo);
+	mixer_lfo(&voiceArray[2].lfo);
+	mixer_lfo(&snareVoice.lfo);
+	mixer_lfo(&cymbalVoice.lfo);
+	mixer_lfo(&hatVoice.lfo);
 
 	//update filter frequencies, then calc async, in fw 1.7's order; LICHOMAT v0.5: a voice with a
 	//phase (S13) keeps its note's step until its phase

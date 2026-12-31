@@ -355,10 +355,10 @@ static void refStore(uint32_t at, int16_t itg)
 }
 static int16_t refMix(int16_t dry, int16_t wet, float dryWet) { return refSat(dry + refSat(f2i32_sat((wet - dry) * dryWet))); }
 
-/** fw 1.7's Delay_process() and Delay_processPingPong() (LICHOMAT E7.8), sample by sample, the crossfade too */
+/** fw 1.7's Delay_process() and Delay_processPingPong(), and type LR (E7.8, v0.14), sample by sample, the crossfade too */
 static void refDelay(Delay *d, const int16_t *in, int16_t *out, int channels, float dryWet)
 {
-	const int ping = d->delayType == DELAY_PINGPONG;
+	const int ping = d->delayType != DELAY_NORMAL, across = d->delayType == DELAY_LEFT_RIGHT && channels == 2;
 	const uint32_t mask = ping ? FX_BUFFER_SIZE >> 1 : FX_BUFFER_SIZE;
 	if (ping)
 	{
@@ -397,10 +397,10 @@ static void refDelay(Delay *d, const int16_t *in, int16_t *out, int channels, fl
 		if (ping)
 		{
 			wet[1] = (int16_t)calcOnePole(&d->tone2, wet[1]);
-			const int16_t left = channels == 2 ? refSat(((in[0] + in[1]) * 23170) >> 15) : in[0];
+			const int16_t left = across ? refSat(((in[0] + in[1]) * 23170) >> 15) : in[0];
 			refStore(mask + d->write, refSat(left + (int16_t)(wet[0] * d->feedback)));
 			const int16_t back = (int16_t)(wet[1] * d->feedback);
-			refStore(d->write, channels == 2 ? back : refSat(in[1] + back));
+			refStore(d->write, across ? back : refSat(in[1] + back));
 		}
 		else
 		{
@@ -416,11 +416,11 @@ static void refDelay(Delay *d, const int16_t *in, int16_t *out, int channels, fl
 
 TEST(voice_loops_delay)
 {
-	/* both types, stereo and mono, with the time, the feedback and the tone turned while it runs: settled
+	/* the three types, stereo and mono, with the time, the feedback and the tone turned while it runs: settled
 	 * blocks, whole crossfades, and blocks where one ends and a waiting time starts the next */
 	__attribute__((aligned(4))) int16_t in[2 * BLOCK], a[2 * BLOCK + 2], b[2 * BLOCK + 2];
 	rnd = 14;
-	for (int type = DELAY_NORMAL; type <= DELAY_PINGPONG; type++)
+	for (int type = DELAY_NORMAL; type <= DELAY_LEFT_RIGHT; type++)
 		for (int channels = 1; channels <= 2; channels++)
 		{
 			Delay da;
@@ -458,7 +458,7 @@ TEST(voice_loops_delay)
 				refDelay(&da, in, a, channels, dryWet);
 				memcpy(lineA, FX_BUFFER, sizeof lineA);
 				memcpy(FX_BUFFER, lineB, sizeof lineB);
-				if (type == DELAY_PINGPONG)
+				if (type != DELAY_NORMAL)
 					Delay_processPingPong(&db, in, b, b + 1, BLOCK, (uint8_t)channels, dryWet);
 				else
 					Delay_process(&db, in, b, b + 1, BLOCK, (uint8_t)channels, dryWet);

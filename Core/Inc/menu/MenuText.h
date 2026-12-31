@@ -246,9 +246,10 @@ const char reverbNames[][4] =
 //-----------------------------------------------------------------
 const char delayNames[][4] =
 {
-	{2},		//number of entries
+	{3},		//number of entries
 	{"Del"},
 	{"Pp"},
+	{"LR"},		// LICHOMAT v0.14: v0.6-v0.13's ping-pong
 
 };
 //-----------------------------------------------------------------

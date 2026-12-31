@@ -2105,6 +2105,29 @@ def V14_targets(t):
     no_copies_left()
 
 @case
+def V14_lfo_steps(t):
+    # v0.14: an LFO that a voice restarts steps with that voice's notes. fw 1.7 starts a note on the block
+    # and steps every LFO on the block, so a kick whose LFO moves its own filter is the same kick each
+    # time. v0.5 starts it on its sample and left the LFO on the block, up to 63 samples from it: each
+    # kick was another one, 8 dB under the kick itself. Now all are the same again, to the bit
+    for wave in (2, 3, 7):
+        script = ('0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 4, 7, 10, 13))
+                  + ''.join('600ms param %s\n' % p for p in ('retrigger_lfo1=1', 'wave_lfo1=%d' % wave, 'amount_lfo1=127',
+                            'freq_lfo1=70', 'target_lfo1=22', 'filter_freq_1=50', 'reso_1=90', 'velod1=60'))
+                  + '1000ms press start\n')
+        log = t.path('t%d.log' % wave)
+        ch, x = samples(t.render(t.seed(), ['--no-start', '--bpm', '141', '--seconds', '6', '--stereo', 'out1', '--trig-log', log,
+                                            '--events', t.script(script)])[1])
+        x = x[::ch]
+        at = [int(q[3]) * 64 + int(q[4]) for q in (l.split() for l in open(log)) if q[1] == '0']
+        first = next(k for k in range(2000, len(x)) if x[k])
+        hits = [x[first + a - at[0]:first + a - at[0] + 6000] for a in at if first + a - at[0] + 6000 < len(x)]
+        phases = set(a % 64 for a in at)
+        print('wave %d: %d kicks on %d places in a block, %d different' % (wave, len(hits), len(phases), len(set(h.tobytes() for h in hits))))
+        check(len(hits) > 10 and len(phases) > 6 and max(map(abs, hits[0])) > 2000, 'nothing to compare')
+        check(len(set(h.tobytes() for h in hits)) == 1, 'wave %d: the kicks differ' % wave)
+
+@case
 def V14_lists(t):
     # v0.14: the PLAY knobs in the lists of targets: after the voice's own, in capitals and without the
     # voice's digit; an LFO that goes over to another voice keeps one; a kit keeps it; two more rates for sync
@@ -2338,12 +2361,12 @@ def E410_long_names(t):
     check(rows['trgedit'][0] == 'SequencrTrig tmg' and rows['trgedit'][1] == ' ' * 13 + 'smp',
           'edit mode on trg: %r' % rows['trgedit'])
 
-def pp_levels(t, pan):
-    """one click of voice 1 at pan through the fx card's delay, type Pp on St1, synced to 1/8 at
+def pp_levels(t, pan, kind):
+    """one click of voice 1 at pan through the fx card's delay, type kind on St1, synced to 1/8 at
     120 BPM (D = 250 ms), out 1 alone: [(L, R, L and R together)] in dBFS of the dry hit (k = 0)
     and of echoes 1-3, each over 50 ms from 5 ms before onset + k x D"""
     args = ['--stereo', 'out1', '--bpm', '120', '--no-start', '--seconds', '1.2']
-    for p in ['fx_type=4', 'fx_delay_type=1', 'fx_delay_sync=5', 'fx_p3=127', 'pan1=%d' % pan, 'velod1=3',
+    for p in ['fx_type=4', 'fx_delay_type=%d' % kind, 'fx_delay_sync=5', 'fx_p3=127', 'pan1=%d' % pan, 'velod1=3',
               'modamnt1=0'] + ['vol%d=0' % v for v in range(2, 7)]:
         args += ['--param', p]
     _, wav, _ = t.render(os.path.join(t.root, 'emu', 'tests', 'cards', 'fx'),
@@ -2355,7 +2378,7 @@ def pp_levels(t, pan):
     for k in range(4):
         w = (on + k * 0.25 - 0.005, on + k * 0.25 + 0.045)
         out.append((dbfs(wav, (0,), *w), dbfs(wav, (1,), *w), dbfs(wav, (0, 1), *w)))
-    print('pan %d: %s' % (pan, '  '.join('%d: L %.2f R %.2f' % (k, x[0], x[1]) for k, x in enumerate(out))))
+    print('type %d pan %d: %s' % (kind, pan, '  '.join('%d: L %.2f R %.2f' % (k, x[0], x[1]) for k, x in enumerate(out))))
     return out
 
 @case
@@ -2379,23 +2402,27 @@ def E413_menu_names(t):
 
 @case
 def E78_pingpong(t):
-    # fw 1.7 fix E7.8: fw 1.7 wrote the send's L into one line and its R into the other, and the
-    # lines feed each other, so a centred send echoed equally on both sides. The left line now
-    # takes (L + R) / sqrt 2 and the right line only the feedback: the echoes alternate R, L, R
-    # at any pan, a centred send at fw 1.7's echo energy, a hard-left one 3 dB below it.
-    # fw 1.7, centred: echo 1 total 4.99 dB above the dry hit's, the same as hard left.
-    for pan in (64, 0):
-        x = pp_levels(t, pan)
+    # The ping-pong delay (E7.8). fw 1.7 writes the send's L into one line and its R into the other, and
+    # the lines feed each other, so the echoes of a send in the middle are equal on both sides: type Pp,
+    # as the kits are made (v0.14; v0.6-v0.13 played it as LR). Type LR: the left line takes
+    # (L + R) / sqrt 2 and the right line only the feedback: the echoes go R, L, R at any pan, one in the
+    # middle at fw 1.7's energy, a hard-left one 3 dB below it. fw 1.7, in the middle and hard left: echo
+    # 1 is 4.99 dB above the dry hit
+    for kind, pan in ((2, 64), (2, 0), (1, 64), (1, 0)):
+        x = pp_levels(t, pan, kind)
         if pan == 0:
             check(x[0][0] > -60 and x[0][0] - x[0][1] >= 20, 'pan 0: the dry hit is not on L: %r' % (x[0],))
         for k, side in ((1, 1), (2, 0), (3, 1)):
             on, off = x[k][side], x[k][1 - side]
-            check(on > -60 and on - off >= 20, 'pan %d: echo %d is not on %s alone: L %.2f, R %.2f dBFS'
-                  % (pan, k, 'LR'[side], x[k][0], x[k][1]))
-        want = 4.99 if pan == 64 else 4.99 - 3.01
+            if kind == 1 and pan == 64:
+                check(on > -60 and abs(on - off) < 0.2, 'Pp: echo %d of a hit in the middle: L %.2f, R %.2f dBFS' % (k, x[k][0], x[k][1]))
+            else:
+                check(on > -60 and on - off >= 20, 'type %d pan %d: echo %d is not on %s alone: L %.2f, R %.2f dBFS'
+                      % (kind, pan, k, 'LR'[side], x[k][0], x[k][1]))
+        want = 4.99 - 3.01 if (kind, pan) == (2, 0) else 4.99
         got = x[1][2] - x[0][2]
-        check(abs(got - want) <= 0.5, 'pan %d: echo 1 is %.2f dB over the dry hit, not %.2f +- 0.5'
-              % (pan, got, want))
+        check(abs(got - want) <= 0.5, 'type %d pan %d: echo 1 is %.2f dB over the dry hit, not %.2f +- 0.5'
+              % (kind, pan, got, want))
 
 def onsets(t, *args):
     """emu_onsets.py's exit code, spread and output"""
