@@ -36,7 +36,7 @@ pierwszy przycisk trybu, potem krok.
 | Generator wzorców | strona ścieżki, ekrany 5–7 (enkoder za `sav` albo SHIFT + drugi przycisk trybu, piąte do siódmego naciśnięcia) | `typ sty den lev` / `var not sed und` / `src shf` | 0.8 |
 | Cofnięcie ścieżki do ostatniego zapisu | ekran 6, enkoder na `und`, naciśnij, przekręć, naciśnij | `und` | 0.8 |
 | Velocity → głośność głosu | strona głosu, przycisk wyboru 3 (modulacja), ekran velocity: drugi dla głosów 1–4, pierwszy dla talerza i hihatów | `dst amt vol` | 1.7 |
-| Rotacja ścieżki | SHIFT + krok 1 (wcześniej), SHIFT + krok 2 (później) | – | 0.2 |
+| Rotacja ścieżki | tryb głosu, SHIFT + krok 1 (wcześniej), SHIFT + krok 2 (później) | – | 0.2 |
 | Zerowanie mikrotimingu ścieżki | SHIFT + COPY, enkoder na ostatni cel, naciśnięcie enkodera | `clear [micro]?` | 0.7 |
 | Strona kroku | pierwszy przycisk trybu, potem krok | `vel nte prb sld` | 1.7 (`sld` 0.3) |
 | Warunki trigów | strona kroku, `prb` za 100 (101–115) | `1:2` … `!Pr` | 0.2 |
@@ -48,7 +48,10 @@ pierwszy przycisk trybu, potem krok.
 | Wysyłka do delaya | ekran PLAY, gałka 2 | `ech` | 0.9 |
 | Scatter | ekran PLAY, gałki 3 i 4 | `sct scd` | 0.9 |
 | Rzut w delay | tryb wykonawczy, SHIFT + krok 4, trzymaj krok 4 | – | 0.9 |
-| Cofnij wszystko | tryb wykonawczy, SHIFT + krok 8 | – | 0.9 |
+| Cofnij wszystko | tryb wykonawczy, SHIFT + krok 8 | `undo` | 0.9 |
+| Pomoc: co robią kroki 1–8 z SHIFT | tryb wykonawczy, trzymaj sam SHIFT | `5home 6land` … | 0.13 |
+| Rodzaj przestrzeni `voi` | tryb wykonawczy, SHIFT + krok 1; też `vkd` za `srt` | `vkd` | 0.13 |
+| Stopa poza grą | tryb wykonawczy, SHIFT + krok 2, trzymaj krok 2 | `kick out` | 0.13 |
 | Rolle, także 1/32 i triole | tryb wykonawczy, trzymaj krok 1–7; tempo `rol` | `rol` | 0.3 (nowa lista) |
 | Tryb fill | tryb wykonawczy, trzymaj krok 8 | – | 0.3 |
 | Sceny mute | tryb wykonawczy: krok 9–16 przywołuje, COPY + krok 9–16 zapisuje | `scn` | 0.3 |
@@ -229,7 +232,7 @@ Który szablon na którą ścieżkę: [przepisy groove 0.6](groove-recipes-v0.6.
 
 ### Rotacja ścieżki (0.2)
 
-- SHIFT + krok 1 przesuwa wszystkie kroki wybranego głosu w pokazanym wzorcu o jeden krok wcześniej, SHIFT +
+- W trybie głosu SHIFT + krok 1 przesuwa wszystkie kroki wybranego głosu w pokazanym wzorcu o jeden krok wcześniej, SHIFT +
   krok 2 o jeden później. Z krokiem idzie wszystko: nuta, velocity, `prb` albo warunek, p-locki, shift i
   ratchet. Rotacja działa w długości ścieżki: krok z końca wraca na początek. Kroki za długością zostają.
 
@@ -427,7 +430,41 @@ Który szablon na którą ścieżkę: [przepisy groove 0.6](groove-recipes-v0.6.
 - Uwaga: przy shuffle od ok. 95 roll `32` gubi drugie uderzenie nieparzystych kroków. Fill, sceny i slide nie
   mają MIDI CC.
 
-### Granie na żywo: ekran PLAY, scatter, rzut, cofnij (0.9)
+### Granie na żywo: ekran PLAY, scatter, rzut, cofnij (0.9, klawisze 0.13)
+
+Klawisze ekranu PLAY (drugi przycisk trybu). Trzymaj SHIFT i naciśnij krok:
+
+| Krok | Co robi | Co pokazuje ekran | Od |
+|---|---|---|---|
+| 1 | następny rodzaj przestrzeni `voi`: `room`, `screech`, `metal`, `roar` | `void: screech` | 0.13 |
+| 2, trzymaj | stopa milknie; po puszczeniu wraca na jedynce | `kick out`, potem `kick on the 1` | 0.13 |
+| 3 | freeze pogłosu, włącz i wyłącz | `freeze on`, `freeze off` | 0.4 |
+| 4, trzymaj | rzut w echo | `throw` | 0.9 |
+| 5 | **do domu:** wszystkie gałki PLAY i freeze od razu na zero, kroki zostają | `home` | 0.11 |
+| 6, trzymaj | lądowanie: stopa znika, werbel się zagęszcza; po puszczeniu wszystko wraca na jedynce | `land`, potem `land on the 1` | 0.11 |
+| 7 | **morf:** gałki same wracają do domu i lądują na początku frazy; drugi raz: na najbliższym takcie | `morph 4 bars` … `morph 1 bar`, `home` | 0.11 |
+| 8 | **cofnij wszystko:** kroki wracają do ostatniego zapisu, gałki do domu | `undo` | 0.9 |
+
+- **Podpowiedź (0.13):** przy trzymanym SHIFT świecą diody kroków 1–8. Diody 5 i 7 mrugają, gdy jest z czego
+  wracać (któraś gałka PLAY poza domem albo freeze), 3 mruga przy włączonym freeze, a 2, 4 i 6, dopóki są
+  trzymane. Po 0,4 s bez innego ruchu ekran pokazuje `5home 6land` / `7morph 8undo`, po dwóch sekundach
+  `1void 2kick` / `3freeze 4throw` i dalej na zmianę. Znika po puszczeniu SHIFT, a gałka, enkoder albo krok
+  od razu oddaje ekran nazwom i wartościom.
+- Napis po naciśnięciu stoi w górnej linii około sekundy, wartości gałek widać cały czas pod nim. Morf odlicza
+  takty aż do lądowania. Ruch gałki przywraca nazwy od razu.
+- **Stopa poza grą (0.13):** SHIFT + krok 2 i trzymaj krok 2. Głos 1 milknie od następnej szesnastki, cała
+  reszta, scatter i efekty idą dalej, a wybrzmiewająca stopa nie jest ucinana. Po puszczeniu stopa wraca
+  dokładnie na najbliższej jedynce, nigdy w środku taktu, więc puść chwilę przed jedynką. Krótkie naciśnięcie
+  to cisza do najbliższej jedynki, a w ostatniej szesnastce taktu cisza przez cały następny takt. SHIFT można
+  puścić wcześniej. Wyciszenie głosu 1 (mute) i sceny się nie zmieniają, nagrywanie i tryb piosenki idą dalej, a STOP
+  kończy ciszę. Rolka stopy trzymana ręką (krok 1) gra mimo to, jak na wyciszonej ścieżce. We wzorcu, który
+  nie ma pełnych taktów, jedynką jest też jego początek.
+- **Rodzaj przestrzeni `vkd` (0.13):** SHIFT + krok 1 albo trzeci ekran PLAY, enkoder w prawo za `srt`. `rom`
+  (`room`) ciemny pokój, `scr` (`screech`) skrzek, `met` (`metal`) metal, `roa` (`roar`) ryk; w trybie edycji
+  dolna linia pokazuje pełną nazwę. Nie zapisuje się nigdzie, jak same gałki PLAY: po włączeniu `room`. Do domu,
+  morf i cofnięcie go nie zmieniają.
+- Od 0.12 pierwszy ekran PLAY to `djf dub voi drt`, drugi `gst rol tri gap`, trzeci `bpm rrt wrp mrp`; opis
+  `ech`, `sct` i `scd` poniżej dotyczy 0.9.
 
 - **Ekran PLAY:** drugi przycisk trybu. Gałki 1–4: `djf` filtr DJ (opis w „Efektach”), `ech` wysyłka do
   delaya, `sct` rodzaj scatter, `scd` jego głębokość. Te cztery wartości się nie zapisują; po włączeniu
@@ -459,7 +496,7 @@ Który szablon na którą ścieżkę: [przepisy groove 0.6](groove-recipes-v0.6.
   ścieżki naraz). Do tego `djf` 64 (płasko), `scd` `off` i freeze wyłączony. Wyciszenia, sceny, `ech`,
   ustawienia ścieżek (`tmp`, `tpl`, `vtp` …) i kit zostają. Krok 8 bez SHIFT to dalej fill.
 - Uwaga: cofnięcie wraca do ostatniego zapisu, więc zapisz wzorzec, zanim zaczniesz na nim mieszać. Rotacja
-  (SHIFT + krok 1 i 2), generator i ręczne zmiany kroków cofają się razem.
+  (tryb głosu, SHIFT + krok 1 i 2), generator i ręczne zmiany kroków cofają się razem.
 
 ## Efekty
 
@@ -477,8 +514,8 @@ Który szablon na którą ścieżkę: [przepisy groove 0.6](groove-recipes-v0.6.
 
 ### Freeze (0.4)
 
-- SHIFT + krok 3 w trybie wykonawczym; przy trzymanym SHIFT dioda kroku 3 pokazuje stan. Także `frz` na
-  podstronie pogłosu i NRPN 99 (0 wyłącza, 1–127 włącza).
+- SHIFT + krok 3 w trybie wykonawczym; przy trzymanym SHIFT dioda kroku 3 mruga, gdy freeze jest włączony (od
+  0.13, wcześniej świeciła). Także `frz` na podstronie pogłosu i NRPN 99 (0 wyłącza, 1–127 włącza).
 - Ogon trzyma się bez końca, z wolnym ruchem, i traci ok. 0,3 dB na minutę. Nowe uderzenia nie wchodzą do
   zamrożonego ogona, słychać je na sucho. Wyłączenie wraca do `dec`, `ton` i `mod`.
 - To kontrolka na żywo: wczytanie kitu i morph jej nie zmieniają, a kit zapisuje się z `frz` `off`.
@@ -592,7 +629,7 @@ Przepisy na kity: [pogłos, freeze, rumble i delay](kit-recipes-v0.4.md),
 - **Ustawienia globalne** (`glo.cfg`, dalej 30 bajtów): `trg`, `rqn` i `scn`, w bajtach, których 1.7 nie
   czyta. Zapis przez stronę zapisu, typ global, jak w 1.7.
 - **Nie zapisuje się:** bieżące wyciszenia, freeze (kit zawsze z `frz` `off`), `djf` (kit zawsze z 64), strona
-  CPU, ustawienia generatora (0.8): nigdzie, zapisują się kroki, które wpisał. `ech`, `sct` i `scd` (0.9). Ustawienia ścieżki, `mic` i szablony są edycją wzorca: zmiana wzorca bez zapisu je odrzuca.
+  CPU, ustawienia generatora (0.8): nigdzie, zapisują się kroki, które wpisał. `ech`, `sct` i `scd` (0.9), gałki ekranu PLAY i `vkd` (0.13). Ustawienia ścieżki, `mic` i szablony są edycją wzorca: zmiana wzorca bez zapisu je odrzuca.
 - Pliki z 1.7 grają w 0.7 jak w 1.7: `x1`, humanize i `dly` 0, `mic` równe `shf` z pliku, `tpl` `off` z `amt`
   100, `vtp` `off` z `vdp` 100, pogłos wyłączony, `trg` `smp`, `rqn` `off`. Pliki z v0.2–v0.6 grają jak tam;
   projekt bez `USERTPL.LCH` ma puste własne szablony.

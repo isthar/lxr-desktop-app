@@ -98,6 +98,18 @@ Na scenie, drugi przycisk trybu (ekran PLAY `djf ech sct scd`):
 - Reszta jak dotąd: rolle (trzymaj krok 1–7), fill (krok 8), sceny (krok 9–16), freeze (SHIFT + krok 3).
   Drugie naciśnięcie przycisku trybu pokazuje `bpm rol mrp srt`.
 
+Od 0.13, na ekranie PLAY:
+
+- **Nie pamiętasz klawisza?** Przytrzymaj sam SHIFT: diody kroków 1–8 świecą, a po chwili ekran mówi, co robią
+  (`5home 6land` / `7morph 8undo`, potem `1void 2kick` / `3freeze 4throw`). Mrugające 5 i 7 znaczą, że jest z
+  czego wracać.
+- **Powrót na cztery sposoby:** SHIFT + krok 5 od razu (`home`), 7 płynnie na początek frazy (ekran odlicza
+  takty: `morph 2 bars`), 6 trzymany to lądowanie bez stopy, 8 cofa też kroki do ostatniego zapisu (`undo`).
+- **Stopa na chwilę poza grą:** SHIFT + krok 2 i trzymaj krok 2. Puść chwilę przed jedynką: stopa wraca dokładnie
+  na niej.
+- **Inna przestrzeń:** `voi` w górę i SHIFT + krok 1 kilka razy: `room`, `screech`, `metal`, `roar`. To samo na
+  gałce: trzeci ekran PLAY, enkoder w prawo za `srt`, `vkd`.
+
 ## Co inaczej niż w fw 1.7
 
 | Obszar | fw 1.7 | LICHOMAT | Od | Gdzie na LXR |
@@ -113,7 +125,7 @@ Na scenie, drugi przycisk trybu (ekran PLAY `djf ech sct scd`):
 | Zerowanie mikrotimingu | brak | `clear [micro]?` zeruje `shf` i `mic` całej ścieżki | 0.7 | SHIFT + COPY, enkoder, `clear [micro]?` |
 | Generator wzorców | brak | `typ sty den lev var not sed und src shf`: ghosty, ghost kicki, perkusja, rzadkie uderzenia, przeniesienie rytmu | 0.8 | strona ścieżki, ekrany 5–7 |
 | Warunki trigów | `prb` do 100 | `prb` 101–115: `1:2 … 4:4 Fil !Fl 1st !1s Pre !Pr` | 0.2 | strona kroku, `prb` |
-| Rotacja ścieżki | brak | kroki całej ścieżki o jeden wcześniej albo później | 0.2 | SHIFT + krok 1 albo 2 |
+| Rotacja ścieżki | brak | kroki całej ścieżki o jeden wcześniej albo później | 0.2 | tryb głosu, SHIFT + krok 1 albo 2 |
 | Slide | brak | `sld` na Drum 1–3 jak w 303, czas `slt` | 0.3 | strona kroku `sld`; `slt` przycisk wyboru 1, drugi ekran |
 | Rolle | stara lista temp | nowa lista 11 temp, także 1/32 i triole (`rol`); rolle idą po krokach ścieżki | 0.3 | tryb wykonawczy, trzymaj krok 1–7 |
 | Fill | brak | trzymaj krok 8: kroki `Fil` grają, `!Fl` milkną | 0.3 | tryb wykonawczy, krok 8 |
@@ -122,6 +134,9 @@ Na scenie, drugi przycisk trybu (ekran PLAY `djf ech sct scd`):
 | Scatter | brak | `sct` `rep rev hlf dbl gat rnd` (wielkie litery ze stopą), `scd` 1–4; głowica biegnie dalej pod spodem | 0.9 | ekran PLAY, gałki 3–4 |
 | Rzut w delay | brak | wysyłka na 127, dopóki trzymasz krok 4 | 0.9 | tryb wykonawczy, SHIFT + krok 4 |
 | Cofnij wszystko | brak | wszystkie ścieżki do ostatniego zapisu, filtr płasko, scatter i freeze off | 0.9 | tryb wykonawczy, SHIFT + krok 8 |
+| Pomoc na ekranie | brak | trzymany SHIFT zapala diody kroków 1–8, a ekran mówi, co robią | 0.13 | tryb wykonawczy, SHIFT |
+| Stopa poza grą | brak | stopa milknie, dopóki trzymasz krok 2, i wraca na jedynce | 0.13 | tryb wykonawczy, SHIFT + krok 2 |
+| Rodzaj przestrzeni | brak | `vkd`: `room`, `screech`, `metal`, `roar` dla `voi` | 0.13 | tryb wykonawczy, SHIFT + krok 1; `vkd` za `srt` |
 | Pogłos | brak | `lvl siz dec ton pre mod`; w połowie częstotliwości próbkowania | 0.4 | SHIFT + krok 15 drugi raz |
 | Freeze | brak | ogon trzyma się bez końca; kontrolka na żywo, nie zapisuje się w kicie | 0.4 | tryb wykonawczy, SHIFT + krok 3; `frz` |
 | Ducking pogłosu (rumble) | brak | `dck ddp`: wybrany głos przycisza pogłos | 0.4 | SHIFT + krok 15 trzeci raz |
