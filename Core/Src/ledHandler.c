@@ -24,7 +24,7 @@
 #define LED_PULSE_TIME_MS 50		/**<time a pulsed LED stays on in [ms]*/
 #define LED_PULSE_TIME ((uint16_t)(LED_PULSE_TIME_MS*4))
 
-#define NUM_OF_BLINKABLE_LEDS 4
+#define NUM_OF_BLINKABLE_LEDS 8	//LICHOMAT v0.13: SHIFT's keys on the PLAY screen, a waiting mute scene and COPY; 8 at most
 #define LED_BLINK_TIME_MS 250
 #define LED_BLINK_TIME ((uint16_t)(LED_BLINK_TIME_MS*4))
 
@@ -259,6 +259,21 @@ void led_setValue(uint8_t val, uint8_t ledNr)
 	}
 	
 	return;
+}
+//-----------------------------------------------
+uint8_t led_isOn(uint8_t ledNr)
+{
+	return (led_originalLedState[ledNr/8] >> (ledNr&0x7)) & 1;
+}
+//-----------------------------------------------
+uint8_t led_isBlinking(uint8_t ledNr)
+{
+	for(int i=0;i<NUM_OF_BLINKABLE_LEDS;i++)
+	{
+		if((led_blinkingLeds & (1<<i)) && (led_blinkLedNumber[i] == ledNr))
+			return 1;
+	}
+	return 0;
 }
 //-----------------------------------------------
 void led_setValueTemp(uint8_t val, uint8_t ledNr)

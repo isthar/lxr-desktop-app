@@ -103,6 +103,7 @@ enum
 	RFW_MENU_GEN_SHF = 50,
 	RFW_MENU_CLAVE = 51,	/* LICHOMAT v0.11 */
 	RFW_MENU_HITS = 52,
+	RFW_MENU_VOID_KIND = 53,	/* LICHOMAT v0.13 */
 };
 
 extern const char transientNames[][4], outputNames[][7], outputNamesFx[][7], filterTypes[][8],
@@ -112,7 +113,7 @@ extern const char transientNames[][4], outputNames[][7], outputNamesFx[][7], fil
 	ratioNames[][4], delayNames[][4], reverbNames[][4], patModeNames[][4], stepFlamNames[][4],
 	stepShiftNames[][4], trackTempoNames[][4], sceneQuantNames[][4], duckSrcNames[][4], delaySyncNames[][4],
 	trigTimingNames[][4], trackTplNames[][4], trackVtpNames[][4], tplSaveNames[][4], genTypeNames[][4], genUndoNames[][4],
-	claveNames[][4];
+	claveNames[][4], voidKindNames[][4];
 extern uint8_t menu_numSamples;		/* menu.c: the samples on the card, after the waveforms */
 
 /* menu.c getMaxEntriesForMenu() (static there; M20 hashes the original) */
@@ -172,6 +173,7 @@ static uint8_t rfw_menuEntries(uint8_t menuId)
 	case RFW_MENU_GEN_SHF:		return 2 * PG_SHF_MAX + 1;
 	case RFW_MENU_CLAVE:		return claveNames[0][0];	/* LICHOMAT v0.11 */
 	case RFW_MENU_HITS:			return NUM_STEPS + 1;
+	case RFW_MENU_VOID_KIND:	return voidKindNames[0][0];	/* LICHOMAT v0.13 */
 	default:					return 0;
 	}
 }

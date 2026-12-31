@@ -177,6 +177,7 @@ seqc_add_test(test_conditions IDS TC1 TC2 TC3 STRICT_CORE seq_core_strict)    # 
 seqc_add_test(test_perform IDS RL1 RL2 SL1 STRICT_CORE seq_core_strict)    # v0.3 P1 rolls, P2 slide
 seqc_add_test(test_scatter IDS SC1 SC2 SC3 SC4 SC5 SC6 SC7 SC8 SC9 SC10 SC11 SC12 SC13 SC14 SC15 SC16 SC17 SC18 SC19 SC20 SC21 SC22 SC23 SC24 STRICT_CORE seq_core_strict)    # v0.11 scatter as four parts, the landing; v0.12 its rules
 seqc_add_test(test_spread IDS SP1 SP2 SP3 STRICT_CORE seq_core_strict)    # v0.13 the early parts of a 16th later, the pattern read in place
+seqc_add_test(test_kickout IDS KO1 KO2 KO3 KO4 KO5 KO6 KO7 KO8 KO9 STRICT_CORE seq_core_strict)    # v0.13 the kick out by hand
 seqc_add_test(test_slide IDS GL1)    # v0.3 P3 glide
 seqc_add_test(test_itemtime  IDS seqc_itemtime STRICT_CORE seq_core_strict)    # v0.5 Task 2 seqc_itemTime()
 seqc_add_test(test_micro     IDS micro_offsets templates micro_choke record_place EXTRA queue_equiv.c STRICT_CORE seq_core_strict)    # v0.6 Task 3 microtiming, templates (Task 7: record_place)
@@ -251,7 +252,7 @@ if(TARGET test_buttons)
 endif()
 
 # LICHOMAT v0.11: the way back to the defaults, perfHome.c as it is with the test's own clock and sequencer
-seqc_add_test(test_perfhome  IDS PH1 PH2 PH3 PH4 PH5 PH6 PH7 PH8 PH9 EXTRA ${LXR_ROOT}/Core/Src/perfHome.c)
+seqc_add_test(test_perfhome  IDS PH1 PH2 PH3 PH4 PH5 PH6 PH7 PH8 PH9 PH10 PH11 EXTRA ${LXR_ROOT}/Core/Src/perfHome.c)
 if(TARGET test_perfhome)
     target_include_directories(test_perfhome BEFORE PRIVATE stubs/buttons stubs)
     target_include_directories(test_perfhome SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)

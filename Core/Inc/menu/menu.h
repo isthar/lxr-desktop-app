@@ -283,6 +283,7 @@ enum NamesEnum
 	TEXT_GEN_TYP, TEXT_GEN_STY, TEXT_GEN_DEN, TEXT_GEN_LEV, TEXT_GEN_VAR, TEXT_GEN_NOT, TEXT_GEN_SED, TEXT_GEN_UND, TEXT_GEN_SRC, TEXT_GEN_SHF,	// LICHOMAT v0.8
 	TEXT_FX_DUB, TEXT_SCT_GHOST, TEXT_SCT_ROLL, TEXT_FX_WARP, TEXT_FX_VOID, TEXT_FX_DIRT, TEXT_SCT_TRI, TEXT_SCT_GAP,	// LICHOMAT v0.9
 	TEXT_RHY_CLAVE, TEXT_RHY_HITS, TEXT_RHY_SWING,	// LICHOMAT v0.11
+	TEXT_VOID_KIND,	// LICHOMAT v0.13
 
 
 	NUM_NAMES
@@ -414,7 +415,8 @@ enum shortNamesEnum
 	SHORT_TRACK_VTP, SHORT_TRACK_VDP, SHORT_TPL_SAVE,	// LICHOMAT v0.7
 	SHORT_GEN_TYP, SHORT_GEN_STY, SHORT_GEN_DEN, SHORT_GEN_LEV, SHORT_GEN_VAR, SHORT_GEN_NOT, SHORT_GEN_SED, SHORT_GEN_UND, SHORT_GEN_SRC, SHORT_GEN_SHF,	// LICHOMAT v0.8
 	SHORT_FX_DUB, SHORT_SCT_GHOST, SHORT_SCT_ROLL, SHORT_FX_WARP, SHORT_FX_VOID, SHORT_FX_DIRT, SHORT_SCT_TRI, SHORT_SCT_GAP,	// LICHOMAT v0.9
-	SHORT_RHY_CLAVE, SHORT_RHY_HITS, SHORT_RHY_SWING	// LICHOMAT v0.11
+	SHORT_RHY_CLAVE, SHORT_RHY_HITS, SHORT_RHY_SWING,	// LICHOMAT v0.11
+	SHORT_VOID_KIND	// LICHOMAT v0.13
 
 	
 };
@@ -565,7 +567,8 @@ enum longNamesEnum
 	LONG_TRACK_VTP, LONG_TRACK_VDP, LONG_TPL_SAVE,	// LICHOMAT v0.7
 	LONG_GEN_TYP, LONG_GEN_STY, LONG_GEN_DEN, LONG_GEN_LEV, LONG_GEN_VAR, LONG_GEN_NOT, LONG_GEN_SED, LONG_GEN_UND, LONG_GEN_SRC, LONG_GEN_SHF,	// LICHOMAT v0.8
 	LONG_FX_DUB, LONG_SCT_GHOST, LONG_SCT_ROLL, LONG_FX_WARP, LONG_FX_VOID, LONG_FX_DIRT, LONG_SCT_TRI, LONG_SCT_GAP,	// LICHOMAT v0.9
-	LONG_RHY_CLAVE, LONG_RHY_HITS, LONG_RHY_SWING	// LICHOMAT v0.11
+	LONG_RHY_CLAVE, LONG_RHY_HITS, LONG_RHY_SWING,	// LICHOMAT v0.11
+	LONG_VOID_KIND	// LICHOMAT v0.13
 	
 };
 
@@ -706,6 +709,18 @@ void menu_repaintAll();
 //-----------------------------------------------------------------
 //repaint the screen. show all changes*/
 void menu_repaint();
+//-----------------------------------------------------------------
+/** LICHOMAT v0.13: words on the PLAY screen, all from the main loop. menu_say(): text (16 characters
+ * at most) over the names for ms, the values stay in view under it; a knob, the encoder or a button
+ * gives the names back. menu_help(1), SHIFT is down: if nothing else is touched for 0.4 s its keys take
+ * both rows, until menu_help(0). menu_quiet(): a hand is on something, both go. Elsewhere none shows */
+void menu_say(const char *text, uint16_t ms);
+void menu_help(uint8_t on);
+void menu_quiet(void);
+/** their time; every main loop (buttonHandler_tick()) */
+void menu_wordsTick(void);
+/** the next kind of the void, with its name on the display */
+void menu_nextVoidKind(void);
 //-----------------------------------------------------------------
 //For nonblocking display refreshs
 void menu_tick();

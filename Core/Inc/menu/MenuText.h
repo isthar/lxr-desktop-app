@@ -69,6 +69,7 @@
 #define MENU_GEN_SHF		50
 #define MENU_CLAVE		51	// LICHOMAT v0.11: the rhythm page
 #define MENU_HITS		52
+#define MENU_VOID_KIND	53	// LICHOMAT v0.13
 
 //-----------------------------------------------------------------
 // Shared texts. Reduce mem usage by pooling common text
@@ -205,6 +206,16 @@ const char claveLongNames[][12] =
 	{"your own"}, {"four floor"}, {"offbeat"}, {"backbeat"}, {"off 16ths"}, {"gallop"}, {"rolling"},
 	{"3 over 4"}, {"tresillo"}, {"cinquillo"}, {"son 3-2"}, {"son 2-3"}, {"rumba 3-2"}, {"rumba 2-3"},
 	{"bossa"}, {"shiko"}, {"soukous"}, {"gahu"}, {"samba"}, {"dembow"}, {"hard groove"},
+};
+// LICHOMAT v0.13: what the void is made of (PAR_VOID_KIND), in the order of perfFx_void_t
+const char voidKindNames[][4] =
+{
+	{4},		//number of entries
+	{"rom"}, {"scr"}, {"met"}, {"roa"},
+};
+const char voidKindLongNames[][8] =
+{
+	{"room"}, {"screech"}, {"metal"}, {"roar"},
 };
 const char genUndoNames[][4] =
 {
@@ -614,6 +625,7 @@ const char shortNames[][4]  =
 	{"typ"}, {"sty"}, {"den"}, {"lev"}, {"var"}, {"not"}, {"sed"}, {"und"}, {"src"}, {"shf"},	// LICHOMAT v0.8
 	{"dub"}, {"gst"}, {"rol"}, {"wrp"}, {"voi"}, {"drt"}, {"tri"}, {"gap"},	// LICHOMAT v0.9
 	{"clv"}, {"dst"}, {"swg"},	// LICHOMAT v0.11
+	{"vkd"},	// LICHOMAT v0.13
 
 };
 //-----------------------------------------------------------------
@@ -755,6 +767,7 @@ const char longNames[][16] =
 	{"Gen type"}, {"Style"}, {"Density"}, {"Ghost dB"}, {"Variant"}, {"Note ofs"}, {"Seed"}, {"Undo"}, {"Source"}, {"Copy shf"},	// LICHOMAT v0.8
 	{"Dub echo"}, {"Ghosts"}, {"Roll in"}, {"Warp"}, {"Void"}, {"Dirt"}, {"3 over 4"}, {"Gaps"},	// LICHOMAT v0.9
 	{"Clave"}, {"Hits"}, {"Swing"},	// LICHOMAT v0.11
+	{"VoidKind"},	// LICHOMAT v0.13
 };
 
 

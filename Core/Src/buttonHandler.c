@@ -72,8 +72,8 @@ static void buttonHandler_showTrack(void)
 //LICHOMAT v0.9: SHIFT + step 4 in the performance mode throws into the delay while step 4 is held (plan v0.9 S3)
 static uint8_t buttonHandler_throwHeld = 0;
 static uint8_t buttonHandler_landHeld = 0;	//LICHOMAT v0.11: SHIFT + step 6
-//LICHOMAT v0.4: step 3 is held with its roll on, which SHIFT's release shows on its LED (v0.4 review, plan D37)
-static uint8_t buttonHandler_step3Rolls = 0;
+static uint8_t buttonHandler_kickHeld = 0;	//LICHOMAT v0.13: SHIFT + step 2, the kick out
+static uint8_t buttonHandler_shiftLeds = 0;	//LICHOMAT v0.13: the LEDs of steps 1-8 show SHIFT's keys
 //LICHOMAT v0.3: the step LED of a recalled mute scene that waits, and the applied scenes seen (plan D17)
 static uint8_t buttonHandler_sceneLed = 0;
 static uint8_t buttonHandler_sceneSerial = 0;
@@ -331,10 +331,54 @@ static void buttonHandler_setTimeraction(uint8_t buttonNr) {
 
 
 //--------------------------------------------------------
+/** LICHOMAT v0.13: while SHIFT is held in the performance mode the LEDs of steps 1-8 are lit, since each
+ * does something there; one blinks while its key is held, the freeze's while it is on, and the ways
+ * home, 5 and 7, while a knob is away from home. From every tick, so that a knob, a released step or a
+ * bar change that clears the LEDs is followed at once */
+static void buttonHandler_showShiftLeds(void)
+{
+	if((buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF) || !buttonHandler_getShift())
+		return;
+	const uint8_t blink = (uint8_t)((buttonHandler_kickHeld << 1) | ((activeParameters[PAR_REV_FREEZE] != 0) << 2)
+			| (buttonHandler_throwHeld << 3) | (buttonHandler_landHeld << 5)
+			| (perfHome_away() ? ((1 << 4) | (1 << 6)) : 0));
+	buttonHandler_shiftLeds = 1;
+	for(uint8_t i=0;i<8;i++)
+	{
+		const uint8_t ledNr = led_idx2StepLed(i);
+		const uint8_t on = (blink >> i) & 1;
+		if(!led_isOn(ledNr)) led_setValue(1, ledNr);
+		if(led_isBlinking(ledNr) != on)
+		{
+			led_setBlinkLed(ledNr, on);
+			if(on) led_setValueTemp(1, ledNr);	//lit until the blink's next turn: it began dark, and stayed so without a clock from outside
+		}
+	}
+}
+/** and back: lit are the steps that are held. A mode that has painted its own keeps them */
+static void buttonHandler_shiftLedsOff(void)
+{
+	if(!buttonHandler_shiftLeds)
+		return;
+	buttonHandler_shiftLeds = 0;
+	if(buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF)
+		return;
+	const uint8_t held = (uint8_t)((buttonHandler_stepRolls & 0x7F) | (buttonHandler_fillHeld << 7)
+			| (buttonHandler_kickHeld << 1) | (buttonHandler_throwHeld << 3) | (buttonHandler_landHeld << 5));
+	for(uint8_t i=0;i<8;i++)
+	{
+		const uint8_t ledNr = led_idx2StepLed(i);
+		if(led_isBlinking(ledNr)) led_setBlinkLed(ledNr, 0);
+		led_setValue((held >> i) & 1, ledNr);
+	}
+}
+//--------------------------------------------------------
 //periodically called handler for timed actions
 //-> hold a step button for a long time to select/rec automation
 void buttonHandler_tick() {
 	perfHome_tick();	//LICHOMAT v0.11
+	menu_wordsTick();	//LICHOMAT v0.13
+	buttonHandler_showShiftLeds();
 	if ((systick_ticks > buttonHandler_buttonTimer)) {
 		if (buttonHandler_buttonTimerStepNr >= 0) //!=NO_STEP_SELECTED)
 		{
@@ -880,6 +924,7 @@ static void buttonHandler_performUndo(void)
 {
 	seq_undoAll();
 	perfHome_now();
+	menu_say("undo", 1000);	//LICHOMAT v0.13
 	led_updateSeqLeds();
 }
 //--------------------------------------------------------
@@ -909,15 +954,30 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 		case SEQ_DRUM1:
 			//LICHOMAT v0.2: SHIFT + step 1 moves the selected track's steps one step earlier
 			//LICHOMAT v0.11: not while playing on the PLAY screen, where a slip would wreck the groove unseen
+			//LICHOMAT v0.13: there it steps through the void's kinds
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+			{
+				menu_nextVoidKind();
 				break;
+			}
 			seq_rotateTrack(menu_getActiveVoice(), menu_getViewedPattern(), -1);
 			buttonHandler_showTrack();
 			break;
 		case SEQ_DRUM2:
 			//LICHOMAT v0.2: SHIFT + step 2 one step later (both within the track length)
+			//LICHOMAT v0.13: held on the PLAY screen: the kick is out, and back on the one after the release
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+			{
+				if(seq_isRunning())
+				{
+					buttonHandler_kickHeld = 1;
+					seq_kickOut(1);
+					menu_say("kick out", 1000);
+				}
+				else
+					menu_say("not playing", 1000);
 				break;
+			}
 			seq_rotateTrack(menu_getActiveVoice(), menu_getViewedPattern(), 1);
 			buttonHandler_showTrack();
 			break;
@@ -926,7 +986,7 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			{
 				//LICHOMAT v0.4: SHIFT + step 3 toggles the reverb's freeze (plan D37)
 				atmo_toggleFreeze();
-				led_setValue(activeParameters[PAR_REV_FREEZE] != 0, ledNr);
+				menu_say(activeParameters[PAR_REV_FREEZE] ? "freeze on" : "freeze off", 1000);
 			}
 			break;
 		case SEQ_SNARE:
@@ -936,6 +996,7 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 				buttonHandler_throwHeld = 1;
 				perfFx_throw(1);
 				led_setValue(1, ledNr);
+				menu_say("throw", 1000);
 			}
 			break;
 		case SEQ_CLP:
@@ -1350,8 +1411,6 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 				buttonHandler_stepRolls |= stepBit;
 				//turn button led on
 				led_setValue(1, ledNr);
-				if(seqButtonPressed == SEQ_DRUM3)
-					buttonHandler_step3Rolls = 1;	//LICHOMAT v0.4: for SHIFT's release (plan D37)
 			} else if (seqButtonPressed == 7) {
 				//LICHOMAT v0.3: step 8 held = fill mode (plan D16)
 				buttonHandler_fillHeld = 1;
@@ -1436,9 +1495,16 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 		frontPanel_sendData(SEQ_CC, SEQ_ROLL_ON_OFF, (seqButtonPressed & 0xf));
 	buttonHandler_stepRolls &= (uint16_t)~stepBit;
 
-	//LICHOMAT v0.4: step 3 is up, in any mode: its roll ends below (plan D37)
-	if(seqButtonPressed == SEQ_DRUM3)
-		buttonHandler_step3Rolls = 0;
+	//LICHOMAT v0.13: the release of step 2 brings the kick back on the one, whatever is held now
+	if((seqButtonPressed == SEQ_DRUM2) && buttonHandler_kickHeld)
+	{
+		buttonHandler_kickHeld = 0;
+		seq_kickOut(0);
+		if(seq_isRunning())
+			menu_say("kick on the 1", 1000);
+		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+			led_setValue(0, ledNr);
+	}
 
 	//LICHOMAT v0.9: the release of step 4 ends the throw whatever is held now (plan v0.9 S3)
 	if((seqButtonPressed == SEQ_SNARE) && buttonHandler_throwHeld)
@@ -1485,8 +1551,8 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 			if (seqButtonPressed < 7) {
 				//turn roll off
 				frontPanel_sendData(SEQ_CC, SEQ_ROLL_ON_OFF, (seqButtonPressed & 0xf));
-				//turn button led off; LICHOMAT v0.4: step 3's shows the freeze while SHIFT is held (plan D37)
-				led_setValue((seqButtonPressed == SEQ_DRUM3) ? (activeParameters[PAR_REV_FREEZE] != 0) : 0, ledNr);
+				//turn button led off; LICHOMAT v0.13: SHIFT's keys come back with the next tick
+				led_setValue(0, ledNr);
 			}
 			break;
 
@@ -1780,6 +1846,13 @@ static void buttonHandler_voiceButtonPressed(uint8_t voiceNr)
 void buttonHandler_buttonPressed(uint8_t buttonNr) {
 
 	screensaver_touch();
+	//LICHOMAT v0.13: another key takes SHIFT's help off the display; its LEDs go before the key may open
+	//another page, and are back with the next tick if it has not
+	if(buttonNr != BUT_SHIFT)
+	{
+		menu_help(0);
+		buttonHandler_shiftLedsOff();
+	}
 
 
 	//------------------------------------------------------
@@ -2040,8 +2113,7 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 
 					break;
 				case SELECT_MODE_PERF:
-					//LICHOMAT v0.4: step 3's LED shows the freeze while SHIFT is held (plan D37)
-					led_setValue(activeParameters[PAR_REV_FREEZE] != 0, LED_STEP3);
+					menu_help(1);	//LICHOMAT v0.13: held on, what steps 1-8 do; the tick lights their LEDs
 					break;
 				case SELECT_MODE_PAT_GEN:
 
@@ -2355,6 +2427,8 @@ void buttonHandler_buttonReleased(uint8_t buttonNr) {
 			copyClear_Mode = MODE_NONE;
 		}
 		led_setValue(0, LED_SHIFT);
+		menu_help(0);	//LICHOMAT v0.13
+		buttonHandler_shiftLedsOff();
 
 		switch(buttonHandler_stateMemory.selectButtonMode) {
 
@@ -2374,8 +2448,6 @@ void buttonHandler_buttonReleased(uint8_t buttonNr) {
 			menu_switchPage(PERFORMANCE_PAGE);
 			led_initPerformanceLeds();
 			*/
-			//LICHOMAT v0.4: back to the roll's LED: on while step 3 is held with its roll, else off (plan D37)
-			led_setValue(buttonHandler_step3Rolls, LED_STEP3);
 			return;
 		case SELECT_MODE_PAT_GEN:
 			/*

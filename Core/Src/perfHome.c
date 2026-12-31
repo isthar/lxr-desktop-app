@@ -24,6 +24,7 @@
 #define TICKS_A_MS 4u			/* systick_ticks run at 4 kHz */
 #define STOPPED (2000u * TICKS_A_MS)	/* the glide's time without a sequencer */
 #define REPAINT (60u * TICKS_A_MS)
+#define SAY 1000u		/* ms a word stays on the display */
 #define FLAT 64			/* the DJ filter's middle */
 #define HP_WAIT 90		/* its high-pass at 150 Hz: the bass comes back on the one, not before */
 
@@ -44,6 +45,7 @@ static struct
 	volatile uint8_t landed;	/* the sequencer reached the landing: the main loop's turn */
 	volatile uint8_t cut;		/* the tails go at the landing */
 	uint8_t seen;			/* the landings counted so far */
+	uint8_t bars;			/* v0.13: the bars to the landing that the display shows, 0: none yet */
 	uint8_t start[KNOBS], last[KNOBS];
 	uint16_t hand;			/* a bit per knob the hand has taken over */
 	uint32_t to;			/* the landing's 16th; stopped: 0 */
@@ -77,7 +79,23 @@ static void ph_home(uint16_t hand)
 		atmo_toggleFreeze();
 	ph.moving = PH_IDLE;
 	ph.cut = 0;
+	menu_say("home", SAY);
 	menu_repaintAll();
+}
+
+/* the countdown: the bars left, the one that plays included. Each stays until the next takes its
+ * place, but a hand on a knob has the names back until then */
+static void ph_sayBars(void)
+{
+	const uint32_t bars = (ph.to - ph.step + BAR - 1u) / BAR;
+	if((bars == ph.bars) || (bars == 0) || (bars > 9))
+		return;
+	ph.bars = (uint8_t)bars;
+	char text[] = "morph 0 bars";
+	text[6] = (char)('0' + bars);
+	if(bars == 1)
+		text[11] = 0;
+	menu_say(text, 60000);
 }
 
 void perfHome_now(void)
@@ -120,11 +138,15 @@ void perfHome_boundary(uint32_t absStep, uint8_t landings)
 void perfHome_hold(void)
 {
 	if(!seq_isRunning())
+	{	/* v0.13: there is nothing to land in */
+		menu_say("not playing", SAY);
 		return;
+	}
 	ph.moving = PH_IDLE;
 	ph.cut = 0;
 	ph.held = 1;
 	seq_landHold();
+	menu_say("land", SAY);
 }
 
 void perfHome_release(void)
@@ -143,6 +165,7 @@ void perfHome_release(void)
 	ph.to = seq_nextLine(BAR, 4);
 	ph.moving = PH_LANDING;
 	seq_landAt(ph.to, 4);
+	menu_say("land on the 1", SAY);
 }
 
 /* the longest way a knob has to go, 0..127 */
@@ -167,7 +190,11 @@ void perfHome_morph(void)
 		return;
 	const uint8_t again = (ph.moving == PH_GLIDE) && (ph.to != 0);
 	if(again && seq_isRunning() && (seq_nextLine(BAR, 4) >= ph.to))
-		return;			/* it lands there or sooner */
+	{	/* it lands there or sooner; v0.13: the count once more, a hand may have taken it away */
+		ph.bars = 0;
+		ph_sayBars();
+		return;
+	}
 	const uint8_t far = ph_distance();
 	if(!again)
 		ph.hand = 0;
@@ -184,9 +211,15 @@ void perfHome_morph(void)
 		ph.to = 0;
 	ph.cut = (ph.hand == 0);
 	ph.moving = PH_GLIDE;
+	ph.bars = 0;
+	if(ph.to != 0)
+		ph_sayBars();
+	else
+		menu_say("morph", 60000);
 }
 
 uint8_t perfHome_moving(void) { return ph.moving; }
+uint8_t perfHome_away(void) { return (ph_distance() != 0) || (activeParameters[PAR_REV_FREEZE] != 0); }
 
 void perfHome_tick(void)
 {
@@ -212,6 +245,7 @@ void perfHome_tick(void)
 		}
 		if(ph.moving == PH_LANDING)
 			return;
+		ph_sayBars();
 		way = (place - ph.from) / ((float)ph.to - ph.from);
 	}
 	else

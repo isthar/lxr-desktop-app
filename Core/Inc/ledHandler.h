@@ -39,6 +39,10 @@ void led_setValue(uint8_t val, uint8_t ledNr);
 void led_setValueTemp(uint8_t val, uint8_t ledNr);
 
 //void led_getValue(uint8_t ledNr);
+/** LICHOMAT v0.13: the LED as led_setValue() left it, whatever the chase light, a pulse or a blink makes
+ * of it now; and whether it blinks */
+uint8_t led_isOn(uint8_t ledNr);
+uint8_t led_isBlinking(uint8_t ledNr);
 
 void led_clearAll();
 
