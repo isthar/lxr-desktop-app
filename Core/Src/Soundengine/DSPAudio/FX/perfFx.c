@@ -94,7 +94,7 @@ static struct
 	uint8_t gone;				/* there has been no kick for more than a beat */
 	float free;				/* how long there has been none, 1 is four bars */
 	float mean, now, hold;			/* the room's mean square in the groove, and what it is now; how far it is held */
-	float cl, cr, bh, lp[6], hp[4];		/* the top's corner, left and right; the low cut */
+	float cl, cr, bh, lp[6], hp[6];		/* the top's corner, left and right; the low cuts */
 	int16_t last[2], out[N_MAX];		/* the return at half the rate, L and R in turn; before it, the sounds beside it */
 } v = { .norm = 1.f, .open = 0.5f, .held = 1.f };
 
@@ -314,8 +314,8 @@ void perfFx_drop(void)
 #define VOID_CUT_HZ 60.f			/* and of what comes out: the bottom is the kick's */
 #define VOID_MOST 0.35f				/* the space against the mix, in power, before it is held back */
 #define VOID_PAST 0.5f				/* what is past the room as loud as what is in it */
-#define VOID_WIDE 1.3f				/* how wide what lies over the floor is, and the floor: records are narrow there */
-#define VOID_NARROW 0.35f
+#define VOID_WIDE 1.65f				/* how wide it is, whatever its colour, and from where on: records have the */
+#define VOID_WIDE_HZ 350.f			/* background in the middle at the bottom, and wider than it is loud from 1 kHz on */
 #define VOID_KEEP 0.9f				/* how far it is held over a change of kit */
 #define VOID_LATE 5.f				/* bars: over a change of kit the room holds the old one for three, and lets it go over two */
 
@@ -591,10 +591,10 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 	const float beat = cut ? over * pfx_dB(v.gate.down[1] + v.gate.back[1]) : over;
 	const float layer[3] = { cut ? low * pfx_dB(v.gate.down[0] + v.gate.back[0]) : low, beat * v.top, beat * v.air };
 	const float df = 0.35f * (layer[0] - v.layer[0]) * each, dt = 0.35f * (layer[1] - v.layer[1]) * each, da = 0.35f * (layer[2] - v.layer[2]) * each;
-	const float cf = onePole(BED_SPLIT, FS_HALF), cl = v.cl, cr = v.cr, b = v.bh;
+	const float cf = onePole(BED_SPLIT, FS_HALF), cl = v.cl, cr = v.cr, b = v.bh, bs = 1.f - onePole(VOID_WIDE_HZ, FS_HALF);
 	float ms = 0.f, gain = v.gain, floor = v.layer[0], top = v.layer[1], high = v.layer[2];
 	float l0 = v.lp[0], l1 = v.lp[1], r0 = v.lp[2], r1 = v.lp[3], fm = v.lp[4], fs = v.lp[5];
-	float h0 = v.hp[0], h1 = v.hp[1], h2 = v.hp[2], h3 = v.hp[3];
+	float h0 = v.hp[0], h1 = v.hp[1], h2 = v.hp[2], h3 = v.hp[3], h4 = v.hp[4], h5 = v.hp[5];
 	for(uint32_t i = 0; i + 1 < frames; i += 2)
 	{
 		/* the reverb runs at half the rate: its odd samples are the real ones */
@@ -602,15 +602,16 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 		floor += df;
 		top += dt;
 		high += da;
-		const float m = 0.5f * (wetL[i + 1] + wetR[i + 1]), s = 0.5f * (wetL[i + 1] - wetR[i + 1]);
+		const float m = 0.5f * (wetL[i + 1] + wetR[i + 1]);
+		const float s = 0.5f * VOID_WIDE * lowCut(&h5, bs, lowCut(&h4, bs, wetL[i + 1] - wetR[i + 1]));
 		fm += cf * (m - fm);
 		fs += cf * (s - fs);
-		const float am = m - fm, as = VOID_WIDE * (s - fs), al = am + as, ar = am - as, side = VOID_NARROW * fs;
+		const float am = m - fm, as = s - fs, al = am + as, ar = am - as;
 		l0 += cl * (al - l0);
 		r0 += cr * (ar - r0);
 		l1 += cl * (l0 - l1);
 		r1 += cr * (r0 - r1);
-		const float yl = floor * (fm + side) + top * l1 + high * (al - l0), yr = floor * (fm - side) + top * r1 + high * (ar - r0);
+		const float yl = floor * (fm + fs) + top * l1 + high * (al - l0), yr = floor * (fm - fs) + top * r1 + high * (ar - r0);
 		const float xl = lowCut(&h1, b, lowCut(&h0, b, yl)), xr = lowCut(&h3, b, lowCut(&h2, b, yr));
 		ms += xl * xl;
 		ms += xr * xr;
@@ -623,7 +624,7 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 	v.layer[1] = top;
 	v.layer[2] = high;
 	v.lp[0] = l0; v.lp[1] = l1; v.lp[2] = r0; v.lp[3] = r1; v.lp[4] = fm; v.lp[5] = fs;
-	v.hp[0] = h0; v.hp[1] = h1; v.hp[2] = h2; v.hp[3] = h3;
+	v.hp[0] = h0; v.hp[1] = h1; v.hp[2] = h2; v.hp[3] = h3; v.hp[4] = h4; v.hp[5] = h5;
 	v.got = 1;
 
 	/* The room is not to die. What it has in the groove is its measure; when it falls 5 dB under that, because the kick
