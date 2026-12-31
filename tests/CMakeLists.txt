@@ -371,7 +371,7 @@ if(TARGET test_fxsync)
     target_compile_definitions(test_fxsync PRIVATE _DEFAULT_SOURCE)	# M_PI, as test_atmo
 endif()
 # LICHOMAT v0.10: the macro effects of the PLAY screen; v0.12: GU, the guard, with a stand-in for the CPU meter
-seqc_add_test(test_perffx    IDS PF1 PF2 PF3 PF4 PF5 PF6 PF7 PF8 PF9 PF10 GU1 GU2 GU3 GU4 GU5 GU6 GU7 GU8 GU9 GU10 GU11 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c)
+seqc_add_test(test_perffx    IDS PF1 PF2 PF3 PF4 PF5 PF6 PF7 PF8 PF9 PF10 GU1 GU2 GU3 GU4 GU5 GU6 GU7 GU8 GU9 GU10 GU11 GU12 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c)
 if(TARGET test_perffx)
     target_include_directories(test_perffx BEFORE PRIVATE stubs)
     target_include_directories(test_perffx SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)

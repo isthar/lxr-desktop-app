@@ -194,6 +194,7 @@ static float glide(float now, float to)
 static const uint8_t g_order[PERFFX_KNOBS] = { PERFFX_VOID, PERFFX_WARP, PERFFX_DIRT, PERFFX_DUB };
 static const uint8_t g_least[PERFFX_KNOBS] = { 4, 3, 4, 4 };	/* no measurement makes an effect cheaper than this */
 #define G_MOST 25u				/* nor dearer: a spike while it faded is not its cost, and would keep it away for good */
+#define G_KIND 2u				/* LICHOMAT v0.13: what the void's dearest kind costs more than the room, rounded up */
 static struct
 {
 	uint32_t late;				/* the meter's count at the last look */
@@ -202,6 +203,7 @@ static struct
 	uint16_t sum;
 	uint8_t taken, went;			/* a bit each; the one that went last, whose cost is measured */
 	uint8_t came;				/* the one that came back last, + 1 */
+	uint8_t plain;				/* the void went as the room, so another kind may cost more than was measured */
 	uint8_t twice[PERFFX_KNOBS];		/* how often its wait was doubled */
 	uint16_t before;			/* the loads of the blocks it faded in */
 	uint8_t cost[PERFFX_KNOBS];
@@ -281,6 +283,8 @@ static void pfx_guard(void)
 			g.gate[e] = 1.f - 1.f / G_FADE;
 			g.before = 0;
 			g.went = e;
+			if(e == PERFFX_VOID)
+				g.plain = vk.kind == PERFFX_VOID_ROOM;
 			g.hold = G_FADE + 1u + G_WINDOW;
 			break;
 		}
@@ -294,7 +298,8 @@ static void pfx_guard(void)
 	for(uint8_t i = 0; i < PERFFX_KNOBS; i++)
 		if(g.taken & (1u << g_order[i]))
 			e = g_order[i];
-	if((float)(mean + g.cost[e]) >= G_ROOM)
+	const uint8_t other = (e == PERFFX_VOID) && g.plain && (perfFx_voidKind() != PERFFX_VOID_ROOM);
+	if((float)(mean + g.cost[e] + (other ? G_KIND : 0u)) >= G_ROOM)
 		g.calm = 0;
 	else if(++g.calm >= (G_CALM << g.twice[e]))
 	{	/* from nothing, as when its knob is turned up */

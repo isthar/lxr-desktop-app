@@ -3,7 +3,8 @@
  *
  * LICHOMAT v0.10: the macro effects of the PLAY screen (perfFx.c). LICHOMAT v0.12: GU, the guard that takes
  * them away when blocks come late, with a stand-in for the CPU meter; the void's sound is in test_void.c.
- * LICHOMAT v0.13: GU11, every kind of the void goes and comes back as the room does.
+ * LICHOMAT v0.13: GU11, every kind of the void goes and comes back as the room does; GU12, one chosen while
+ * the void is away waits for the room it needs.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -756,6 +757,34 @@ TEST(GU11_every_kind_of_the_void_goes_and_comes)
 		printf("kind %d: its own steps up to %d, the one at its end %d, back with %d\n", kind, own, end, back);
 		ASSERT_TRUE(own > 100 && end >= 0 && end < own / 20);
 		ASSERT_TRUE(back > 500);
+	}
+	perfFx_setVoidKind(PERFFX_VOID_ROOM);
+}
+
+TEST(GU12_a_kind_chosen_while_the_void_is_away)
+{
+	/* it went as the room, 12, and 75 + 12 is under 88: the room comes back, and so does a kind that went as
+	 * itself. A dearer one chosen meanwhile would be 14, and waits for the point that is missing */
+	static const struct { uint8_t went, chosen, back; } c[] = {
+		{ PERFFX_VOID_ROOM, PERFFX_VOID_ROOM, 1 }, { PERFFX_VOID_ROOM, PERFFX_VOID_SCREECH, 0 }, { PERFFX_VOID_ROOM, PERFFX_VOID_METAL, 0 },
+		{ PERFFX_VOID_ROOM, PERFFX_VOID_ROAR, 0 }, { PERFFX_VOID_ROAR, PERFFX_VOID_ROAR, 1 }, { PERFFX_VOID_METAL, PERFFX_VOID_SCREECH, 1 },
+		{ PERFFX_VOID_SCREECH, PERFFX_VOID_ROOM, 1 },
+	};
+	for(size_t i = 0; i < sizeof c / sizeof c[0]; i++) {
+		perfFx_setVoidKind(c[i].went);
+		begin(72, 5, 4, 12, 5);
+		play(SECOND, 0);
+		ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
+		perfFx_setVoidKind(c[i].chosen);
+		base = 61;					/* 75 without the void */
+		play(20 * SECOND, 0);
+		ASSERT_EQ(perfFx_guarded(), c[i].back ? 0 : BIT(PERFFX_VOID));
+		if(!c[i].back) {				/* and 73 is enough for it */
+			base = 59;
+			play(20 * SECOND, 0);
+			ASSERT_EQ(perfFx_guarded(), 0);
+		}
+		play(11 * SECOND, 0);				/* long enough for the next wait to be a short one */
 	}
 	perfFx_setVoidKind(PERFFX_VOID_ROOM);
 }
