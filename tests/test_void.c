@@ -1049,16 +1049,16 @@ static void chorded(double (*kick)(int), int right, int from, int to, double *me
 	memset(mean, 0, (NF / 2 + 1) * sizeof *mean);
 	bed_chordClear();
 	for (int b = 0; b < to; b++) {
-		float side[2][N / 2];
-		for (int i = 0; i < N / 2; i++)
+		float side[2][N] = { { 0 } };	/* every other one is a sample */
+		for (int i = 0; i < N; i += 2)
 			for (int c = 0; c < 2; c++) {
 				r = r * 1664525u + 1013904223u;
 				side[c][i] = 0.1f * ((float)(r >> 16) / 32768.f - 1.f);
 			}
-		bed_chord(side[0], side[1], (float)kick(b), N / 2);
+		bed_chord(side[0], side[1], (float)kick(b), 1, N / 2);
 		if (b < from)
 			continue;
-		for (int i = 0; i < N / 2; i++) {
+		for (int i = 0; i < N; i += 2) {
 			x[k++] = side[right][i];
 			if (k == NF) {
 				k = 0;
@@ -1111,7 +1111,7 @@ TEST(VO26_the_chord_is_in_the_key_of_the_kick)
 
 TEST(VO27_it_is_made_of_the_groove)
 {
-	float a[N / 2], b[N / 2];
+	float a[N], b[N];		/* every other one is a sample */
 	static double p[NF / 2 + 1];
 	double most = 0;
 	/* it rings on what is in the room, and on nothing else */
@@ -1119,19 +1119,19 @@ TEST(VO27_it_is_made_of_the_groove)
 	for (int k = 0; k < 2 * SECOND; k++) {
 		memset(a, 0, sizeof a);
 		memset(b, 0, sizeof b);
-		bed_chord(a, b, 50, N / 2);
+		bed_chord(a, b, 50, 1, N / 2);
 		most = 0;
-		for (int i = 0; i < N / 2; i++)
+		for (int i = 0; i < N; i++)
 			most = fmax(most, fmax(fabs(a[i]), fabs(b[i])));
 	}
 	printf("2 s after the last of the noise: %.7f\n", most);
 	ASSERT_TRUE(most < 1e-5);
 	for (int k = 0; k < 2 * SECOND; k++) {
-		for (int i = 0; i < N / 2; i++)
+		for (int i = 0; i < N; i++)
 			a[i] = b[i] = 1;
-		bed_chord(a, b, 50, N / 2);
+		bed_chord(a, b, 50, 1, N / 2);
 		most = 0;
-		for (int i = 0; i < N / 2; i++)
+		for (int i = 0; i < N; i++)
 			most = fmax(most, fmax(fabs(a[i] - 1), fabs(b[i] - 1)));
 	}
 	printf("of a level that stands still: %.7f\n", most);

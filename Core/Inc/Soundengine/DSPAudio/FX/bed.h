@@ -75,10 +75,10 @@ typedef struct
  * the groove's, 0 when the sounds are alone in it */
 const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, float groove);
 
-/** the chord: n samples of the room, left and right, at half the rate, and in them, in place, what rings in the key of the
- * kick, whose pitch is note in Hz (0: the key stays); the level of each of its lines and of each part of the room goes
- * its own way */
-void bed_chord(float *l, float *r, float note, uint32_t n);
+/** the chord: n samples of the room at half the rate, every other one of l and of r, and in them, in place, what rings in
+ * the key of the kick, whose pitch is note in Hz (0: the key stays); the level of each of its lines and of each part of
+ * the room goes its own way. part: how much of the room is the bed's, 0..1: the kit's own reverb has no chord */
+void bed_chord(float *l, float *r, float note, float part, uint32_t n);
 /** and it begins anew */
 void bed_chordClear(void);
 

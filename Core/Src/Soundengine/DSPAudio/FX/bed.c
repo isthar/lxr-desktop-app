@@ -349,35 +349,56 @@ static void bed_lookAfter(String *s, float dt, float n1)
 	s->out = k->level * sqrtf(1.f - back * back);
 }
 
-/* n samples of a string, added to out, and aside of it to side. ring: the allpass's memory, w: where the string writes in it */
-static void bed_string(String *s, __fp16 *ring, uint32_t w, const float *noise, const float *hits, float gone, float *out, float *side, float aside, uint32_t n)
+/* n samples of a string, added to sum. ring: the allpass's memory, w: where the string writes in it. in: the breath and,
+ * N_HALF further on, that in the groove's hits */
+static void bed_string(String *s, __fp16 *ring, uint32_t w, const float *in, float gone, float *sum, uint32_t n)
 {
 	const float back = s->back, soft = s->soft, top = s->top, dLen = s->dLen, dFeed = s->dFeed, gain = s->out;
+	const float keep = 1.f - soft, stay = 1.f - top;
 	const float groove = s->k->groove, air = s->k->air + gone * groove;
 	/* over a block the length stays between the same two samples, or so near them that the line through them holds */
 	const uint32_t whole = (uint32_t)s->len;
-	float part = s->len - (float)whole, feed = s->feed, lp = s->lp, tl = s->tl, y[N_HALF];
+	float part = s->len - (float)whole, feed = s->feed, lp = s->lp, tl = s->tl;
 	float b = (float)ring[(w - whole - 1u) & MASK];
-	for(uint32_t i = 0; i < n; i++, w++)
+	uint32_t i = 0;
+	/* two samples at a time, so that the processor has something to do while it waits for the filters; but not where
+	 * the second one's round begins with the first */
+	if(whole >= 2)
+		for(; i + 1 < n; i += 2)
+		{
+			const uint32_t to = w + i;
+			const float a0 = (float)ring[(to - whole) & MASK], a1 = (float)ring[(to - whole + 1u) & MASK];
+			const float part1 = part + dLen, feed1 = feed + dFeed;
+			part = part1 + dLen;
+			feed = feed1 + dFeed;
+			const float x0 = a0 + part1 * (b - a0), x1 = a1 + part * (a0 - a1);
+			const float e0 = groove * in[N_HALF + i] + air * in[i], e1 = groove * in[N_HALF + i + 1] + air * in[i + 1];
+			b = a1;
+			const float lp1 = soft * x0 + keep * lp;
+			lp = soft * x1 + keep * lp1;
+			ring[to & MASK] = (__fp16)(feed1 * e0 + back * lp1);
+			ring[(to + 1u) & MASK] = (__fp16)(feed * e1 + back * lp);
+			const float tl1 = top * lp1 + stay * tl;
+			tl = top * lp + stay * tl1;
+			sum[i] += gain * tl1;
+			sum[i + 1] += gain * tl;
+		}
+	for(; i < n; i++)
 	{
-		const float a = (float)ring[(w - whole) & MASK];
+		const float a = (float)ring[(w + i - whole) & MASK];
 		part += dLen;
 		feed += dFeed;
-		lp += soft * (a + part * (b - a) - lp);
+		const float x = a + part * (b - a);
 		b = a;
-		ring[w & MASK] = (__fp16)(feed * (groove * hits[i] + air * noise[i]) + back * lp);
-		tl += top * (lp - tl);
-		y[i] = tl;
+		lp = soft * x + keep * lp;
+		ring[(w + i) & MASK] = (__fp16)(feed * (groove * in[N_HALF + i] + air * in[i]) + back * lp);
+		tl = top * lp + stay * tl;
+		sum[i] += gain * tl;
 	}
 	s->len += dLen * (float)n;
 	s->feed = feed;
 	s->lp = lp;
 	s->tl = tl;
-	for(uint32_t i = 0; i < n; i++)
-		out[i] += gain * y[i];
-	if(side)
-		for(uint32_t i = 0; i < n; i++)
-			side[i] += aside * gain * y[i];
 }
 
 void bed_set(bed_knob_t knob, uint8_t value)
@@ -419,13 +440,15 @@ static void bed_start(void)
 
 void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float *out, float *side, uint32_t n)
 {
-	memset(out, 0, n * sizeof *out);
-	if(side)
-		memset(side, 0, n * sizeof *side);
 	if(!bed.on)
 	{
 		if(bed_knob[BED_SOUND] == 0)
+		{
+			memset(out, 0, n * sizeof *out);
+			if(side)
+				memset(side, 0, n * sizeof *side);
 			return;
+		}
 		bed_start();
 	}
 	const float block = (float)n / FS_HALF, n1 = 1.f / (float)n;
@@ -442,7 +465,7 @@ void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float
 
 	/* How loud the groove is to the ear, which hears little of its low end, and its hits. One that gets thinner strikes
 	 * them as hard; and they stay as loud when it goes away */
-	float struck[N_HALF], ms = 0.f, hs = 0.f, low = bed.low, hit = bed.hit;
+	float in[2 * N_HALF], *const noise = in, *const struck = in + N_HALF, ms = 0.f, hs = 0.f, low = bed.low, hit = bed.hit;
 	for(uint32_t i = 0; i < n; i++)
 	{
 		low += EAR * (send[i] - low);
@@ -470,7 +493,7 @@ void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float
 	bed_lookAfter(s, block * LOOK, n1 / LOOK);
 
 	/* breath, and that in the hits: not the hits themselves, for a stab at a string's own pitch would make it howl */
-	float noise[N_HALF], last = bed.last;
+	float last = bed.last;
 	for(uint32_t i = 0; i < n; i++)
 	{	/* none at 0 Hz, where a string would ring as well */
 		const float r = (float)(int32_t)bed_bits() * (1.f / 2147483648.f);
@@ -479,24 +502,25 @@ void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float
 		last = r;
 	}
 	bed.last = last;
+	float sum[2][N_HALF] = { { 0.f } };	/* every other one is a little to the left, the others to the right */
 	for(uint8_t i = 0; i < STRINGS; i++)
 	{
 		uint32_t w;
 		__fp16 *const ring = atmo_spare(i, &w);
-		bed_string(&bed.s[i], ring, w + STRING_AT, noise, struck, gone, out, side, (i & 1u) ? -0.6f : 0.6f, n);
+		bed_string(&bed.s[i], ring, w + STRING_AT, in, gone, sum[i & 1u], n);
 	}
 
 	/* their level against the groove's; without the sequencer they go in some seconds */
 	const float k = bed.knob;
-	const float to = running ? 0.44f * k * (1.f + k) * sqrtf(bed.loud) : 0.f;
+	const float to = running ? 0.42f * k * (1.f + k) * sqrtf(bed.loud) : 0.f;
 	const float vol = bed.vol + (running ? 0.05f : 0.003f) * (to - bed.vol), dVol = (vol - bed.vol) * n1;
 	float v = bed.vol;
 	for(uint32_t i = 0; i < n; i++)
 	{
 		v += dVol;
-		out[i] *= v;
+		out[i] = v * (sum[0][i] + sum[1][i]);
 		if(side)
-			side[i] *= v;
+			side[i] = 0.6f * v * (sum[0][i] - sum[1][i]);
 	}
 	bed.vol = vol;
 	if((bed_knob[BED_SOUND] == 0) && (k < 0.001f))
@@ -692,31 +716,32 @@ const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, floa
 #define CHORD_NEW 2800u			/* blocks: in its first four seconds the chord takes it after half a second */
 #define SPEEDS 4u
 
-/* dark minor: the times of the root, how wide a line is in Hz, how far it stands over the room at no lift, and its side.
- * The root and the fifth are on both */
-static const struct { float times, wide, dB; uint8_t right; } chord_line[] =
+/* dark minor. A line: how many times the root, how wide in Hz, how far it stands over the room at no lift, dB. The root and
+ * the fifth are on both sides. A part of the floor has no times, and where it is instead of how wide */
+static const struct { float times, wide, dB; } chord_reso[] =
 {
-	{ 1.f, 3.6f, 7.9f, 0 }, { 1.f, 3.6f, 7.9f, 1 }, { 1.5f, 4.5f, 10.9f, 0 }, { 1.5f, 4.5f, 10.9f, 1 },
-	{ 1.1892f, 10.f, 5.f, 0 }, { 2.f, 4.f, 0.f, 0 },
-	{ 0.7937f, 4.f, 1.4f, 1 }, { 1.1225f, 2.f, 5.3f, 1 }, { 1.489f, 2.f, 3.9f, 1 }, { 2.8284f, 2.f, -3.8f, 1 },
+	/* left */
+	{ 1.f, 3.6f, 7.9f }, { 1.5f, 4.5f, 10.9f }, { 1.1892f, 10.f, 5.f }, { 2.f, 4.f, 0.f }, { 0.f, 330.f, 0.f }, { 0.f, 1500.f, 0.f },
+	/* right */
+	{ 1.f, 3.6f, 7.9f }, { 1.5f, 4.5f, 10.9f }, { 0.7937f, 4.f, 1.4f }, { 1.1225f, 2.f, 5.3f }, { 1.489f, 2.f, 3.9f }, { 2.8284f, 2.f, -3.8f },
+	{ 0.f, 700.f, 0.f }, { 0.f, 3200.f, 0.f },
 };
-#define LINES (sizeof chord_line / sizeof *chord_line)
-/* the parts of the floor: where, Hz, and on which side */
-static const struct { float hz; uint8_t right; } chord_part[] = { { 330.f, 0 }, { 700.f, 1 }, { 1500.f, 0 }, { 3200.f, 1 } };
-#define PARTS (sizeof chord_part / sizeof *chord_part)
+#define RESOS (sizeof chord_reso / sizeof *chord_reso)
+#define LEFTS 6u
+_Static_assert((LEFTS == 6u) && (RESOS - LEFTS == 8u), "as bed_chord() rings them");
 
 typedef struct
 {
-	float a1, a2, g;		/* the resonance, 1 in its middle */
+	float a1, a2, g;		/* the resonance; times g it is 1 in its middle */
 	float y1, y2;			/* its last two samples */
-	float u, du;			/* its level and the step of that a sample */
+	float u, du;			/* its level, g in it, and the step of that a sample */
 	float w[SPEEDS];		/* where its level wanders, at each speed */
 	float hz, up;			/* a line's pitch, and how far it is there: it goes before it takes another */
 } Reso;
 
 static INDTCMZ struct
 {
-	Reso r[LINES + PARTS];
+	Reso r[RESOS];
 	float last[2][2];		/* the last two samples of the room, left and right */
 	float root, heard;		/* the chord's key, and the note that may become it */
 	uint16_t stood, age;		/* how long that has stood, and how old the chord is, blocks */
@@ -772,13 +797,14 @@ static void chord_start(float note)
 	chord.on = 1;
 	chord.heard = note;
 	chord.root = chord_root(note);
-	for(uint32_t k = 0; k < LINES + PARTS; k++)
+	for(uint32_t k = 0; k < RESOS; k++)
 	{
 		Reso *const q = &chord.r[k];
-		if(k < LINES)
-			chord_tune(q, chord.root * chord_line[k].times, chord_line[k].wide);
+		const float times = chord_reso[k].times, wide = chord_reso[k].wide;
+		if(times > 0.f)
+			chord_tune(q, chord.root * times, wide);
 		else
-			chord_tune(q, chord_part[k - LINES].hz, 0.7f * chord_part[k - LINES].hz);
+			chord_tune(q, wide, 0.7f * wide);
 		q->up = 1.f;
 		for(uint32_t i = 0; i < SPEEDS; i++)
 			q->w[i] = bed_from(-0.87f, 0.87f);
@@ -786,28 +812,63 @@ static void chord_start(float note)
 }
 
 /* where the level of one goes in the next eight blocks, n1: 1 / their samples */
-static void chord_look(Reso *q, uint32_t k, float n1)
+static void chord_look(Reso *q, uint32_t k, float part, float n1)
 {
-	const float walk = CHORD_OWN * chord_walk(q->w);
+	const float walk = CHORD_OWN * chord_walk(q->w), times = chord_reso[k].times;
 	float to;
-	if(k < LINES)
+	if(times > 0.f)
 	{
-		const float hz = chord.root * chord_line[k].times;
+		const float hz = chord.root * times;
 		const uint8_t there = fabsf(q->hz - hz) < 0.001f * hz;
 		q->up += (0.015f + 0.01f * bed_chance()) * ((there ? 1.f : 0.f) - q->up);
 		if(!there && (q->up < 0.003f))
 		{
-			chord_tune(q, hz, chord_line[k].wide);
+			chord_tune(q, hz, chord_reso[k].wide);
 			q->y1 = q->y2 = 0.f;
 		}
-		to = q->up * decibels(look.lift + chord_line[k].dB + walk);
+		to = q->up * decibels(look.lift + chord_reso[k].dB + walk);
 	}
 	else
 		to = decibels(walk) - 1.f;	/* a broad one takes from the room as well */
-	q->du = (to - q->u) * n1;
+	q->du = (part * to * q->g - q->u) * n1;
 }
 
-void bed_chord(float *l, float *r, float note, uint32_t n)
+/* some of them at once, for they hear the same side of the room and add to it, x: every other of its samples. in: what
+ * they hear of it */
+#define RESO(k) const float a1##k = q[k].a1, a2##k = q[k].a2, du##k = 2.f * q[k].du; float y1##k = q[k].y1, y2##k = q[k].y2, u##k = q[k].u;
+#define RESO_ON(k) u##k += du##k; y2##k = s + a2##k * y2##k + a1##k * y1##k;
+#define RESO_ON2(k) y1##k = t + a2##k * y1##k + a1##k * y2##k;
+#define RESO_OFF(k) q[k].y1 = y1##k; q[k].y2 = y2##k; q[k].u = u##k;
+
+static void chord_ring3(Reso *q, const float *in, float *x, uint32_t n)
+{
+	RESO(0) RESO(1) RESO(2)
+	for(uint32_t i = 0; i < n; i += 2, x += 4)
+	{
+		const float s = in[i], t = in[i + 1];
+		RESO_ON(0) RESO_ON(1) RESO_ON(2)
+		RESO_ON2(0) RESO_ON2(1) RESO_ON2(2)
+		x[0] += u0 * y20 + u1 * y21 + u2 * y22;
+		x[2] += u0 * y10 + u1 * y11 + u2 * y12;
+	}
+	RESO_OFF(0) RESO_OFF(1) RESO_OFF(2)
+}
+
+static void chord_ring2(Reso *q, const float *in, float *x, uint32_t n)
+{
+	RESO(0) RESO(1)
+	for(uint32_t i = 0; i < n; i += 2, x += 4)
+	{
+		const float s = in[i], t = in[i + 1];
+		RESO_ON(0) RESO_ON(1)
+		RESO_ON2(0) RESO_ON2(1)
+		x[0] += u0 * y20 + u1 * y21;
+		x[2] += u0 * y10 + u1 * y11;
+	}
+	RESO_OFF(0) RESO_OFF(1)
+}
+
+void bed_chord(float *l, float *r, float note, float part, uint32_t n)
 {
 	if(!chord.on)
 		chord_start(note);
@@ -826,38 +887,27 @@ void bed_chord(float *l, float *r, float note, uint32_t n)
 		chord.root = chord_root(chord.heard);
 	if((note > 1.f) && (chord.age < CHORD_NEW))
 		chord.age++;
+	for(uint32_t k = chord.turn & 7u; k < RESOS; k += 8u)
+		chord_look(&chord.r[k], k, part, 1.f / (float)(8u * n));
 	/* they all hear the difference of two samples, two apart: that has nothing at 0 Hz, and none lifts what is under it */
-	float d[2][N_HALF];
 	for(uint32_t c = 0; c < 2; c++)
 	{
-		const float *const x = c ? r : l;
-		d[c][0] = x[0] - chord.last[c][0];
-		d[c][1] = x[1] - chord.last[c][1];
-		for(uint32_t i = 2; i < n; i++)
-			d[c][i] = x[i] - x[i - 2];
-		chord.last[c][0] = x[n - 2];
-		chord.last[c][1] = x[n - 1];
-	}
-	for(uint32_t k = 0; k < LINES + PARTS; k++)
-	{
-		Reso *const q = &chord.r[k];
-		if((k & 7u) == (chord.turn & 7u))
-			chord_look(q, k, 1.f / (float)(8u * n));
-		const uint8_t right = (k < LINES) ? chord_line[k].right : chord_part[k - LINES].right;
-		const float *const in = d[right], a1 = q->a1, a2 = q->a2, g = q->g, du = q->du;
-		float *const out = right ? r : l, y1 = q->y1, y2 = q->y2, u = q->u;
+		float *const x = c ? r : l, d[N_HALF], x0 = chord.last[c][0], x1 = chord.last[c][1];
 		for(uint32_t i = 0; i < n; i += 2)
 		{
-			y2 = g * in[i] + a1 * y1 + a2 * y2;
-			y1 = g * in[i + 1] + a1 * y2 + a2 * y1;
-			u += du;
-			out[i] += u * y2;
-			u += du;
-			out[i + 1] += u * y1;
+			const float a = x[2 * i], b = x[2 * i + 2];
+			d[i] = a - x0;
+			d[i + 1] = b - x1;
+			x0 = a;
+			x1 = b;
 		}
-		q->y1 = y1;
-		q->y2 = y2;
-		q->u = u;
+		chord.last[c][0] = x0;
+		chord.last[c][1] = x1;
+		Reso *const q = &chord.r[c ? LEFTS : 0u];
+		chord_ring3(q, d, x, n);
+		chord_ring3(q + 3, d, x, n);
+		if(c)
+			chord_ring2(q + 6, d, x, n);
 	}
 	chord.turn++;
 }

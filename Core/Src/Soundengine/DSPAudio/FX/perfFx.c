@@ -615,34 +615,43 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 	const float df = 0.35f * (layer[0] - v.layer[0]) * each, dt = 0.35f * (layer[1] - v.layer[1]) * each, da = 0.35f * (layer[2] - v.layer[2]) * each;
 	const float cf = onePole(BED_SPLIT, FS_HALF), cl = v.cl, cr = v.cr, b = v.bh, bs = 1.f - onePole(VOID_WIDE_HZ, FS_HALF);
 	float ms = 0.f, gain = v.gain, floor = v.layer[0], top = v.layer[1], high = v.layer[2];
-	float l0 = v.lp[0], l1 = v.lp[1], r0 = v.lp[2], r1 = v.lp[3], fm = v.lp[4], fs = v.lp[5];
+	float l0 = v.lp[0], l1 = v.lp[1], r0 = v.lp[2], r1 = v.lp[3], fl = v.lp[4], fr = v.lp[5];
 	float h0 = v.hp[0], h1 = v.hp[1], h2 = v.hp[2], h3 = v.hp[3], h4 = v.hp[4], h5 = v.hp[5];
+	float deep[N_MAX], rest[N_MAX], y[N_MAX];
 	/* the reverb runs at half the rate: its odd samples are the real ones. Over a change of kit the chord stays with the
 	 * room of the old one */
-	float roomL[N_MAX / 2], roomR[N_MAX / 2];
-	for(uint32_t i = 0; i < frames / 2; i++)
-	{
-		roomL[i] = wetL[2 * i + 1];
-		roomR[i] = wetR[2 * i + 1];
-	}
-	bed_chord(roomL, roomR, (pfx_late > 2.f) ? 0.f : pfx_note, frames / 2);
+	bed_chord(wetL + 1, wetR + 1, (pfx_late > 2.f) ? 0.f : pfx_note, v.part, frames / 2);
+	/* in three runs over the block, left and right side by side: in one the processor would wait for each filter in turn.
+	 * The middle, and the sides wider and without a bottom; from there on each ear by itself, its floor first */
 	for(uint32_t i = 0; i + 1 < frames; i += 2)
 	{
-		gain += dg;
+		const float m = 0.5f * (wetL[i + 1] + wetR[i + 1]);
+		const float s = 0.5f * VOID_WIDE * lowCut(&h5, bs, lowCut(&h4, bs, wetL[i + 1] - wetR[i + 1]));
+		const float l = m + s, r = m - s;
+		fl += cf * (l - fl);
+		fr += cf * (r - fr);
+		deep[i] = fl;
+		deep[i + 1] = fr;
+		rest[i] = l - fl;
+		rest[i + 1] = r - fr;
+	}
+	for(uint32_t i = 0; i + 1 < frames; i += 2)
+	{
 		floor += df;
 		top += dt;
 		high += da;
-		const float m = 0.5f * (roomL[i >> 1] + roomR[i >> 1]);
-		const float s = 0.5f * VOID_WIDE * lowCut(&h5, bs, lowCut(&h4, bs, roomL[i >> 1] - roomR[i >> 1]));
-		fm += cf * (m - fm);
-		fs += cf * (s - fs);
-		const float am = m - fm, as = s - fs, al = am + as, ar = am - as;
+		const float al = rest[i], ar = rest[i + 1];
 		l0 += cl * (al - l0);
 		r0 += cr * (ar - r0);
 		l1 += cl * (l0 - l1);
 		r1 += cr * (r0 - r1);
-		const float yl = floor * (fm + fs) + top * l1 + high * (al - l0), yr = floor * (fm - fs) + top * r1 + high * (ar - r0);
-		const float xl = lowCut(&h1, b, lowCut(&h0, b, yl)), xr = lowCut(&h3, b, lowCut(&h2, b, yr));
+		y[i] = floor * deep[i] + top * l1 + high * (al - l0);
+		y[i + 1] = floor * deep[i + 1] + top * r1 + high * (ar - r0);
+	}
+	for(uint32_t i = 0; i + 1 < frames; i += 2)
+	{
+		gain += dg;
+		const float xl = lowCut(&h1, b, lowCut(&h0, b, y[i])), xr = lowCut(&h3, b, lowCut(&h2, b, y[i + 1]));
 		ms += xl * xl;
 		ms += xr * xr;
 		const int32_t l = pfx_half(gain * xl), r = pfx_half(gain * xr);
@@ -653,7 +662,7 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 	v.layer[0] = floor;
 	v.layer[1] = top;
 	v.layer[2] = high;
-	v.lp[0] = l0; v.lp[1] = l1; v.lp[2] = r0; v.lp[3] = r1; v.lp[4] = fm; v.lp[5] = fs;
+	v.lp[0] = l0; v.lp[1] = l1; v.lp[2] = r0; v.lp[3] = r1; v.lp[4] = fl; v.lp[5] = fr;
 	v.hp[0] = h0; v.hp[1] = h1; v.hp[2] = h2; v.hp[3] = h3; v.hp[4] = h4; v.hp[5] = h5;
 	v.got = 1;
 
