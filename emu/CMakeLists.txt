@@ -253,7 +253,7 @@ emu_add_test(test_jacks IDS M12_clock_in M12_reset M12_clock_out_core M12_fw_clo
 emu_add_test(test_fwchanges IDS M15_f1_cc1 M15_f2_morph M15_f3_clear_pages M15_f9_band10
     M15_f11_knobs_at_boot M15_f12_euklid M15_f13_diode_table
     M15_f14_transient_shift M15_f16_full_phase M15_f17_negative_frequency
-    M15_f18_mono_delay M15_v13_modnodes)
+    M15_f18_mono_delay M15_v13_modnodes M15_v14_edit_after_save)
 emu_add_test(test_pingpong IDS M16_pingpong)
 emu_add_test(test_fxstage IDS M24_slot_channels_with_reverb)  # v0.4 review: the slot sees the destination's channels with the reverb on (plan D32)
 # v0.5 review of Task 7: the firmware's mixer with records posted at offset k. vsched_post() drops

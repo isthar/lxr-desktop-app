@@ -745,8 +745,9 @@ void seq_setPendingPatternActive()
 
 
 			} else {
-				//store the pending pattern update for shift button release handler
-				menu_shownPattern = seq_activePattern;
+				//LICHOMAT v0.14: the steps are edited in the pattern shown. After a pattern was saved to another
+				//slot, the values of its steps went to the one it was saved from
+				menu_setShownPattern(seq_activePattern);
 
 
 			}
@@ -830,8 +831,9 @@ void seq_setPendingPatternActive()
 
 
 				} else {
-					//store the pending pattern update for shift button release handler
-					menu_shownPattern = seq_activePattern;
+					//LICHOMAT v0.14: the steps are edited in the pattern shown. After a pattern was saved to another
+					//slot, the values of its steps went to the one it was saved from
+					menu_setShownPattern(seq_activePattern);
 
 
 				}

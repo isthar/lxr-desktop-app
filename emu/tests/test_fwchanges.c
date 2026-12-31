@@ -400,6 +400,49 @@ TEST(M15_f12_euklid)
 	ASSERT_EQ(strcmp(row, "---  11   3   0 "), 0);
 }
 
+/* --- v0.14 ------------------------------------------------------------------------ */
+
+/* Pattern 1 saved as pattern 5 with the sequencer stopped: 5 is played and shown from then on, and what a knob
+ * writes into a step goes there. Up to v0.13, as in fw 1.7, it went to pattern 1: a pattern that changed while a
+ * pattern page was open moved menu_shownPattern only, and the steps are written by frontParser_shownPattern */
+extern uint8_t frontParser_shownPattern;
+
+TEST(M15_v14_edit_after_save)
+{
+	static uint8_t was[2][sizeof seq_patternSet.seq_subStepPattern[0]];
+	char dir[512];
+	emu_testCard(dir, sizeof dir, 120);
+	bootKnobs(dir);
+	uint64_t t = emu_now() + MS;
+	emu_inButton(t, 27, 1);				/* SAVE + step 16, then step 5 */
+	emu_inButton(t + 20u * MS, 12, 1);
+	emu_inButton(t + 70u * MS, 12, 0);
+	emu_inButton(t + 100u * MS, 27, 0);
+	t += 200u * MS;
+	press(&t, 31);
+	emu_runUntil(t + 2500u * MS);
+	ASSERT_EQ(seq_activePattern, 4);
+	ASSERT_EQ(menu_getViewedPattern(), 4);
+	ASSERT_EQ(frontParser_shownPattern, 4);
+
+	t = emu_now() + MS;
+	shiftPress(&t, 24);				/* the step page, step 1 */
+	press(&t, 39);
+	emu_runUntil(t + 50u * MS);
+	memcpy(was[0], seq_patternSet.seq_subStepPattern[0], sizeof was[0]);
+	memcpy(was[1], seq_patternSet.seq_subStepPattern[4], sizeof was[1]);
+	t = emu_now() + MS;
+	for (unsigned k = 0; k < 4u; k++)
+	{
+		emu_inKnob(t, k, 200);
+		emu_inKnob(t + 60u * MS, k, 90);
+		t += 120u * MS;
+	}
+	emu_runUntil(t + 100u * MS);
+	ASSERT_TRUE(memcmp(was[0], seq_patternSet.seq_subStepPattern[0], sizeof was[0]) == 0);
+	ASSERT_TRUE(memcmp(was[1], seq_patternSet.seq_subStepPattern[4], sizeof was[1]) != 0);
+}
+
 /* --- F13 -------------------------------------------------------------------------- */
 
 /* diode() (Distortion.c), the clp distortion's diode curve, clamps its input to +-1

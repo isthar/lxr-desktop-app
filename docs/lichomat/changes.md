@@ -371,6 +371,8 @@ screen shows `LICHOMAT` and `v0.14 unofficial`. The main changes of 0.1 are list
 
 In 0.14:
 
+- A pattern saved to another slot was played and shown, but what a knob wrote into its steps went to the pattern it was
+  saved from, when the sequencer was stopped or the pattern ended while the page was still open.
 - The display could show a wrong character, such as `*` or a small letter in a name in capitals, until the page was
   opened again: a page was drawn while the last one was still on its way to the display. A character goes out whole
   now, and only from a finished page.
