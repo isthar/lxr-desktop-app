@@ -2032,26 +2032,34 @@ def V13_words(t):
 @case
 def V13_kick(t):
     # v0.13: SHIFT + step 2 held: no kick from the next 16th on, everything else as without it; let go,
-    # it is back on the next bar's one. SHIFT up first does not matter, and a stop leaves nothing
+    # it is back on the next bar's one, or let go just after the one on the 2. SHIFT up first does not
+    # matter; a stop and a start under it bring the kick back only with the release
     seed = t.seed()
     steps = ('0ms press voice1\n' + ''.join('+60ms press step%d\n' % n for n in (1, 5, 9, 13)) + '+60ms press voice6\n'
              + ''.join('+60ms press step%d\n' % n for n in range(1, 17, 2)) + '1000ms press mode2\n1200ms press start\n')
     hold = ('3920ms down shift\n3940ms down step2\n3990ms mark out\n4000ms up shift\n5400ms mark held\n'
             '7000ms up step2\n7100ms mark back\n8300ms mark names\n')
-    stop = '9400ms down shift\n9420ms down step2\n9500ms press start\n9600ms up shift\n9700ms press start\n9900ms up step2\n'
+    late = '8400ms down shift\n8420ms down step2\n8500ms up shift\n9250ms up step2\n9300ms mark two\n'
+    stop = ('10400ms down shift\n10420ms down step2\n10500ms press start\n10600ms up shift\n11000ms press start\n'
+            '11500ms mark names2\n13050ms up step2\n13100ms mark again\n')
     plain, held = t.path('a.log'), t.path('b.log')
-    t.render(seed, ['--no-start', '--seconds', '13', '--trig-log', plain, '--events', t.script(
-        steps + '9500ms press start\n9700ms press start\n')])
-    s = panel_snaps(t, seed, steps + hold + stop, 13, '--trig-log', held)
+    t.render(seed, ['--no-start', '--seconds', '16', '--trig-log', plain, '--events', t.script(
+        steps + '10500ms press start\n11000ms press start\n')])
+    s = panel_snaps(t, seed, steps + hold + late + stop, 16, '--trig-log', held)
     rate = 44140.625
     a, b = [[f / rate for f in trig_frames(p, 0)] for p in (plain, held)]
     t0 = a[0]
     out = [round((x - t0) / 0.5, 2) for x in a if not any(abs(x - y) < 0.0001 for y in b)]
     print('without the kick: beats %r' % out)
-    # pressed at beat 5.5: out from 6 on; let go in beat 11.6: back on 12
-    check(out == [float(n) for n in range(6, 12)] and len(b) == len(a) - 6, 'the kick is out at beats %r' % out)
+    # pressed at beat 5.5: out from 6 on; let go in beat 11.6: back on 12. Pressed at 14.4, let go 50 ms after
+    # the one of beat 16: back on 17. Pressed at 18.4, stopped and started: out from the run's first step,
+    # let go 50 ms after its fifth beat, a one
+    again = [round((x - t0) / 0.5, 2) for x in a if x > 10.9][:5]
+    check(len(again) == 5 and out == [float(n) for n in list(range(6, 12)) + [15, 16]] + again and len(b) == len(a) - 13,
+          'the kick is out at beats %r' % out)
     check(trig_frames(plain, 5) == trig_frames(held, 5), 'the hat changes')
-    for name, top in (('out', 'kick out'), ('held', 'DJF dub voi drt>'), ('back', 'kick on the 1'), ('names', 'DJF dub voi drt>')):
+    for name, top in (('out', 'kick out'), ('held', 'DJF dub voi drt>'), ('back', 'kick on the 1'), ('names', 'DJF dub voi drt>'),
+                      ('two', 'kick on the 2'), ('names2', 'DJF dub voi drt>'), ('again', 'kick on the 2')):
         check(s[name][0][0] == top.ljust(16), '%s: %r' % (name, s[name]))
 
 @case

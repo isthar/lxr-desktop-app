@@ -1075,6 +1075,7 @@ enum { SEQC_KICK_IN, SEQC_KICK_HELD, SEQC_KICK_BACK };
 static struct
 {
 	uint8_t state;			/**< SEQC_KICK_*; BACK: let go, until is the next line */
+	uint8_t unit;			/**< BACK: the lines are every so many steps of a bar, 16 or 4 */
 	uint32_t from, until;		/**< no kick from the first to before the second */
 } seqc_kick;
 
@@ -1088,13 +1089,14 @@ static bool seqc_kickIsOut(const seqc_event_t *ev)
 			: (uint32_t)seqc.absStep + (ev->absStep - (uint32_t)seqc_trk.abs[0]);
 	return (int32_t)(n - seqc_kick.from) >= 0 && (int32_t)(n - seqc_kick.until) < 0;
 }
-/** the bar line after step n, of the master track's bar: at most 16 steps, the pattern's own start
- * if that comes first. A silence that would begin on it lasts at least that step */
+/** the line after step n, of the master track's bar: its end or, let go in its first 16th, its next
+ * quarter; the pattern's own start if that comes first. A silence that would begin on it lasts at
+ * least that step */
 static uint32_t seqc_kickLine(uint32_t n, uint8_t pattern)
 {
 	const uint8_t m = seqc_trk.master, len = seqc_trackLength(pattern, m);
 	const uint8_t bar = (uint8_t)seqc_trk.bar[m];	/* before the first step 255: the next one is it */
-	uint32_t left = 16u - bar % 16u;
+	uint32_t left = seqc_kick.unit - bar % seqc_kick.unit;
 	if (bar + 1u >= len)
 		left = 1;
 	else if ((uint32_t)(len - bar) < left)
@@ -1108,11 +1110,20 @@ static void seqc_kickBoundary(uint32_t n, uint8_t pattern)
 		seqc_kick.until = n + 2u;	/* past the next step's early hits */
 	else if (seqc_kick.state == SEQC_KICK_BACK)
 	{
-		const bool line = seqc_trk.bar[seqc_trk.master] % 16 == 0 && n != seqc_kick.from;
+		const bool line = seqc_trk.bar[seqc_trk.master] % seqc_kick.unit == 0 && n != seqc_kick.from;
 		seqc_kick.until = line ? n : seqc_kickLine(n, pattern);
 		if (line)
 			seqc_kick.state = SEQC_KICK_IN;	/* the window stays for a late hit of the step before */
 	}
+}
+/** the run ends: nothing is left of a kick that waits for its line, one still held stays out. moved:
+ * the place is another too, and a held one is out from the first step there */
+static void seqc_kickCut(bool moved)
+{
+	if (seqc_kick.state != SEQC_KICK_HELD)
+		memset(&seqc_kick, 0, sizeof seqc_kick);
+	else if (moved)
+		seqc_kick.from = seqc_kick.until = UINT32_MAX;	/* -1; the first boundary opens the window */
 }
 //------------------------------------------------------------------------------
 /** the next queued event is due: mutes, the same-tick rule, choke, note-off,
@@ -2495,7 +2506,7 @@ static void seqc_stopTransport(void)
 {
 	seqc.state = SEQC_STOPPED;
 	seqc.startPending = false;
-	memset(&seqc_kick, 0, sizeof seqc_kick);	/* v0.13: nothing of it after a Continue */
+	seqc_kickCut(false);	/* v0.13 */
 	seqc_flushNoteOffs();
 	seqc.host.transport(seqc.host.ctx, SEQC_TRANSPORT_STOP);
 }
@@ -2523,7 +2534,7 @@ static void seqc_clearRun(void)
 	memset(seqc_fire.fired, 0, sizeof seqc_fire.fired);
 	memset(seqc_skip, 0, sizeof seqc_skip);
 	seqc_scat.land = SEQC_LAND_OFF;	/* v0.11: a stop ends the landing, the knobs stay */
-	memset(&seqc_kick, 0, sizeof seqc_kick);	/* v0.13: and the kick is in */
+	seqc_kickCut(true);	/* v0.13: and the kick is in, unless the hand holds it out */
 }
 //------------------------------------------------------------------------------
 /** every track on the master grid at x1, before its first step (v0.2) */
@@ -4262,9 +4273,18 @@ void seqc_kickBack(void)
 	if (seqc_kick.state == SEQC_KICK_HELD)
 	{
 		seqc_kick.state = SEQC_KICK_BACK;
+		seqc_kick.unit = (seqc_kickBeat() == 2) ? 4 : 16;
 		seqc_kick.until = seqc_kickLine((uint32_t)seqc.absStep, seqc.host.activePattern(seqc.host.ctx));
+		if (seqc.state == SEQC_STOPPED)
+			seqc_kickCut(false);
 	}
 	seqc_leave();
+}
+//------------------------------------------------------------------------------
+uint8_t seqc_kickBeat(void)
+{
+	const uint8_t m = seqc_trk.master, bar = (uint8_t)seqc_trk.bar[m];
+	return (bar % 16u == 0 && bar + 4u < seqc_trackLength(seqc.host.activePattern(seqc.host.ctx), m)) ? 2 : 1;
 }
 //------------------------------------------------------------------------------
 uint8_t seqc_trackStep(uint8_t track)

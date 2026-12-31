@@ -124,7 +124,8 @@ void menu_say(const char *text, uint16_t ms) { snprintf(said, sizeof said, "%s",
 void menu_help(uint8_t on) { helpState = on; }
 void menu_wordsTick(void) {}
 void menu_nextVoidKind(void) { kindCalls++; }
-void seq_kickOut(uint8_t held) { kickCalls++; kickState = held; }
+static uint8_t kickBeat = 1;		/* what seq_kickOut() says of a release */
+uint8_t seq_kickOut(uint8_t held) { kickCalls++; kickState = held; return kickBeat; }
 uint8_t seq_isRunning(void) { return (uint8_t)running; }
 static uint8_t away;			/* perfHome_away() */
 uint8_t perfHome_away(void) { return away; }
@@ -1048,6 +1049,22 @@ TEST(buttons_perf_shift_step2_takes_the_kick_out)
 	up(BUT_SEQ2);
 	ASSERT_EQ(kickState, 0);
 	ASSERT_EQ(kickCalls, 4);
+	/* let go just after the one it says so: back on the 2. Stopped meanwhile it says nothing */
+	enterPerf();
+	for (int stopped = 0; stopped < 2; stopped++) {
+		kickBeat = 2;
+		down(BUT_SHIFT);
+		down(BUT_SEQ2);
+		ASSERT_EQ(strcmp(said, "kick out"), 0);
+		running = !stopped;
+		up(BUT_SEQ2);
+		up(BUT_SHIFT);
+		ASSERT_EQ(strcmp(said, stopped ? "kick out" : "kick on the 2"), 0);
+		ASSERT_EQ(kickState, 0);
+		running = 1;
+	}
+	kickBeat = 1;
+	kickCalls = 4;
 	/* a plain press after it is the roll again, in PLAY */
 	enterPerf();
 	press(BUT_SEQ2);

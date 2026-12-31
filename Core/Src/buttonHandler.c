@@ -965,7 +965,7 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			break;
 		case SEQ_DRUM2:
 			//LICHOMAT v0.2: SHIFT + step 2 one step later (both within the track length)
-			//LICHOMAT v0.13: held on the PLAY screen: the kick is out, and back on the one after the release
+			//LICHOMAT v0.13: held on the PLAY screen: the kick is out, and back on the line after the release
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
 			{
 				if(seq_isRunning())
@@ -1495,13 +1495,14 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 		frontPanel_sendData(SEQ_CC, SEQ_ROLL_ON_OFF, (seqButtonPressed & 0xf));
 	buttonHandler_stepRolls &= (uint16_t)~stepBit;
 
-	//LICHOMAT v0.13: the release of step 2 brings the kick back on the one, whatever is held now
+	//LICHOMAT v0.13: the release of step 2 brings the kick back on the one, or just after it on the 2,
+	//whatever is held now
 	if((seqButtonPressed == SEQ_DRUM2) && buttonHandler_kickHeld)
 	{
 		buttonHandler_kickHeld = 0;
-		seq_kickOut(0);
+		const uint8_t beat = seq_kickOut(0);
 		if(seq_isRunning())
-			menu_say("kick on the 1", 1000);
+			menu_say((beat == 2) ? "kick on the 2" : "kick on the 1", 1000);
 		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
 			led_setValue(0, ledNr);
 	}

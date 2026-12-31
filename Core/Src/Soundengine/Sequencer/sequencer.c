@@ -1287,13 +1287,16 @@ void seq_landAt(uint32_t absStep, uint8_t hole)
 	seq_mailboxPosted = 1;
 	seq_mailboxUnlock(primask);
 }
-/** LICHOMAT v0.13: the kick out while held; a tap within one seq_tick() keeps both its halves */
-void seq_kickOut(uint8_t held)
+/** LICHOMAT v0.13: the kick out while held; a tap within one seq_tick() keeps both its halves. No step
+ * begins between the look at the beat and the post, which seq_tick() applies before all else */
+uint8_t seq_kickOut(uint8_t held)
 {
 	const uint32_t primask = seq_mailboxLock();
+	const uint8_t beat = seqc_kickBeat();
 	seq_mailbox.kick = held ? SEQ_MB_KICK_OUT : (uint8_t)(seq_mailbox.kick | SEQ_MB_KICK_BACK);
 	seq_mailboxPosted = 1;
 	seq_mailboxUnlock(primask);
+	return beat;
 }
 //------------------------------------------------------------------------
 /** quantize a step to the seq_quantisation value*/

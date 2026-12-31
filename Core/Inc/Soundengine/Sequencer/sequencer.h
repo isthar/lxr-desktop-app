@@ -227,9 +227,10 @@ void seq_landOff(void);
 /** LICHOMAT v0.11: seqc_nextLine() for the main loop */
 uint32_t seq_nextLine(uint8_t unit, uint8_t least);
 void seq_landAt(uint32_t absStep, uint8_t hole);
-/** LICHOMAT v0.13: track 1, the kick, out from the next 16th on while held, back on the next bar's one
- * (seqc_kickHold(), seqc_kickBack()); posted like the rest */
-void seq_kickOut(uint8_t held);
+/** LICHOMAT v0.13: track 1, the kick, out from the next 16th on while held, back on the next bar's one, or
+ * let go in the first 16th of a bar on its beat 2 (seqc_kickHold(), seqc_kickBack()); posted like the
+ * rest. Returns that beat, 1 or 2, for a release now */
+uint8_t seq_kickOut(uint8_t held);
 //LICHOMAT v0.3: the step page's slide flag and probability, each keeping the other (plan D23, D26)
 void seq_setStepSlide(uint8_t pattern, uint8_t track, uint8_t step, uint8_t on);
 void seq_setStepProbKeepSlide(uint8_t pattern, uint8_t track, uint8_t step, uint8_t prob);
