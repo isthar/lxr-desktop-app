@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2026-12-31 13:50",
-    "phase": "Etap 5: 0.12 wydane i grane na LXR (31.12); 0.13 gotowe do próby na LXR",
-    "focus": "0.13 na Twoim LXR: skrzek, metal, ryk, CPU i pk",
+    "updated": "2026-12-31 17:28",
+    "phase": "Etap 5: 0.12 wydane; po próbie 0.13 na LXR (31.12) powstaje 0.14: tło na gałkach",
+    "focus": "0.14: tło (voi: intensywność i barwa, ruch, ciche odgłosy) na gałkach, wyświetlacz, szum hi-hatów",
     "branch": "main",
     "head": "205489d",
-    "next": "Ty: wgraj 0.13 i oceń rodzaje voi, spisz CPU i pk (E8.25); gdy chcesz: posty (E8.24), obrazek podglądu (E8.18), szkic wydania emulatora i wtyczki (E8.19), Actions (E8.5)",
-    "updated_at": "2026-12-31T13:50:00+01:00",
-    "now": ""
+    "next": "Ty: nic na teraz; plan strony PLAY i nagrania przyjdą do odsłuchu. Gdy chcesz: posty (E8.24), obrazek podglądu (E8.18), szkic wydania emulatora i wtyczki (E8.19), Actions (E8.5)",
+    "updated_at": "2026-12-31T17:28:00+01:00",
+    "now": "Analiza: wyświetlacz, hi-haty i brzmienie kitów, tło w kawałkach wzorcowych, mapa strony PLAY"
   },
   "epics": [
     {
@@ -1506,8 +1506,8 @@
     {
       "id": "E8.25",
       "epic": "E8",
-      "status": "do zrobienia",
-      "title": "Ty: 0.13 na LXR (ok. 10 min, CO-SPRAWDZIC.txt): skrzek, metal, ryk: zostaje, poprawić albo kosz; CPU i pk do porównania z 70 i 92; undo i stopa pod palcem (U57–U61)",
+      "status": "zrobione",
+      "title": "0.13 na LXR, werdykt 31.12: voi zostaje jako podkład (trochę za głośno, ma mieć intensywność i barwę na gałkach), djf i dub zostają, drt może zostać; gst rol tri gap i rodzaje voi do kosza; na wyświetlaczu czasem jf zamiast DJF; hi-haty szumią",
       "updated": "2026-12-31"
     },
     {
@@ -1515,6 +1515,13 @@
       "epic": "E8",
       "status": "w toku",
       "title": "Modwerk: wpis LICHOMAT mówi o wydaniu 0.12 (efekty, gotowy plik, grane na jednym LXR-02, pełne sprawdzenia otwarte); PR #3310 z isthar/modwerk, czeka na scalenie",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E8.27",
+      "epic": "E8",
+      "status": "do zrobienia",
+      "title": "Ty: 0.14 na LXR, gdy będzie gotowe: tło na gałkach, wyświetlacz, hi-haty",
       "updated": "2026-12-31"
     },
     {
@@ -1536,6 +1543,34 @@
       "epic": "E10",
       "status": "zrobione",
       "title": "0.13: niższy szczyt obciążenia na początku szesnastek; symulator, wszystkie efekty, 29 kitów: pk najwyżej 84, w 0.12 do 95; odczyt z LXR w E8.25",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.33",
+      "epic": "E10",
+      "status": "w toku",
+      "title": "0.14: wyświetlacz bez połówek znaków (jf, *.F zamiast DJF): test, który pokazuje błąd, potem poprawka",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.34",
+      "epic": "E10",
+      "status": "w toku",
+      "title": "Hi-haty szumią, kity brzmią inaczej? Porównanie firmware 1.7, 0.12 i 0.13 na Twoich kitach, głos po głosie",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.35",
+      "epic": "E10",
+      "status": "w toku",
+      "title": "Tło w ośmiu kawałkach wzorcowych: oddzielone od bębnów, z czego się składa, jak się rusza, jak głośno siedzi pod groovem",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.36",
+      "epic": "E10",
+      "status": "do zrobienia",
+      "title": "0.14: nowa strona PLAY: tło na gałkach (voi: intensywność i barwa, ruch, ciche odgłosy), nic pod SHIFT; bez gst rol tri gap i bez rodzajów voi",
       "updated": "2026-12-31"
     }
   ],
@@ -5602,6 +5637,11 @@
       "n": 718,
       "at": "2026-12-31 13:50",
       "text": "E10.30–E10.32: 0.13 zbudowane i sprawdzone na komputerze (gałąź v0.10-space, ebe7f26): 286 testów na hoście, 374 w emulatorze, 156 wtyczki, wszystkie bez błędów. Końcowa recenzja znalazła pisk przy wejściu skrzeku, naprawiony. Obraz i nagrania czekają na Ciebie (E8.25), na LXR 0.13 jeszcze nie grało. E8.26: do Modwerku poszedł PR #3310 z wpisem o 0.12."
+    },
+    {
+      "n": 719,
+      "at": "2026-12-31 17:28",
+      "text": "E8.25, E10.33–E10.36, E8.27: werdykt po 0.13 zapisany. voi, djf i dub zostają, drt może zostać; gst, rol, tri, gap i rodzaje voi wylatują z PLAY. Ruszyły: poprawka wyświetlacza, porównanie brzmienia kitów z firmware 1.7 i pomiar tła w ośmiu kawałkach wzorcowych. Z tego powstanie nowa strona PLAY: tło na gałkach."
     }
   ]
 }
