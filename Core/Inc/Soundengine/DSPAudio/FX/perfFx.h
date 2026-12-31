@@ -32,6 +32,18 @@ typedef enum { PERFFX_DUB, PERFFX_WARP, PERFFX_VOID, PERFFX_DIRT, PERFFX_KNOBS }
 
 /** a knob, 0..127 (main loop); warp is off at PERFFX_WARP_OFF, the others at 0 */
 void perfFx_set(perfFx_knob_t knob, uint8_t value);
+/** LICHOMAT v0.13: what the void's space is made of. Changed while it sounds it crosses over without a
+ * click; every kind is as loud as the room at the same knob, and the mix itself stays as it is in all */
+typedef enum
+{
+	PERFFX_VOID_ROOM,		/**< v0.12's dark room */
+	PERFFX_VOID_SCREECH,	/**< the room rings into a howling, moving resonance */
+	PERFFX_VOID_METAL,		/**< the room bent into metal, inharmonic */
+	PERFFX_VOID_ROAR,		/**< the room torn at the speed of a growl */
+	PERFFX_VOID_KINDS
+} perfFx_void_t;
+void perfFx_setVoidKind(uint8_t kind);
+uint8_t perfFx_voidKind(void);
 /** the throw: the echo's send open while on, whatever the dub knob says */
 void perfFx_throw(uint8_t on);
 /** every knob off and the tails cut within a block: the drop */

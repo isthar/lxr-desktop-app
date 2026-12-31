@@ -288,6 +288,10 @@ void perfFx_set(perfFx_knob_t knob, uint8_t value)
 		pfx_knob[knob] = (value > 127) ? 127 : value;
 }
 
+static volatile uint8_t pfx_kind;		/* perfFx_void_t */
+void perfFx_setVoidKind(uint8_t kind) { pfx_kind = (kind < PERFFX_VOID_KINDS) ? kind : PERFFX_VOID_ROOM; }
+uint8_t perfFx_voidKind(void) { return pfx_kind; }
+
 void perfFx_throw(uint8_t on) { pfx_throwOn = on ? 1 : 0; }
 
 void perfFx_drop(void)
