@@ -1,11 +1,11 @@
-# LICHOMAT 0.12: instrukcja
+# LICHOMAT 0.13: instrukcja
 
 LICHOMAT to nieoficjalny firmware dla Erica Synths LXR-02, zbudowany na fw 1.7. Erica Synths go nie robi, nie zatwierdza
 i nie wspiera.
 
 - Instalacja i droga z powrotem: [Instalacja i powrót do 1.7](#instalacja-i-powrót-do-17).
 - Pierwszy groove krok po kroku: [praca z LICHOMAT](praca-z-lichomat.md).
-- **Stan:** 0.12 grał dotąd na jednym LXR-02 (31 grudnia 2026); [lista sprawdzeń](hardware-checklist.md) jest otwarta.
+- **Stan:** 0.12 grał na jednym LXR-02, 0.13 jeszcze na żadnym; [lista sprawdzeń](hardware-checklist.md) jest otwarta.
 
 ## Ściąga: granie na żywo
 
@@ -20,16 +20,17 @@ i nie wspiera.
 | **krok 8** | to samo co krok 5 i kroki wzorca: wracają do ostatniego zapisu | od razu |
 | **krok 13** | cały zapisany wzorzec i kit; efekty zostają | kit od razu, wzorzec na swoim końcu |
 
+- **Nie pamiętasz kroku?** Trzymaj samo SHIFT: kroki 1–8 świecą, a po chwili LCD mówi, co robią:
+  `5home 6land 7morph 8undo`, po 2 sekundach `1void 2kick 3freeze 4throw`. Mrugają 5 i 7? Jest co cofać.
 - **Przed graniem zapisz wzorzec:** trzymaj SAVE, naciśnij krok 16, **puść SAVE**, naciśnij krok z numerem wzorca
   (`Current` na LCD). LCD pokaże `success!`. Potem PERF wraca na PLAY.
 - Kroki 8 i 13 kasują to, co niezapisane. Tego nie da się cofnąć.
-- Kroki 5, 7 i 8 nie ruszają `bpm rrt mrp srt`, wyciszeń, swingu, tempa ścieżek ani szablonów.
+- Kroki 5, 7 i 8 nie ruszają `bpm rrt mrp srt vkd`, wyciszeń, swingu, tempa ścieżek ani szablonów.
 - Na PLAY SHIFT + głos 7 odcisza wszystkie głosy.
 
 ### Ekrany PLAY
 
-**Naciśnij PERF** (to nie jest przycisk startu). Każde następne naciśnięcie pokazuje następny ekran. Widać od razu
-`gst rol tri gap`? To ekran 2: enkoder o kliknięcie w lewo pokazuje ekran 1.
+**Naciśnij PERF** (to nie jest przycisk startu): otwiera się ekran 1. Każde następne naciśnięcie pokazuje następny.
 
 ![Ekran PLAY 1 w emulatorze: djf, dub, voi i drt; na LXR-02 LCD pokazuje to samo](img/emu-play.png)
 
@@ -50,11 +51,24 @@ Głosy: 1–3 bębny (`drum`), 4 werbel, 5 clap i talerz, 6 hi-hat zamknięty, 7
 | 3 | `wrp` | blisko środka phaser, dalej metal | 64 to nic |
 | 3 | `mrp` | przejście w drugi kit | 0 to Twój kit; drugi wybierz wcześniej: LOAD + krok 9 |
 | 4 | `srt` | sample rate głosów, w lewo coraz brudniej | 127 to czysto |
+| 4 | `vkd` | rodzaj `voi`, to samo co SHIFT + krok 1 | `rom scr met roa`, po włączeniu `rom` |
+
+### Rodzaje `voi`: SHIFT + krok 1
+
+Podnieś `voi` do ok. 90. Każde SHIFT + krok 1 włącza następny rodzaj, a LCD pokazuje nazwę. Głośność zostaje podobna.
+
+| LCD | Rodzaj | Co słychać |
+|---|---|---|
+| `void: room` | pokój | ciemna przestrzeń, ta sama co w 0.12 |
+| `void: screech` | skrzek | po uderzeniach odzywa się wycie: skacze w górę albo w dół i wraca |
+| `void: metal` | metal | ciemny, rozstrojony metal, z każdym uderzeniem na innym tonie |
+| `void: roar` | ryk | pokój rwany na warkot, który narasta do następnej stopy |
 
 ### Ruchy
 
 | Na PLAY | Co robi |
 |---|---|
+| SHIFT + **krok 2**, trzymany | stopa pod palcem: milknie od następnej szesnastki, reszta gra dalej. **Puść chwilę przed jedynką:** wraca na jedynce. Puszczona tuż po niej, w pierwszej szesnastce taktu, wraca na drugiej ćwierćnucie, a później dopiero na następnej jedynce |
 | SHIFT + **krok 4**, trzymany | rzut w echo: dopóki trzymasz, w echo wchodzi wszystko, co gra, bez dołu. Puść, echo wybrzmiewa |
 | SHIFT + **krok 6**, trzymany | build-up: 2–4 takty, stopa znika, werble się zagęszczają. **Puść przed ostatnią ćwierćnutą taktu:** na jedynce wraca cały wzorzec, efekty i scatter są wyłączone. Puszczony później wraca takt dalej |
 | SHIFT + **krok 3** | freeze: zamraża ogon pogłosu; drugie naciśnięcie wyłącza |
@@ -63,6 +77,8 @@ Głosy: 1–3 bębny (`drum`), 4 werbel, 5 clap i talerz, 6 hi-hat zamknięty, 7
 | krok 8, trzymany | fill |
 | krok 9–16 | scena mute; zapis: COPY + krok 9–16 |
 
+- LCD potwierdza każde SHIFT + krok 1–8, np. `kick out` albo `home`, a krok 7 odlicza takty: `morph 4 bars`. Gałka
+  przywraca nazwy. Kroki 2 i 6 działają tylko w trakcie grania, inaczej widać `not playing`.
 - Efekt sam zniknął? Zabrakło mocy procesora. Skręć któryś z efektów, a wróci sam.
 - Projekt zapisuj, gdy LXR stoi.
 
@@ -77,7 +93,8 @@ Głosy: 1–3 bębny (`drum`), 4 werbel, 5 clap i talerz, 6 hi-hat zamknięty, 7
 
 ## Spis treści
 
-- [Cofnij (undo)](#cofnij-undo), [ekrany PLAY](#ekrany-play), [ruchy](#ruchy), [rytm w skrócie](#rytm-kanału-w-skrócie)
+- [Cofnij (undo)](#cofnij-undo), [ekrany PLAY](#ekrany-play), [rodzaje `voi`](#rodzaje-voi-shift--krok-1),
+  [ruchy](#ruchy), [rytm w skrócie](#rytm-kanału-w-skrócie)
 - [Instalacja i powrót do 1.7](#instalacja-i-powrót-do-17)
 - [Gdzie co jest](#gdzie-co-jest)
 - [Granie na żywo](#granie-na-żywo): cofanie, build-up, efekty, scatter, rolki, fill, sceny, bezpiecznik
@@ -91,17 +108,17 @@ Głosy: 1–3 bębny (`drum`), 4 werbel, 5 clap i talerz, 6 hi-hat zamknięty, 7
 
 **Najpierw skopiuj całą kartę SD na komputer.**
 
-1. Pobierz `LXR_V2_LICHOMAT_0.12.img`: na [stronie wydań](https://github.com/isthar/lxr-desktop-app/releases) znajdź
-   0.12. Zawiera wszystko z wcześniejszych wersji, więc wystarczy jedna instalacja.
+1. Pobierz `LXR_V2_LICHOMAT_0.13.img`: na [stronie wydań](https://github.com/isthar/lxr-desktop-app/releases) znajdź
+   0.13. Zawiera wszystko z wcześniejszych wersji, więc wystarczy jedna instalacja.
 2. Skopiuj plik do głównego folderu karty, bez zmiany nazwy. Usuń stamtąd każdy inny `LXR*.img`: updater instaluje
    pierwszy, który znajdzie.
 3. Wyłącz LXR i włóż kartę. Trzymaj przycisk enkodera i włącz LXR. Puść, gdy pojawi się `LXR Updater`.
-4. Poczekaj na `Update OK!`. LXR uruchomi się sam i pokaże `LICHOMAT` i `v0.12 unofficial`.
+4. Poczekaj na `Update OK!`. LXR uruchomi się sam i pokaże `LICHOMAT` i `v0.13 unofficial`.
 
-**Ekran został ciemny?** Usuń z karty plik 0.12, skopiuj na nią poprzedni albo `LXR_V2_V1.7.img` i zainstaluj tak samo.
+**Ekran został ciemny?** Usuń z karty plik 0.13, skopiuj na nią poprzedni albo `LXR_V2_V1.7.img` i zainstaluj tak samo.
 Komunikaty błędów updatera (np. karta w exFAT) wyjaśnia po angielsku [building.md](../building.md#troubleshooting).
 
-**Powrót do 1.7:** usuń z karty `LXR_V2_LICHOMAT_0.12.img`, skopiuj na nią oficjalny `LXR_V2_V1.7.img` od Erica Synths i
+**Powrót do 1.7:** usuń z karty `LXR_V2_LICHOMAT_0.13.img`, skopiuj na nią oficjalny `LXR_V2_V1.7.img` od Erica Synths i
 zainstaluj go tak samo. Updater się nie zmienia. Kity, wzorce, projekty i piosenki zostają na karcie, a 1.7 wczytuje je
 bez nowych ustawień: [zgodność z 1.7](#zgodność-z-17). Po angielsku:
 [building.md](../building.md#going-back-to-the-official-firmware).
@@ -166,8 +183,7 @@ bez nowych ustawień: [zgodność z 1.7](#zgodność-z-17). Po angielsku:
 
 Na co uważać:
 
-- **Wejście z drugiego ekranu:** gdy strona głosu stoi na drugim ekranie (np. `slt`), PLAY, strona rytmu i menu globalne
-  też otwierają się na drugim. Pierwszy jest o kliknięcie enkodera w lewo.
+- **Menu globalne na drugim ekranie?** Tak się otwiera, gdy strona głosu stoi na drugim (np. `slt`). Enkoder w lewo.
 - **Głos 1** jest wybrany po włączeniu, więc już pierwsze kliknięcie otwiera jego rytm.
 - **Nie używaj:** SHIFT + przycisk wyboru trzymane pół sekundy w trybie głosu i ruch gałki. To pozostałość z fw 1.x:
   zapisuje p-lock na innym kroku niż wybrany albo nie zapisuje nic.
@@ -183,8 +199,10 @@ Na co uważać:
 - Przycisk wyboru pokazuje tylko stronę głosu: kroki dalej grają rolki, fill i sceny. Żeby znów klikać uderzenia,
   naciśnij potem VOICE dwa razy.
 - SHIFT + głos odcisza wszystkie głosy od 1 do niego.
-- SHIFT można puścić, gdy krok jest już wciśnięty: kroki 4 i 6 działają, dopóki trzymasz sam krok.
-- SHIFT + kroki 1 i 2 (rotacja) nic tu nie robią, żeby pomyłka nie przesunęła ścieżki.
+- SHIFT można puścić, gdy krok jest już wciśnięty: kroki 2, 4 i 6 działają, dopóki trzymasz sam krok.
+- SHIFT + kroki 1 i 2 nie obracają tu ścieżki, jak na innych stronach: to rodzaj `voi` i stopa pod palcem.
+- **Stopa pod palcem** to głos 1. Krótkie naciśnięcie to cisza do najbliższej jedynki. Uderzenie, które już brzmi,
+  wybrzmiewa do końca. Rolka stopy (krok 1) gra mimo to, a wyciszenia i sceny się nie zmieniają.
 
 ### Cofanie: szczegóły
 
@@ -540,7 +558,8 @@ Z powrotem: `bpm` na 2 albo więcej. Drobiazgi:
 - **Strona CPU:** SHIFT + krok 12, aż pojawi się `CPU ..% pk ..%`. `CPU` to średnie obciążenie w ostatniej sekundzie,
   `pk` najcięższy blok audio w tej sekundzie, w procentach czasu bloku (1,45 ms). `Qmax` i `ovf` są do zgłaszania
   błędów.
-- Na sprawdzonym LXR było `CPU` 70 i `pk` 92 przy `voi`, `dub`, `wrp` i `drt` na maksimum.
+- Z 0.12 na sprawdzonym LXR było `CPU` 70 i `pk` 92 przy `voi`, `dub`, `wrp` i `drt` na maksimum. W 0.13 `pk` powinien
+  być niższy, a skrzek, metal i ryk biorą ok. 1 punkt więcej niż pokój: to z symulatora, na LXR jeszcze niezmierzone.
 
 ## Pliki
 
@@ -562,7 +581,7 @@ Z powrotem: `bpm` na 2 albo więcej. Drobiazgi:
 | Wzorzec | kroki z warunkami, `sld` i `mic`, `len`, `shu`, `tmp hmt hmv dly`, `tpl amt` (więc i `swg`), `vtp vdp` |
 | Kit | brzmienie głosów, slot efektu, pogłos, rumble, `syn`, `djr`, `slt`, przełącznik `vol` |
 | Projekt | sceny mute, własne szablony (`USERTPL.LCH`), ustawienia globalne: `bpm`, `trg`, `rqn`, `scn` |
-| Nigdzie | gałki efektów i scatter (`djf` w kicie to zawsze 64), freeze, bieżące wyciszenia, ustawienia generatora |
+| Nigdzie | gałki efektów i scatter (`djf` w kicie to zawsze 64), rodzaj `voi`, freeze, bieżące wyciszenia, ustawienia generatora |
 
 - Zapis projektu w trakcie grania może na końcu krótko zabrzęczeć, jak w oryginalnym firmware. Zapisuj, gdy LXR stoi.
 - Pełna karta: LCD pokazuje `SD Card error:` i `Card full!`. Własne szablony czekają wtedy w `/tmp`.
@@ -585,7 +604,7 @@ Pliki chodzą w obie strony bez błędów, ale zapis w 1.7 traci to, czego 1.7 n
 - Notatki do wydania: [0.1](release-notes-v0.1.md) (po angielsku), [0.2](release-notes-v0.2.md),
   [0.3](release-notes-v0.3.md), [0.4](release-notes-v0.4.md), [0.5](release-notes-v0.5.md),
   [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md), [0.8](release-notes-v0.8.md),
-  [0.9](release-notes-v0.9.md), [0.12](release-notes-v0.12.md). Wersji 0.10 i 0.11 nie wydano. Po angielsku, wersja po
-  wersji: [changes.md](changes.md).
+  [0.9](release-notes-v0.9.md), [0.12](release-notes-v0.12.md), [0.13](release-notes-v0.13.md). Wersji 0.10 i 0.11 nie
+  wydano. Po angielsku, wersja po wersji: [changes.md](changes.md).
 - Przepisy: [groove](groove-recipes-v0.6.md), [kity z pogłosem](kit-recipes-v0.4.md), [klik](kit-recipes-v0.5.md).
-- Sprawdzenia na urządzeniu: [lista](hardware-checklist.md) (0.12: U50–U56), [plan sesji](test-session-v0.6.md).
+- Sprawdzenia na urządzeniu: [lista](hardware-checklist.md) (0.13: U57–U61), [plan sesji](test-session-v0.6.md).

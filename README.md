@@ -72,7 +72,9 @@ LICHOMAT, and the start-up screen shows `LICHOMAT` and `v0.12 unofficial`. The o
 For a first try, start a pattern, press the second mode button until the display shows `djf dub voi drt`, and
 turn knob 3 (`voi`, the dark space): quiet up to about 40, most of it from 64 to 100.
 
-To build the file yourself on a Mac, run `tools/setup-toolchain.sh` once, then `tools/check.sh`.
+To build the file yourself on a Mac, run `tools/setup-toolchain.sh` once, then `tools/check.sh`. This source
+is version 0.13, which has not run on a device yet: `voi` in four kinds, the kick out by hand, and a display that
+says what the buttons do.
 Everything about building, installing, going back and troubleshooting:
 [building and installing](docs/building.md).
 

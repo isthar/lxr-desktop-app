@@ -26,6 +26,8 @@ extern "C" {
 int dev_shotStart(int width, int height, double scale, char *err, size_t n);
 /** the panel from the shell's newest snapshot, as a PNG at path; 0, or -1 with the reason in err */
 int dev_shot(app_shell_t *s, const char *path, char *err, size_t n);
+/** knob k (1-4) was turned by degrees: only for the drawing, as the window turns it under a hand */
+void dev_shotKnob(unsigned k, int degrees);
 void dev_shotStop(void);
 
 #ifdef __cplusplus

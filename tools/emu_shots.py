@@ -14,6 +14,8 @@ no audio and no MIDI, presses the panel's buttons and turns its knobs from a scr
 draws the app's panel at 1100x640 points, 2 pixels a point:
 
 - emu-splash.png: the start-up screen;
+- emu-play.png: playing, the PLAY screen with the four effects up;
+- emu-scatter.png: playing, its second screen with the four scatter knobs up;
 - emu-groove.png: playing, the hihat track's page with the groove template 'swg';
 - emu-generator.png: playing, the generator's page with 'hat' on the hihat track;
 - emu-reverb.png: playing, the reverb's page.
@@ -41,8 +43,8 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import kit_build  # noqa: E402  (the demo card, as the kits' demos are made)
 
 # the panel's buttons (emu/app/gui/panel_layout.c)
-SHIFT, PLAY, PERF, CL_HH = 32, 33, 25, 6
-STEP15 = 13
+SHIFT, PLAY, VOICE, PERF, CL_HH = 32, 33, 24, 25, 6
+STEP5, STEP15 = 31, 13
 
 
 def shift(button, at):
@@ -55,13 +57,20 @@ def shift(button, at):
 # knob moves a list one entry each 20 degrees
 SCENES = [
     ('emu-splash.png', ('LICHOMAT', 'v'), []),
-    ('emu-groove.png', ('TPL amt', 'swg'), ['2.0 press %d' % PLAY, '2.4 press %d' % CL_HH] + shift(PERF, 3.0)
-     + shift(PERF, 3.6) + shift(PERF, 4.2) + ['4.8 knob 1 20']),
-    ('emu-generator.png', ('TYP sty den lev', 'hat'), shift(PERF, 6.0) + shift(PERF, 6.6) + ['7.2 knob 1 20']),
-    ('emu-reverb.png', ('LVL siz dec ton', ''), shift(STEP15, 8.4) + shift(STEP15, 9.0)),
+    # the shots of PLAY are taken just after a beat (120 BPM from 2.0 on), when the play LED is lit
+    ('emu-play.png', ('DJF dub voi drt', ''), ['2.0 press %d' % PLAY, '2.4 press %d' % PERF, '2.7 knob 1 40',
+     '2.8 knob 2 124', '2.9 knob 3 200', '3.0 knob 4 96']),
+    ('emu-scatter.png', ('GST rol tri gap', ''), ['3.9 press %d' % PERF, '4.2 knob 1 140', '4.3 knob 2 96',
+     '4.4 knob 3 104', '4.5 knob 4 60']),
+    # everything home, and back to the track's pages
+    ('emu-groove.png', ('TPL amt', 'swg'), shift(STEP5, 5.4) + ['6.0 press %d' % VOICE, '6.4 press %d' % CL_HH]
+     + shift(PERF, 7.0) + shift(PERF, 7.6) + shift(PERF, 8.2) + ['8.8 knob 1 20']),
+    ('emu-generator.png', ('TYP sty den lev', 'hat'), shift(PERF, 10.0) + shift(PERF, 10.6) + ['11.2 knob 1 20']),
+    ('emu-reverb.png', ('LVL siz dec ton', ''), shift(STEP15, 12.4) + shift(STEP15, 13.0)),
 ]
-SHOT_AT = {'emu-splash.png': 0.5, 'emu-groove.png': 5.6, 'emu-generator.png': 8.0, 'emu-reverb.png': 9.8}
-END = 10.3
+SHOT_AT = {'emu-splash.png': 0.5, 'emu-play.png': 3.6, 'emu-scatter.png': 5.1, 'emu-groove.png': 9.6,
+           'emu-generator.png': 12.0, 'emu-reverb.png': 13.8}
+END = 14.3
 SIZE = '1100x640'  # points: the app's first window is 1100x730, the panel's foot is empty below 640
 
 
