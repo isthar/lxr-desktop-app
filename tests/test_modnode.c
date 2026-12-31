@@ -55,6 +55,9 @@ void paramArray_setParameter(uint16_t idx, ptrValue newValue)
 	(void)newValue;
 }
 
+static uint32_t turn = 1000;	/* the blocks for which a hit of a voice counts */
+uint32_t seq_voiceTurn(uint8_t voice) { return turn + voice; }
+
 static uint8_t sentTo;		/* what a node wrote last */
 static float sent;
 void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFloatModulator, float v)
@@ -134,16 +137,92 @@ TEST(modnode_turns_a_play_knob)
 			for (float lfo = 0.f; lfo <= 1.f; lfo += .125f)
 			{
 				activeParameters[knob[k].par] = (uint8_t)at;
+				sent = -1.f;
+				sentTo = 0;
 				modNode_updateValue(node(7), lfo);
+				if (at == 0 && knob[k].rests)
+				{	/* nothing is written there: the knob has done that, and a step's own value stays */
+					ASSERT_TRUE(sent == -1.f);
+					continue;
+				}
 				ASSERT_EQ(sentTo, id - 128);
 				float want = fminf(fmaxf(at / 127.f + 2.f * lfo - 1.f, 0.f), 1.f);
 				if (knob[k].rests)
-					want = at == 0 ? 0.f : fmaxf(want, 1.5f / 127.f);
+					want = fmaxf(want, 1.5f / 127.f);
 				ASSERT_NEAR(sent, want, 1e-6);
-				ASSERT_TRUE(at == 0 || !knob[k].rests || (int)(sent * 127) >= 1);
+				ASSERT_TRUE(!knob[k].rests || (int)(sent * 127) >= 1);
 			}
 		modNode_setDestination(node(7), 0);
 	}
+}
+
+/* LICHOMAT v0.14: the DJ filter has a number of its own and no place in the sound's memory, as they have none */
+TEST(modnode_turns_the_dj_filter)
+{
+	resetNodes();
+	parameterArray[PAR_DJ_FILTER].ptr = parameterArray;
+	parameterArray[PAR_DJ_FILTER].type = TYPE_SPECIAL_F;
+	activeParameters[PAR_DJ_FILTER] = 64;
+	modNode_setDestination(node(8), PAR_DJ_FILTER);
+	node(8)->amount = 0.5f;
+	modNode_updateValue(node(8), 1.f);
+	ASSERT_EQ(sentTo, PAR_DJ_FILTER - 128);
+	ASSERT_NEAR(sent, 1.f, 1e-6);
+	modNode_updateValue(node(8), 0.f);
+	ASSERT_NEAR(sent, 64.f / 127.f - 0.5f, 1e-6);
+	modNode_setDestination(node(8), 0);
+}
+
+/* LICHOMAT v0.14: the whole mix hears what the velocity of a voice's last hit has turned also when the voice is silent. So
+ * it stands where the knob does until the first hit, and again when none has come for a turn; then nothing is written there
+ * and what a step does stays. On a voice's own parameter nothing changes */
+TEST(modnode_velocity_on_the_mix_goes_back)
+{
+	static float own = 0.f;
+	const uint16_t id = PLAY_TARGET_FIRST;		/* voi */
+	resetNodes();
+	for (int i = 0; i < 6; i++)
+		modNode_setDestination(node(i), 0);
+	parameterArray[id].ptr = parameterArray;
+	parameterArray[id].type = TYPE_SPECIAL_F;
+	activeParameters[PAR_FX_VOID] = 40;
+	node(3)->lastVal = 0.f;
+	node(3)->amount = 1.f;
+	modNode_setDestination(node(3), id);
+	modNode_reassignVeloMod();
+	ASSERT_EQ(sentTo, id - 128);
+	ASSERT_NEAR(sent, 40.f / 127.f, 1e-6);
+	modNode_updateValue(node(3), 1.f);		/* a hit */
+	ASSERT_NEAR(sent, 1.f, 1e-6);
+	for (uint32_t block = 0; block <= turn + 3u; block++)
+	{
+		sent = -1.f;
+		modNode_reassignVeloMod();
+		ASSERT_NEAR(sent, 1.f, 1e-6);
+	}
+	modNode_reassignVeloMod();
+	ASSERT_NEAR(sent, 40.f / 127.f, 1e-6);
+	sent = -1.f;
+	for (int block = 0; block < 2000; block++)
+		modNode_reassignVeloMod();
+	ASSERT_TRUE(sent == -1.f);
+	modNode_updateValue(node(3), 1.f);		/* and the next one counts */
+	sent = -1.f;
+	modNode_reassignVeloMod();
+	ASSERT_NEAR(sent, 1.f, 1e-6);
+	/* one of a voice's own */
+	parameterArray[5].ptr = &own;
+	parameterArray[5].type = TYPE_FLT;
+	activeParameters[5] = 40;
+	modNode_setDestination(node(3), 5);
+	modNode_updateValue(node(3), 1.f);
+	for (uint32_t block = 0; block < 3u * turn; block++)
+	{
+		sent = -1.f;
+		modNode_reassignVeloMod();
+		ASSERT_NEAR(sent, 1.f, 1e-6);
+	}
+	modNode_setDestination(node(3), 0);
 }
 
 TEST_MAIN()

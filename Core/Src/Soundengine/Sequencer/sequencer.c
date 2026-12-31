@@ -451,36 +451,156 @@ static void seq_sendMidi(MidiMsg msg)
 
 
 //------------------------------------------------------------------------------
-static uint8_t seq_mixLocks;	/**< LICHOMAT v0.14: a bit for each track with a step's value on the whole mix */
-static uint8_t seq_isMixTarget(uint16_t dest)
+/** LICHOMAT v0.14: what steps do to the whole mix: to a PLAY knob or the DJ filter. A step's value stays until its track
+ * plays again. On the mix it goes back to the knob's when that does not come: the track has not played for a whole turn
+ * and a step (the step was taken out, was one for the fill, another pattern goes without it), it is muted, or the
+ * sequencer has stopped. Times are the master's 16ths since START */
+static INDTCMZ struct
 {
-	return (dest == PAR_DJ_FILTER) || (playTarget_par(dest) != dest);
-}
+	uint32_t step;			/**< the 16th that plays */
+	uint32_t hit[NUM_TRACKS];	/**< when a step of the track last played, */
+	uint32_t own[NUM_TRACKS];	/**< and one with a voi, snd or dub over 0 */
+	uint8_t ofs[NUM_TRACKS];	/**< which of them, for a turn: PLAY_TARGET_BIT() */
+	uint8_t on;			/**< a bit for each track: a value of its is in the sound */
+	volatile uint8_t silent;	/**< the targets whose steps are silent, */
+	volatile uint8_t silence;	/**< since now */
+} seq_mix;
 //------------------------------------------------------------------------------
+/** what a step does: param1Nr..param2Val, all of it at once */
 static void seq_parseAutomationNodes(uint8_t track, const Step* stepData)
 {
+	const uint8_t bit = (uint8_t)(1u << track), val[2] = { stepData->param1Val, stepData->param2Val };
+	uint8_t nr[2] = { stepData->param1Nr, stepData->param2Nr }, own = 0, on = 0;
+	for(uint8_t k=0;k<2;k++)
+	{
+		if(!playTarget_onMix(nr[k]))
+			continue;
+		const uint8_t target = (nr[k] >= PLAY_TARGET_FIRST) ? (PLAY_TARGET_BIT(nr[k]) & PLAY_TARGETS_HEARD) : 0;
+		if(val[k])
+			own |= target;
+		if(target & seq_mix.silent)
+			nr[k] = NO_AUTOMATION;
+		else
+			on = bit;
+	}
 	//set new destination
-	autoNode_setDestination(&seq_automationNodes[track][0], stepData->param1Nr);
-	autoNode_setDestination(&seq_automationNodes[track][1], stepData->param2Nr);
+	autoNode_setDestination(&seq_automationNodes[track][0], nr[0]);
+	autoNode_setDestination(&seq_automationNodes[track][1], nr[1]);
 	//set new mod value
-	autoNode_updateValue(&seq_automationNodes[track][0], stepData->param1Val);
-	autoNode_updateValue(&seq_automationNodes[track][1], stepData->param2Val);
-	if(seq_isMixTarget(stepData->param1Nr) || seq_isMixTarget(stepData->param2Nr))
-		seq_mixLocks |= (uint8_t)(1u << track);
+	autoNode_updateValue(&seq_automationNodes[track][0], val[0]);
+	autoNode_updateValue(&seq_automationNodes[track][1], val[1]);
+	seq_mix.hit[track] = seq_mix.step;
+	seq_mix.on = (uint8_t)((seq_mix.on & ~bit) | on);
+	if(own)
+	{
+		seq_mix.own[track] = seq_mix.step;
+		seq_mix.ofs[track] |= own;
+	}
 }
 //------------------------------------------------------------------------------
-/** LICHOMAT v0.14: a step's value stays until its track plays again. On the whole mix (a PLAY knob, the DJ filter) it
- * goes back to the knob's when that will not come: the track is muted, or the sequencer has stopped */
+/** LICHOMAT v0.14: a track's values on the mix go back to the knobs; all of them, or those of targets */
+static void seq_mixBack(uint8_t track, uint8_t targets)
+{
+	uint8_t left = 0;
+	for(uint8_t k=0;k<2;k++)
+	{
+		AutomationNode *const node = &seq_automationNodes[track][k];
+		if(!playTarget_onMix(node->destination))
+			continue;
+		if((targets == 0) || ((node->destination >= PLAY_TARGET_FIRST) && (PLAY_TARGET_BIT(node->destination) & targets)))
+			autoNode_setDestination(node, NO_AUTOMATION);
+		else
+			left = 1;
+	}
+	if(!left)
+		seq_mix.on &= (uint8_t)~(1u << track);
+}
+//------------------------------------------------------------------------------
+/** from every seq_tick() with a value on the mix */
 static void seq_dropMixLocks(void)
 {
+	const uint8_t gone = seq_running ? seq_mutedTracks : 0xffu, silence = seq_mix.silence ? seq_mix.silent : 0;
+	seq_mix.silence = 0;
+	if(!(seq_mix.on & gone) && !silence)
+		return;
 	for(uint8_t track=0;track<NUM_TRACKS;track++)
-		if((seq_mixLocks & (1u << track)) && (!seq_running || (seq_mutedTracks & (1u << track))))
+		if(seq_mix.on & (1u << track))
 		{
-			seq_mixLocks &= (uint8_t)~(1u << track);
-			for(uint8_t k=0;k<2;k++)
-				if(seq_isMixTarget(seq_automationNodes[track][k].destination))
-					autoNode_setDestination(&seq_automationNodes[track][k], NO_AUTOMATION);
+			if(gone & (1u << track))
+				seq_mixBack(track, 0);
+			else if(silence)
+				seq_mixBack(track, silence);
 		}
+}
+//------------------------------------------------------------------------------
+/** LICHOMAT v0.6: how long a step of track is in pattern at the track's own tempo, in the core's ticks: 96 are a 16th */
+static uint16_t seq_stepTicks(uint8_t track, uint8_t pattern)
+{
+	static const uint16_t ticks[GROOVE_TEMPO_COUNT] = { 384, 288, 192, 144, 128, 96, 72, 64, 48, 32, 24 };
+	return ticks[trackGroove_checked(seq_patternSet.groove[pattern][track]).tempo + GROOVE_TEMPO_X1];
+}
+//------------------------------------------------------------------------------
+/** the 16ths that a turn of a track takes, and one more */
+static uint32_t seq_trackTurn(uint8_t track)
+{
+	const uint8_t len = seq_patternSet.length[seq_activePattern][track];
+	return (((len == 0) ? 16u : len) * (uint32_t)seq_stepTicks(track, seq_activePattern) + 95u) / 96u + 1u;
+}
+//------------------------------------------------------------------------------
+/** at each master boundary: what is over. After START, or a jump, what was before is: the difference wraps */
+static void seq_mixBoundary(uint32_t absStep)
+{
+	seq_mix.step = absStep;
+	for(uint8_t track=0;track<NUM_TRACKS;track++)
+	{
+		const uint8_t on = (seq_mix.on >> track) & 1u;
+		if(!on && !seq_mix.ofs[track])
+			continue;
+		const uint32_t turn = seq_trackTurn(track);
+		if((absStep - seq_mix.own[track]) > turn)
+			seq_mix.ofs[track] = 0;
+		if(on && ((absStep - seq_mix.hit[track]) > turn))
+			seq_mixBack(track, 0);
+	}
+}
+//------------------------------------------------------------------------------
+void seq_silenceMixSteps(uint8_t targets, uint8_t silent)
+{
+	const uint32_t primask = seq_mailboxLock();
+	if(silent)
+	{
+		seq_mix.silent |= (uint8_t)(targets & PLAY_TARGETS_HEARD);
+		seq_mix.silence = 1;
+	}
+	else
+		seq_mix.silent &= (uint8_t)~targets;
+	seq_mailboxUnlock(primask);
+}
+//------------------------------------------------------------------------------
+uint8_t seq_mixSteps(void)
+{
+	uint8_t ofs = 0;
+	if(seq_running)
+		for(uint8_t track=0;track<NUM_TRACKS;track++)
+			if(!(seq_mutedTracks & (1u << track)))
+				ofs |= seq_mix.ofs[track];
+	return (ofs & ~seq_mix.silent) ? 1 : ofs ? 2 : 0;
+}
+//------------------------------------------------------------------------------
+/** until its track comes round again; one that is muted plays from outside if at all: a beat; two seconds with the
+ * sequencer stopped, for the same reason */
+uint32_t seq_voiceTurn(uint8_t voice)
+{
+	uint32_t steps = 0;
+	if(!seq_running || (seq_tempo == 0))
+		return 1380u;
+	for(uint8_t track=voice;track<((voice < 5u) ? voice + 1u : (uint32_t)NUM_TRACKS);track++)	//voice 6 has the two hats
+	{
+		const uint32_t turn = (seq_mutedTracks & (1u << track)) ? 4u : seq_trackTurn(track);
+		if(turn > steps)
+			steps = turn;
+	}
+	return steps * 10346u / seq_tempo;	//a 16th is 15 / tempo seconds, a block 64 / 44140
 }
 //------------------------------------------------------------------------------
 /** LICHOMAT v0.5: a record's own p-locks, applied by vsched.c at the record's sample (S8) */
@@ -2225,6 +2345,7 @@ static void seq_cbStepBoundary(void *ctx, uint32_t absStep)
 
 	//---------- now check if the master track is at a full beat position to flash the start/stop button --------
 	const uint8_t masterStepPos = seqc_barStep();   //LICHOMAT v0.2: the master bar
+	seq_mixBoundary(absStep);	//LICHOMAT v0.14
 	perfHome_boundary(absStep);	//LICHOMAT v0.11: the knobs arrive at home at its very step
 	seq_muteSceneBoundary(masterStepPos);   //LICHOMAT v0.3: a recalled mute scene (plan D18)
 	if((masterStepPos&3) == 0)
@@ -2322,6 +2443,8 @@ static void seq_cbTransport(void *ctx, seqc_transport_t change)
 		break;
 
 	case SEQC_TRANSPORT_START:
+		seq_mix.silent = 0;		//LICHOMAT v0.14: the pattern plays as it is written
+		//fall through
 	case SEQC_TRANSPORT_CONTINUE:
 		seq_running = 1;
 		//abort pattern save timer, since seq is running again...
@@ -2611,7 +2734,7 @@ void seq_tick()
 	//again: the nested call must not touch the mailbox, the queues or the core
 	if(seq_inTick || !seq_coreReady)
 		return;
-	if(seq_mixLocks)
+	if(seq_mix.on)
 		seq_dropMixLocks();
 	if(!seq_mailboxPosted && !seq_voiceOffPending && !seqp_syncWaiting() && !uart_midiWaiting() && !usb_midiWaiting()
 			&& seqc_idle(seqp_now()))
@@ -2923,12 +3046,10 @@ void seq_setStepFlam(uint8_t pattern, uint8_t track, uint8_t step, uint8_t flam)
  * tempo seq_getBpm() and the track's tempo, rounded half away from zero (spec v0.6 M16) */
 int32_t seq_stepMicroTenthsMs(uint8_t track, uint8_t pattern, uint8_t value)
 {
-	static const uint16_t ticks[GROOVE_TEMPO_COUNT] = { 384, 288, 192, 144, 128, 96, 72, 64, 48, 32, 24 };
 	const uint16_t bpm = seq_getBpm();
 	if((track >= NUM_TRACKS) || (pattern >= NUM_PATTERN) || (bpm == 0)) return 0;
-	const TrackGroove g = trackGroove_checked(seq_patternSet.groove[pattern][track]);
 	//T/96 of a step of L/96 sixteenths of 15,000/bpm ms: T L 15625 / (bpm 960) tenths
-	const int32_t num = ((int32_t)value - STEP_MICRO_MAX) * (int32_t)ticks[g.tempo + GROOVE_TEMPO_X1] * 15625;
+	const int32_t num = ((int32_t)value - STEP_MICRO_MAX) * (int32_t)seq_stepTicks(track, pattern) * 15625;
 	const int32_t den = (int32_t)bpm * 960;
 	return num >= 0 ? (2 * num + den) / (2 * den) : -((-2 * num + den) / (2 * den));
 }

@@ -295,6 +295,9 @@ void perfFx_set(perfFx_knob_t knob, uint8_t value)
 		pfx_knob[knob] = (value > 127) ? 127 : value;
 }
 
+/* an echo goes on that no knob holds any more, 60 dB under full scale or louder */
+uint8_t perfFx_rings(void) { return s.echoOn && (pfx_knob[PERFFX_DUB] == 0) && (s.echoMs > 1e-6f); }
+
 void perfFx_drop(void)
 {
 	pfx_knob[PERFFX_DUB] = pfx_knob[PERFFX_VOID] = pfx_knob[PERFFX_DIRT] = 0;

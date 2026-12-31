@@ -1572,6 +1572,16 @@ static uint8_t interpolate(uint8_t a, uint8_t b, uint8_t x)
 }
 
 //----------------------------------------------------
+//LICHOMAT v0.14: parameter index between the two kits. An LFO's sync of 8 or 16 bars stands behind 1/32 in its list, and
+//between it and another there is no way through the list: the nearer kit's counts
+static uint8_t preset_between(uint16_t index, uint8_t morph)
+{
+	const uint8_t a = activeParameters[index], b = morphParameters[index];
+	if((index >= PAR_SYNC_LFO1) && (index <= PAR_SYNC_LFO6) && ((a > 11) || (b > 11)))
+		return (morph < 128) ? a : b;
+	return interpolate(a, b, morph);
+}
+//----------------------------------------------------
 IN_ITCM_RAM void preset_sendDrumsetParametersImmediate()
 {
 		//special case mod targets
@@ -1617,6 +1627,8 @@ IN_ITCM_RAM void preset_sendDrumsetParametersImmediate()
 		{
 
 			uint8_t paramNumber = parameterOrder[i];
+			if(paramNumber == PAR_NRPN_DATA_ENTRY_COARSE)	//LICHOMAT v0.14: MIDI's controller 6, no sound: it wrote the kit's 0
+				continue;				//to the NRPN that was set last, a PLAY knob's
 
 			//const uint8_t morph = activeParameters[PAR_MORPH];
 
@@ -2470,8 +2482,13 @@ void preset_morph_tick()
 
 		static MidiMsg msg = {0};
 
+		if(morph_index == PAR_NRPN_DATA_ENTRY_COARSE)	//LICHOMAT v0.14: as in preset_sendDrumsetParametersImmediate()
+		{
+			morph_index++;
+			return;
+		}
 
-		const uint8_t val = interpolate(activeParameters[morph_index],morphParameters[morph_index],morph);
+		const uint8_t val = preset_between(morph_index, morph);
 
 
 		if(morph_index < 128)
@@ -2562,7 +2579,7 @@ void preset_morph(uint8_t morph)
 //----------------------------------------------------
 uint8_t preset_getMorphValue(uint16_t index, uint8_t morph)
 {
-	return interpolate(activeParameters[index],morphParameters[index],morph);
+	return preset_between(index, morph);
 };
 //----------------------------------------------------
 

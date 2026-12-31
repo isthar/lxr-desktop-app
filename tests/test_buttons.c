@@ -109,7 +109,8 @@ void menu_setActiveVoice(uint8_t voiceNr) { menu_activeVoice = voiceNr; }
 uint8_t menu_getViewedPattern(void) { return 0; }
 void menu_setShownPattern(uint8_t patternNr) { (void)patternNr; }
 void menu_setLoadSaveCategory(uint8_t cat) { (void)cat; }
-void menu_parseGlobalParam(uint16_t paramNr, uint8_t value) { (void)paramNr; (void)value; }
+static uint8_t globalSent[NUM_PARAMS];	/* what each parameter had last from menu_parseGlobalParam(), as in the sound */
+void menu_parseGlobalParam(uint16_t paramNr, uint8_t value) { if (paramNr < NUM_PARAMS) globalSent[paramNr] = value; }
 static int repaintCalls;
 void menu_repaint(void) { repaintCalls++; }
 static int firstScreenCalls;		/* LICHOMAT v0.11 */
@@ -634,6 +635,36 @@ TEST(buttons_held_step_takes_two_parameters)
 	ASSERT_EQ(activeParameters[50], 11);
 }
 
+TEST(buttons_held_step_leaves_the_pots_their_own_values)
+{
+	/* LICHOMAT v0.14: what goes by where a pot stands (the way home, a step's end) finds that while the step shows its own;
+	 * and one that a third parameter puts out, heard while it was turned (the dirt), is heard where it stands again */
+	reset();
+	clearLocks();
+	press(BUT_SEQ1);
+	for (int p = 0; p < NUM_PARAMS; p++)
+		activeParameters[p] = globalSent[p] = 11;
+	ASSERT_TRUE(buttonHandler_pot(PAR_FX_VOID) == &activeParameters[PAR_FX_VOID]);
+	lock(0, 2, 0, PLAY_TARGET_FIRST, 77);
+	holdShiftAndSelect(BUT_SELECT3);
+	ASSERT_EQ(activeParameters[PAR_FX_VOID], 77);
+	ASSERT_EQ(*buttonHandler_pot(PAR_FX_VOID), 11);
+	ASSERT_TRUE(buttonHandler_pot(PAR_FX_DUB) == &activeParameters[PAR_FX_DUB]);
+	*buttonHandler_pot(PAR_FX_VOID) = 3;		/* BAR< */
+	turnLocked(PAR_FX_DIRT, 50);
+	menu_parseGlobalParam(PAR_FX_DIRT, 50);
+	turnLocked(PAR_BED_MOVE, 60);
+	turnLocked(PAR_BED_GATE, 70);
+	ASSERT_EQ(activeParameters[PAR_FX_DIRT], 11);
+	ASSERT_EQ(globalSent[PAR_FX_DIRT], 11);
+	ASSERT_EQ(activeParameters[PAR_FX_VOID], 3);
+	ASSERT_EQ(globalSent[PAR_FX_VOID], 3);
+	releaseShiftAndSelect(BUT_SELECT3);
+	ASSERT_EQ(activeParameters[PAR_BED_MOVE], 11);
+	ASSERT_EQ(activeParameters[PAR_BED_GATE], 11);
+	ASSERT_TRUE(buttonHandler_pot(PAR_BED_MOVE) == &activeParameters[PAR_BED_MOVE]);
+}
+
 TEST(buttons_automation_step_past_63_is_not_armed)
 {
 	/* step 10 selected: fw 1.7 armed step 9 * 8 + 7 = 79, past the 64 steps of the
@@ -959,12 +990,12 @@ TEST(buttons_perf_leds_tell_the_screen_and_the_way_home)
 	menu_activeBar = 1;
 	ledValue[LED_MODE2] = 1;		/* led_setMode2() is the test's own */
 	ASSERT_EQ(strcmp(playLeds(), "o--"), 0);
-	/* the second screen of pots blinks, as VOICE's second page does; the tempo's does not */
+	/* the second screen of pots blinks, as VOICE's second page does; on the tempo row, whose pots are others, it is dark */
 	playScreen = 1;
 	ASSERT_EQ(strcmp(playLeds(), "*--"), 0);
 	ASSERT_EQ(shown[LED_MODE2], 1);		/* lit until the blink turns, which takes a clock */
 	playScreen = 2;
-	ASSERT_EQ(strcmp(playLeds(), "o--"), 0);
+	ASSERT_EQ(strcmp(playLeds(), "---"), 0);
 	/* BAR< is lit while there is something to take home, on a voice page opened from PLAY too */
 	playScreen = 0;
 	away = 1;
@@ -982,20 +1013,35 @@ TEST(buttons_perf_leds_tell_the_screen_and_the_way_home)
 	ASSERT_EQ(strcmp(playLeds(), "o-*"), 0);
 	gliding = 0;
 	ASSERT_EQ(strcmp(playLeds(), "o--"), 0);
-	/* out of PLAY they are the bar's again, once */
+	/* out of PLAY they are the bar's again, once, and from its second screen PLAY's blink does not stay behind */
+	enterPerf();
+	playScreen = 1;
 	away = gliding = 1;
-	buttonHandler_tick();
+	ASSERT_EQ(strcmp(playLeds(), "*o*"), 0);
 	barLeds = 0;
 	press(BUT_MODE1);
 	ASSERT_TRUE(buttonHandler_getMode() != SELECT_MODE_PERF);
 	buttonHandler_tick();
 	ASSERT_EQ(blinking[LED_PAGE_UP], 0);
+	ASSERT_EQ(blinking[LED_MODE2], 0);
 	ASSERT_TRUE(barLeds >= 1);
 	barLeds = 0;
 	for (int i = 0; i < 10; i++)
 		buttonHandler_tick();
 	ASSERT_EQ(barLeds, 0);
 	away = gliding = 0;
+	/* the pattern page and the song page put out no blinks themselves: PLAY's stayed, which is the rhythm page's sign */
+	static const uint8_t page[2] = { BUT_SEQ16, BUT_SEQ10 };
+	for (int i = 0; i < 2; i++) {
+		enterPerf();
+		playScreen = 1;
+		ASSERT_EQ(strcmp(playLeds(), "*--"), 0);
+		pressWith(BUT_SHIFT, page[i]);
+		ASSERT_EQ(buttonHandler_getMode(), i ? SELECT_MODE_SONG : SELECT_MODE_PATTERN);
+		buttonHandler_tick();
+		ASSERT_EQ(blinking[LED_MODE2], 0);
+	}
+	playScreen = 0;
 }
 
 TEST(buttons_perf_shift_steps_1_and_2_do_not_rotate)

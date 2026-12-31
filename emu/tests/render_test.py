@@ -2054,13 +2054,14 @@ def V14_bed(t):
 
 @case
 def V14_targets(t):
-    # v0.14: voi, col, snd, dub and djf as targets of an LFO and of a step. With its knob at 0 an LFO on it is
-    # nothing at all; with the knob up the space swings; a step has it until its track plays again, or is
-    # muted; and what a pot turns while REC is on lands in the track's steps
+    # v0.14: voi, col, snd, dub and djf as targets of an LFO, of the velocity and of a step. With its knob at 0 an LFO
+    # on it is nothing at all; with the knob up the space swings; a step has it, the knob at 0 or not, until its track
+    # plays again, is muted or has not come for a turn; BAR< silences it and has it back; and what a pot turns while REC
+    # is on lands in the track's steps
     seed = t.seed()
     base = ('0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 5, 9, 13))
             + '+50ms press voice6\n' + ''.join('+30ms press step%d\n' % n for n in range(1, 17, 2))
-            + '+50ms press voice4\n+50ms press step5\n+50ms press step13\n')
+            + '+90ms press voice4\n+50ms press step5\n+50ms press step13\n')	# not sooner: step 15 would be voice 4's
     lfo = '1000ms param sync_lfo4=2\n1000ms param wave_lfo4=3\n1000ms param amount_lfo4=127\n'
     def hear(more, after='', seconds=9.4):
         script = base + more + '1300ms press start\n' + after
@@ -2081,6 +2082,9 @@ def V14_targets(t):
         print('%s: %.1f dB of swing in half a second, %.1f with the LFO on it' % (name, max(a) - min(a), max(b) - min(b)))
         if target == 229:
             check(max(b) - min(b) > max(a) - min(a) + 6 and min(b) > -90, 'VOI does not swing, or is shut: %r' % b)
+    # djf is up in its middle: an LFO and the velocity turn it from there
+    for name, more in (('an LFO', lfo + '1050ms param target_lfo4=233\n'), ('the velocity', '1050ms param vel_dest_4=233\n1050ms param velo_mod_amt_4=127\n')):
+        check(hear(more)[1] != dry, '%s on DJF does nothing' % name)
     # a step of voice 4: djf at 20 from step 5 to step 13, 0.5 s to 1.5 s of each bar of 2 s
     step = '1000ms param active_step=4\n1020ms param p1_dest=%d\n1040ms param p1_val=%d\n'
     plain, x = hear('')[1], hear(step % (233, 20))[1]
@@ -2089,6 +2093,14 @@ def V14_targets(t):
     mute = '1900ms press mode2\n2100ms press voice4\n'		# 0.8 s in: muted while it has the filter
     plain, x = hear('', mute)[1], hear(step % (233, 20), mute)[1]
     check(part(plain, .55, .75) != part(x, .55, .75) and part(plain, 1.2, 7.9) == part(x, 1.2, 7.9), 'the mute does not take DJF back')
+    # both steps of the voice taken out after step 13 has shut the filter: it opens when the turn is over
+    out = '3000ms press step5\n3060ms press step13\n'
+    plain, x = hear('', out)[1], hear(step.replace('active_step=4', 'active_step=12') % (233, 20), out)[1]
+    check(part(plain, 1.8, 3.5) != part(x, 1.8, 3.5) and part(plain, 4, 7.9) == part(x, 4, 7.9), 'a step that was taken out keeps DJF')
+    # its own voi, the pot at 0: BAR< cuts it, then the mix is the dry one; BAR< again and the next bar has it
+    x = hear(step % (229, 100), '3900ms press mode2\n4100ms press bar-\n5000ms press bar-\n')[1]
+    check(part(dry, .55, 1.45) != part(x, .55, 1.45) and part(dry, 3, 4.45) == part(x, 3, 4.45) and part(dry, 4.6, 5.4) != part(x, 4.6, 5.4),
+          'BAR< and a step\'s own voi')
     # REC: pot 3 is voi; voice 6 has a hit on every other step
     keep = t.path('K')
     script = (base + '+50ms press voice6\n1000ms press mode2\n1100ms press rec\n1300ms press start\n'
@@ -2124,6 +2136,33 @@ def V14_lfo_steps(t):
         print('wave %d: %d kicks on %d places in a block, %d different' % (wave, len(hits), len(phases), len(set(h.tobytes() for h in hits))))
         check(len(hits) > 10 and len(phases) > 6 and max(map(abs, hits[0])) > 2000, 'nothing to compare')
         check(len(set(h.tobytes() for h in hits)) == 1, 'wave %d: the kicks differ' % wave)
+
+@case
+def V14_two_sources(t):
+    # v0.14: two that turn one thing. Of an LFO and the velocity, or a step's own value, the LFO counts, and of two LFOs
+    # the later one, for the whole block, as on fw 1.7, whose notes start between the blocks. Ours start inside one, and
+    # with them the LFO that the voice restarts: before it the filter had the velocity's value, a buzz of one a block; and
+    # an effect on the mix, which looks once a block, had what the hit wrote, a click
+    st = lambda ns: ''.join('+80ms press step%d\n' % n for n in ns)
+    par = lambda **k: ''.join('+5ms param %s=%d\n' % x for x in k.items())
+    own = '0ms press voice2\n10ms param voice_lfo2=2\n' + st((1, 6, 11)) + '2300ms press voice2\n'
+    mix = '0ms press voice2\n10ms param voice_lfo2=2\n+80ms press voice1\n' + st((1, 5, 9, 13)) + '+80ms press voice4\n' + st((3, 7, 10, 14)) + '2300ms press voice4\n'
+    on = dict(filter_freq_2=40, reso_2=60, velod2=110, vol2=100)
+    once = dict(freq_lfo2=20, wave_lfo2=3, retrigger_lfo2=2, amount_lfo2=40, target_lfo2=60, **on)
+    free = dict(freq_lfo2=60, amount_lfo2=100, target_lfo2=60, **on)
+    slow = lambda target, **k: par(velod1=110, vol4=0, sync_lfo2=1, wave_lfo2=1, amount_lfo2=20, target_lfo2=target, **k)
+    seed = t.seed()
+    def hear(script):
+        return samples(t.render(seed, ['--no-start', '--bpm', '127', '--seconds', '6', '--events', t.script(script + '3000ms press start\n')])[1])[1]
+    for name, alone, more in (
+            ('the velocity and an LFO its voice restarts', own + par(**once), par(velo_mod_amt_2=50, vel_dest_2=60)),
+            ('two LFOs, the first restarted', own + par(**free), par(voice_lfo1=2, freq_lfo1=70, retrigger_lfo1=2, wave_lfo1=3, amount_lfo1=127, target_lfo1=60)),
+            ('the velocity and an LFO on DUB', mix + slow(232, fx_dub=64), par(velo_mod_amt_4=127, vel_dest_4=232)),
+            ('a step and an LFO on DJF', mix + slow(233), ''.join(par(active_step=k, p1_dest=233, p1_val=127) for k in (2, 6, 9, 13)))):
+        a, b = hear(alone), hear(alone + more)
+        n = sum(1 for u, v in zip(a, b) if u != v)
+        print('%s: %d of %d samples differ from the LFO alone' % (name, n, len(a)))
+        check(max(map(abs, a)) > 2000 and n == 0, name)
 
 @case
 def V14_lfo_line(t):
@@ -2210,6 +2249,44 @@ def V14_lists(t):
     rows = panel_rows(log_lines(log, PANEL_LINE)[-1])
     print('again  |%s|%s|' % tuple(rows))
     check('SND' in rows[1], 'the kit read again: %r' % rows)
+
+@case
+def V14_left(t):
+    # v0.14: nothing that is left of a turn acts by itself. A pot that has stopped between two entries of a list turns
+    # nothing on the next page; VOICE opens on its first screen from PLAY's second too; the encoder with a step held turns
+    # the step's value, not the knob, but what an LFO turns is the kit's; and a knob that MIDI has set sounds as it is
+    # shown when the kit is read again
+    seed = t.seed()
+    s = panel_snaps(t, seed, '0ms press mode2\n100ms encoder -1\n300ms knob 3 +30\n900ms mark row\n1000ms press mode2\n1300ms mark play\n'
+                    '1400ms press mode2\n1500ms press mode1\n1600ms mark voice\n', 2)
+    for name, rows, bar in (('row', ['srt mrp rrt BPM<', None], None), ('play', ['DJF dub voi col>', ' 64   0   0  64 '], '--'), ('voice', ['COA fin wav pwm>', None], None)):
+        print('%-6s |%s|%s|' % (name, *s[name][0]))
+        check(all(b in (None, a) for a, b in zip(s[name][0], rows)) and bar in (None, s[name][2]), '%s: %r' % (name, s[name]))
+    check(s['row'][0][1] == '127   0 24  120 ', 'rrt has not turned: %r' % s['row'][0])
+    keep, log = t.path('K'), t.path('h.log')
+    t.render(seed, ['--no-start', '--seconds', '10', '--keep-card', keep, '--panel-log', log, '--events', t.script(
+        '0ms press voice4\n100ms press step5\n200ms press step13\n1000ms down step5\n1700ms press mode2\n1800ms encoder +2\n2000ms push\n'
+        '2100ms encoder +30\n4300ms push\n4400ms mark held\n4500ms up step5\n4700ms mark free\n4800ms press voice4\n4900ms press select7\n'
+        '5000ms press select7\n5100ms down step5\n5800ms encoder +3\n6400ms push\n6500ms encoder +1\n6800ms mark dst\n6900ms push\n7000ms up step5\n'
+        '7200ms mark dst2\n7300ms save-project 0\n')])
+    rows = {x.split()[2]: panel_rows(x) for x in log_lines(log, PANEL_LINE)}
+    for name in ('held', 'free', 'dst', 'dst2'):
+        print('%-6s |%s|%s|' % (name, *rows[name]))
+    pat = one_file(keep, '00-*.PAT')
+    lock = tuple(pat[14 + 512 * 3 + 7 * 4 + k] for k in (3, 4, 5, 6))
+    print('step 5 of voice 4 has', lock)
+    check('30' in rows['held'][1] and lock == (247, 30, 255, 0) and rows['free'][1] == ' 64   0   0  64 ', 'the encoder with a step held')
+    check(rows['dst2'][1].split()[-1] != 'off', 'the target goes back with the step: %r' % rows['dst2'])
+    base = '0ms press voice1\n60ms press step1\n120ms press step9\n300ms press mode2\n500ms press start\n'
+    back = '3000ms down shift\n3030ms press step13\n3080ms up shift\n'
+    dry = samples(t.render(seed, ['--no-start', '--seconds', '7', '--events', t.script(base + back)])[1])[1]
+    ch, x = samples(t.render(seed, ['--no-start', '--seconds', '7', '--events', t.script(base + '1100ms din B0 63 00 B0 62 77 B0 06 64\n' + back)])[1])
+    def level(a, b):
+        p = [u - v for u, v in zip(x[int(a * 44140.625) * ch:int(b * 44140.625) * ch], dry[int(a * 44140.625) * ch:int(b * 44140.625) * ch])]
+        return 20 * math.log10(max(math.sqrt(sum(v * v for v in p) / max(len(p), 1)), 1e-3) / 32768)
+    print('voi over MIDI: %.1f dBFS beside the mix, %.1f two seconds after the kit was read again' % (level(2, 3), level(5, 7)))
+    check(level(5, 7) > level(2, 3) - 8, 'the kit\'s way in turns voi off')
+    no_copies_left()
 
 @case
 def V14_hand(t):

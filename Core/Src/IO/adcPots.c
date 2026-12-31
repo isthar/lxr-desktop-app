@@ -174,12 +174,21 @@ uint16_t calcPosition(uint16_t a, uint16_t b)
 #define POT_LIST	16	/* an entry of a list; and the tempo's two lowest, which are none */
 #define POT_MOST	8	/* steps in a look, the others come with the next ones: a worn wiper jumps further than a hand */
 static int16_t pot_at[4], pot_rest[4];
+static uint16_t pot_par[4];	/* what each turned at the last look: what is left of a list's 16 degrees is none of the next one's */
 static uint8_t pot_known;	/* a bit each: where it stands at first is no turn */
 
 void adc_checkPots()
 {
+	const uint8_t activePage	= (getMenuIndx()&MASK_PAGE)>>PAGE_SHIFT;
+	const uint8_t isOn2ndPage	= ((getMenuIndx() & MASK_PARAMETER) > 3) * 4;
 	for(uint8_t i=0;i<4;i++)
 	{
+		const uint16_t paramNr = pgm_read_word(&menuPages[menu_activePage][activePage].bot1 + i + isOn2ndPage);
+		if(paramNr != pot_par[i])
+		{
+			pot_par[i] = paramNr;
+			pot_rest[i] = 0;
+		}
 		const int16_t wiper = (int16_t)(adc_buf[i*2]>>4);
 		if(abs(wiper - (int16_t)(adc_buf_old[i*2]>>4)) > HYSTERSIS)
 		{
@@ -201,15 +210,8 @@ void adc_checkPots()
 			continue;
 
 		int16_t unit = POT_STEP;
-		if(menu_getDisplayParameterType(i) == DTYPE_MENU) unit = POT_LIST;
-		else
-		{
-			const uint8_t activePage		= (getMenuIndx()&MASK_PAGE)>>PAGE_SHIFT;
-			const uint8_t activeParameter	= getMenuIndx() & MASK_PARAMETER;
-			const uint8_t isOn2ndPage		= ( activeParameter > 3) * 4;
-			const uint16_t paramNr			= pgm_read_word(&menuPages[menu_activePage][activePage].bot1 + i + isOn2ndPage);
-			if((paramNr == PAR_BPM) && (activeParameters[paramNr] <= 1)) unit = POT_LIST;
-		}
+		if((menu_getDisplayParameterType(i) == DTYPE_MENU) || ((paramNr == PAR_BPM) && (activeParameters[paramNr] <= 1)))
+			unit = POT_LIST;
 		int16_t steps = (int16_t)(pot_rest[i] / unit);
 		if(steps == 0)
 			continue;

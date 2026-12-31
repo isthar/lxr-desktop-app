@@ -835,6 +835,58 @@ TEST(presets_morph_busy_while_a_morph_runs)
 	ASSERT_EQ(preset_morphBusy(), 0);
 }
 
+extern uint8_t *morphParameters;
+static uint8_t ccSent[NUM_PARAMS];	/* the times each parameter went out as a CC, and its last value */
+static uint8_t ccValue[NUM_PARAMS];
+
+/** LICHOMAT v0.14: MIDI's controller 6 is among the kit's parameters and is no sound: with it the kit's 0 went to the
+ * parameter that an NRPN had set last, a PLAY knob's, at each morph and each kit */
+TEST(presets_a_kit_is_no_nrpn_data)
+{
+	for (int p = 0; p < END_OF_SOUND_PARAMETERS; p++)
+		parameterOrder[p] = (uint8_t)p;
+	for (int way = 0; way < 2; way++) {
+		reset();
+		morphUntilIdle(1000);
+		memset(ccSent, 0, sizeof ccSent);
+		if (way == 0) {
+			preset_morph(64);
+			morphUntilIdle(1000);
+		} else
+			preset_sendDrumsetParametersImmediate();
+		for (int p = 0; p < END_OF_SOUND_PARAMETERS; p++)
+			ASSERT_EQ(ccSent[p], p != NRPN_DATA_ENTRY_COARSE - 1);
+	}
+}
+
+/** LICHOMAT v0.14: 8 and 16 bars stand behind 1/32 in the list of an LFO's sync. On the way from such a kit to another
+ * there is no way through the list, which was a rate of a 1/32 on the bed: the nearer kit's counts */
+TEST(presets_morph_and_the_slow_syncs)
+{
+	reset();
+	morphParameters = mainParameters[0];
+	static const uint8_t pair[][2] = { { 13, 0 }, { 0, 13 }, { 12, 13 }, { 12, 4 }, { 11, 12 } };
+	for (int lfo = PAR_SYNC_LFO1; lfo <= PAR_SYNC_LFO6; lfo++)
+		for (unsigned k = 0; k < sizeof pair / sizeof pair[0]; k++) {
+			activeParameters[lfo] = pair[k][0];
+			morphParameters[lfo] = pair[k][1];
+			for (int m = 0; m < 256; m++)
+				ASSERT_EQ(preset_getMorphValue((uint16_t)lfo, (uint8_t)m), pair[k][m >= 128]);
+			activeParameters[PAR_MORPH] = 60;
+			preset_morph(60);
+			morphUntilIdle(1000);
+			ASSERT_EQ(ccValue[lfo], pair[k][0]);
+		}
+	/* the others go through theirs as before */
+	activeParameters[PAR_SYNC_LFO1] = 0;
+	morphParameters[PAR_SYNC_LFO1] = 10;
+	ASSERT_EQ(preset_getMorphValue(PAR_SYNC_LFO1, 128), 5);
+	activeParameters[PAR_FILTER_FREQ_1] = 100;
+	morphParameters[PAR_FILTER_FREQ_1] = 20;
+	ASSERT_EQ(preset_getMorphValue(PAR_FILTER_FREQ_1, 128), 60);
+	activeParameters[PAR_MORPH] = 0;
+}
+
 //------------------------------------------------------------------------------
 // LICHOMAT v0.2 (plan V1): the extension block after the PatV03 data
 //------------------------------------------------------------------------------
@@ -2368,7 +2420,12 @@ void menu_setNumSamples(uint8_t num) { (void)num; }
 void menu_setShownPattern(uint8_t patternNr) { (void)patternNr; }
 void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFloatModulator, float v)
 {
-	(void)msg; (void)updateOriginalValue; (void)isFloatModulator; (void)v;
+	(void)updateOriginalValue; (void)isFloatModulator; (void)v;
+	const unsigned p = (msg.status == MIDI_CC) ? ((msg.data1 - 1u) & 0x7fu) : 128u + msg.data1;	/* the sound's CCs are one up */
+	if (p < NUM_PARAMS) {
+		ccSent[p]++;
+		ccValue[p] = msg.data2;
+	}
 }
 void seq_clearPattern(uint8_t pattern) { (void)pattern; }
 void seq_forgetRhythm(uint8_t pattern) { (void)pattern; }	/* LICHOMAT v0.11 */

@@ -21,10 +21,17 @@
  * step with 251-254 changes the step itself */
 #define PLAY_TARGET_FIRST	END_OF_SOUND_PARAMETERS
 #define PLAY_TARGETS		4
+#define PLAY_TARGET_BIT(id)	((uint8_t)(1u << ((id) - PLAY_TARGET_FIRST)))
+#define PLAY_TARGETS_HEARD	0x0du	/* voi, snd, dub: a step's own is heard with the knob at 0 too; its col needs the bed */
 
+/* one of the four, or djf: what an LFO, the velocity or a step does to it, the whole mix has */
+static inline uint8_t playTarget_onMix(uint16_t id)
+{
+	return (id == PAR_DJ_FILTER) || ((id >= PLAY_TARGET_FIRST) && (id < PLAY_TARGET_FIRST + PLAY_TARGETS));
+}
 uint8_t playTarget_id(uint16_t par);		/* 247-250 for one of the four knobs, 0 for any other parameter */
 uint16_t playTarget_par(uint16_t id);		/* and back; any other id is the parameter itself */
-float playTarget_mod(uint16_t id, uint8_t knob, float value);	/* what an LFO or the velocity may make of the knob */
+float playTarget_mod(uint16_t id, float value);	/* what an LFO or the velocity may make of a knob that is up */
 void playTarget_apply(uint16_t id, uint8_t value);	/* to the sound; the knob stays where it is (ParameterArray.c) */
 
 #endif /* PLAYTARGET_H_ */

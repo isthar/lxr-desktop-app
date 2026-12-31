@@ -18,19 +18,22 @@
 #include <stdint.h>
 
 /** all from the main loop but perfHome_boundary().
- * BAR<. Something is heard of the PLAY knobs: all of them to their defaults at once, the effects' tails cut, the
- * freeze off. Nothing is: the setting that last stood for a bar is back at once */
+ * BAR<. Something is heard of the PLAY knobs, or of the steps' own voi, snd and dub: all of them to their defaults at
+ * once, these steps silent, the effects' tails cut, the freeze off, no way into the other kit. Nothing is: the setting
+ * that last stood for a bar is back at once, and the steps */
 void perfHome_now(void);
 /** BAR>. The same slowly: the knobs arrive on the first line of a 4-bar phrase at least two bars away (stopped: in
  * two seconds); a bass that the filter held back comes there. Called again on the way it arrives on the next
  * bar line. A knob turned meanwhile stays in the hand */
 void perfHome_glide(void);
+/** a hand turns the knob of par, whatever it is, and whether or not it can go further */
+void perfHome_touch(uint16_t par);
 /** moves the knobs; every main loop */
 void perfHome_tick(void);
 uint8_t perfHome_moving(void);
 /** the bars to the line on which the knobs arrive, the one that plays included; 0: no line to count to */
 uint8_t perfHome_bars(void);
-/** something is heard of the PLAY knobs, or the freeze is on: there is something to bring home */
+/** something is heard of them, or the freeze is on: BAR< has something to take home */
 uint8_t perfHome_away(void);
 /** at each master boundary, from the sequencer: its 16th */
 void perfHome_boundary(uint32_t absStep);

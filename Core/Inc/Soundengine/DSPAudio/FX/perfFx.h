@@ -32,6 +32,8 @@ typedef enum { PERFFX_DUB, PERFFX_VOID, PERFFX_DIRT, PERFFX_KNOBS } perfFx_knob_
 void perfFx_set(perfFx_knob_t knob, uint8_t value);
 /** every knob off, the bed's sounds too, and the tails cut within a block: the drop */
 void perfFx_drop(void);
+/** v0.14: the echo rings on though its knob is at 0 */
+uint8_t perfFx_rings(void);
 /** both stereo outputs in place, after the DJ filter (v0.11), so the echo and the space ring on while
  * it closes; frames is at most OUTPUT_DMA_SIZE */
 void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames);

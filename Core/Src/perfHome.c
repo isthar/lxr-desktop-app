@@ -13,12 +13,14 @@
  */
 #include "perfHome.h"
 #include "Parameters.h"
+#include "buttonHandler.h"
 #include "menu/menu.h"
 #include "Soundengine/globals.h"	/* systick_ticks */
 #include "Soundengine/DSPAudio/FX/atmo.h"
 #include "Soundengine/DSPAudio/FX/bed.h"
 #include "Soundengine/DSPAudio/FX/perfFx.h"
 #include "Soundengine/MIDI/MidiParser.h"
+#include "Soundengine/MIDI/playTarget.h"
 #include "Soundengine/Sequencer/seq_core.h"
 #include "Soundengine/Sequencer/sequencer.h"
 
@@ -49,6 +51,8 @@ static struct
 	uint8_t bars;			/* v0.13: the bars to the line that the display shows, 0: none */
 	uint8_t start[KNOBS], last[KNOBS];
 	uint8_t kept[KNOBS];		/* v0.14: the setting to come back to. From power-up a quiet bed, so that the key always has one */
+	uint8_t goal[KNOBS];		/* where each knob goes now */
+	uint8_t steps;			/* the last way home took nothing but the steps' own values */
 	volatile uint16_t hand;		/* a bit per knob the hand has taken over */
 	volatile uint32_t to;		/* the line's 16th; stopped: 0 */
 	float from;			/* the 16th and the part of it at which the glide began */
@@ -57,13 +61,17 @@ static struct
 	volatile uint32_t step, stepAt;	/* the 16th that plays and its start, from the sequencer */
 } ph = { .kept = { 0, 0, 40, 0, 40, 64, BED_COLOUR_HOME, FLAT } };
 
+/* a knob's own value; the display may show a held step's instead */
+static uint8_t *ph_pot(uint8_t k) { return buttonHandler_pot(ph_knob[k].par); }
+
 static void ph_set(uint8_t k, uint8_t v, uint8_t always)
 {
 	const uint16_t par = ph_knob[k].par;
+	uint8_t *const pot = ph_pot(k);
 	ph.last[k] = v;
-	if(!always && (activeParameters[par] == v))
+	if(!always && (*pot == v))
 		return;
-	activeParameters[par] = v;
+	*pot = v;
 	if(par == PAR_DJ_FILTER)
 	{
 		atmo_setParam(par, v / 127.f);
@@ -73,21 +81,45 @@ static void ph_set(uint8_t k, uint8_t v, uint8_t always)
 		menu_parseGlobalParam(par, v);
 }
 
-static uint8_t ph_end(uint8_t way, uint8_t k) { return (way == BACK) ? ph.kept[k] : ph_knob[k].home; }
+/* v0.14: a step's own voi, snd or dub is heard with the knob at 0 too. The way home silences them, and a hand that
+ * takes such a knob, or the way back, lets them be heard again */
+static uint8_t ph_stepsOf(uint8_t k)
+{
+	const uint8_t id = playTarget_id(ph_knob[k].par);
+	return id ? (PLAY_TARGET_BIT(id) & PLAY_TARGETS_HEARD) : 0;
+}
+
+static void ph_touched(uint8_t k)
+{
+	if(ph_stepsOf(k))
+		seq_silenceMixSteps(ph_stepsOf(k), 0);
+	if(ph.moving)
+		ph.hand |= (uint16_t)(1u << k);
+}
 
 /* every knob but those in the hand is where it goes. Home at once cuts the tails too; at the end of a glide they have
  * gone, and what still rings of the room may. At once counts for a step's value too, which the knob does not show */
 static void ph_land(uint8_t way, uint16_t hand, uint8_t atOnce)
 {
+	uint8_t steps = 0;
 	for(uint8_t k = 0; k < KNOBS; k++)
 		if(!(hand & (1u << k)))
-			ph_set(k, ph_end(way, k), atOnce);
+			steps |= ph_stepsOf(k);
+	seq_silenceMixSteps(steps, way == HOMEWARD);
+	for(uint8_t k = 0; k < KNOBS; k++)
+		if(!(hand & (1u << k)))
+			ph_set(k, ph.goal[k], atOnce);
 	if(way == HOMEWARD)
 	{
 		if(atOnce && (hand == 0))
 			perfFx_drop();
 		if(activeParameters[PAR_REV_FREEZE])
 			atmo_toggleFreeze();
+		if(activeParameters[PAR_MORPH])
+		{	/* the way into the other kit: every kit that is loaded goes that far into it, and the two screens do not show it */
+			activeParameters[PAR_MORPH] = 0;
+			menu_parseGlobalParam(PAR_MORPH, 0);
+		}
 		ph.upAt = systick_ticks;	/* what is up from here on is new */
 	}
 	ph.moving = STANDS;
@@ -104,21 +136,39 @@ static uint32_t ph_barTime(void)
 static void ph_keep(void)
 {
 	for(uint8_t k = 0; k < KNOBS; k++)
-		ph.kept[k] = activeParameters[ph_knob[k].par];
+		ph.kept[k] = *ph_pot(k);
+}
+
+/* what makes a setting: the bed, the echo, the dirt. The filter alone, or the freeze, is none: its way back would shut
+ * the mix instead of bringing the bed */
+static uint8_t ph_up(void)
+{
+	return *buttonHandler_pot(PAR_FX_VOID) || *buttonHandler_pot(PAR_BED_SOUND) || *buttonHandler_pot(PAR_FX_DUB)
+		|| *buttonHandler_pot(PAR_FX_DIRT);
+}
+
+/* the bed's colour, movement and gate are nothing without it: they may be set before it is up */
+static uint8_t ph_away(void)
+{
+	return ph_up() || (*buttonHandler_pot(PAR_DJ_FILTER) != FLAT) || activeParameters[PAR_REV_FREEZE] || activeParameters[PAR_MORPH]
+		|| (seq_mixSteps() == 1);
 }
 
 /* v0.14: a setting that stands for a bar is one to come back to, so one that a hand closes is not lost either */
 static void ph_watch(uint32_t now)
 {
-	const uint8_t up = perfHome_away();
+	const uint8_t up = ph_up();
 	if(!up)
 		ph.upAt = now;
 	for(uint8_t k = 0; k < KNOBS; k++)
-		if(ph.last[k] != activeParameters[ph_knob[k].par])
-		{
-			ph.last[k] = activeParameters[ph_knob[k].par];
-			ph.stillAt = now;
-		}
+	{
+		const uint8_t v = *ph_pot(k);
+		if(ph.last[k] == v)
+			continue;
+		ph.last[k] = v;
+		ph.stillAt = now;
+		ph_touched(k);
+	}
 	if(up && ((now - ph.stillAt) >= ph_barTime()))
 	{
 		ph_keep();
@@ -126,22 +176,38 @@ static void ph_watch(uint32_t now)
 	}
 }
 
-/* which way a key leads now. On the way home what was up is what comes back, a turn just before the key included; but
- * not what a slip of the hand has opened for less than a bar */
-static uint8_t ph_choose(void)
+/* which way a key leads now, and where each knob goes. On the way home what was up is what comes back, a turn just
+ * before the key included; but not what a slip of the hand has opened for less than a bar. If it takes nothing but the
+ * steps' values home, nothing but them comes back. What a hand has set of the bed while it was down (its colour, its
+ * movement, its gate) stays as it is */
+static uint8_t ph_choose(uint8_t away)
 {
-	if(ph.moving)
+	if(ph.moving || away)
+	{
+		if(!ph.moving)
+		{
+			if(ph_up() && ((systick_ticks - ph.upAt) >= ph_barTime()))
+				ph_keep();
+			ph.steps = !ph_up() && (*buttonHandler_pot(PAR_DJ_FILTER) == FLAT) && (seq_mixSteps() == 1);
+		}
+		for(uint8_t k = 0; k < KNOBS; k++)
+			ph.goal[k] = ph_knob[k].home;
 		return HOMEWARD;
-	if(!perfHome_away())
-		return BACK;
-	if((systick_ticks - ph.upAt) >= ph_barTime())
-		ph_keep();
-	return HOMEWARD;
+	}
+	const uint8_t stay = ph.steps && (seq_mixSteps() == 2);
+	for(uint8_t k = 0; k < KNOBS; k++)
+	{
+		const uint8_t v = *ph_pot(k);
+		if(!stay && (v != ph_knob[k].home))
+			ph.kept[k] = v;
+		ph.goal[k] = stay ? v : ph.kept[k];
+	}
+	return BACK;
 }
 
 void perfHome_now(void)
 {
-	const uint8_t way = ph_choose();
+	const uint8_t way = ph_choose(perfHome_away());
 	ph.moving = STANDS;	/* the line that is still to come does nothing any more */
 	ph.arrived = 0;
 	ph_land(way, 0, 1);
@@ -179,10 +245,13 @@ void perfHome_boundary(uint32_t absStep)
 	ph.arrived = 1;
 }
 
+/* without a clock from outside the pattern stands, as after STOP */
+static uint8_t ph_runs(void) { return seq_isRunning() && !seqc_clockLost(); }
+
 void perfHome_glide(void)
 {
 	const uint8_t again = ph.moving;
-	const uint32_t line = seq_isRunning() ? (again ? seq_nextLine(BAR, 4) : seq_nextLine(PHRASE, 2u * BAR)) : 0;
+	const uint32_t line = ph_runs() ? (again ? seq_nextLine(BAR, 4) : seq_nextLine(PHRASE, 2u * BAR)) : 0;
 	if(again)
 	{
 		if((ph.to == 0) || (line == 0))
@@ -195,7 +264,7 @@ void perfHome_glide(void)
 	}
 	else
 	{
-		const uint8_t way = ph_choose();
+		const uint8_t way = ph_choose(ph_away());	/* an echo that rings on by itself is gone before the line */
 		ph.hand = 0;
 		ph.arrived = 0;
 		ph.to = 0;
@@ -203,7 +272,7 @@ void perfHome_glide(void)
 	}
 	for(uint8_t k = 0; k < KNOBS; k++)
 		if(!(ph.hand & (1u << k)))
-			ph.start[k] = ph.last[k] = activeParameters[ph_knob[k].par];
+			ph.start[k] = ph.last[k] = *ph_pot(k);
 	ph.startAt = ph.paintAt = systick_ticks;
 	ph.from = ph_place();
 	ph.to = line;
@@ -215,11 +284,18 @@ void perfHome_glide(void)
 
 uint8_t perfHome_moving(void) { return ph.moving != STANDS; }
 uint8_t perfHome_bars(void) { return ph.bars; }
-uint8_t perfHome_away(void)
+uint8_t perfHome_away(void) { return ph_away() || perfFx_rings(); }
+
+void perfHome_touch(uint16_t par)
 {
-	/* the bed's colour, movement and gate are nothing without it: they may be set before it is up */
-	return (activeParameters[PAR_DJ_FILTER] != FLAT) || activeParameters[PAR_FX_DUB] || activeParameters[PAR_FX_VOID]
-		|| activeParameters[PAR_BED_SOUND] || activeParameters[PAR_FX_DIRT] || activeParameters[PAR_REV_FREEZE];
+	for(uint8_t k = 0; k < KNOBS; k++)
+		if(ph_knob[k].par == par)
+		{
+			if(ph_pot(k) == &activeParameters[par])
+				ph_touched(k);
+			else if(ph_stepsOf(k))		/* the turn goes into the step that is held */
+				seq_silenceMixSteps(ph_stepsOf(k), 0);
+		}
 }
 
 void perfHome_tick(void)
@@ -240,7 +316,7 @@ void perfHome_tick(void)
 	if(ph.to != 0)
 	{
 		const float place = ph_place();
-		if(!seq_isRunning() || (place < ph.from - 1.f) || (place > (float)ph.to + 1.5f))
+		if(!ph_runs() || (place < ph.from - 1.f) || (place > (float)ph.to + 1.5f))
 		{	/* stopped or started again on the way: there at once */
 			ph_land(ph.moving, ph.hand, 1);
 			return;
@@ -263,15 +339,15 @@ void perfHome_tick(void)
 	{
 		if(ph.hand & (1u << k))
 			continue;
-		if(activeParameters[ph_knob[k].par] != ph.last[k])
-		{
-			ph.hand |= (uint16_t)(1u << k);
+		if(*ph_pot(k) != ph.last[k])
+		{	/* from outside too */
+			ph_touched(k);
 			continue;
 		}
 		const float from = back ? 16u - ph_knob[k].to : ph_knob[k].from, to = back ? 16u - ph_knob[k].from : ph_knob[k].to;
 		float w = (way - from) / (to - from);
 		w = (w < 0.f) ? 0.f : (w > 1.f) ? 1.f : w;
-		int end = ph_end(ph.moving, k);
+		int end = ph.goal[k];
 		if(k == FILTER)
 		{
 			w *= w;		/* slow at first */

@@ -102,16 +102,23 @@ static inline uint8_t voices_silent(const uint8_t v)
 	}
 }
 
-/** S15: the LFOs that voice v retriggers, dispatched again after its trigger */
+/** S15: the LFOs that voice v retriggers, dispatched again after its trigger. LICHOMAT v0.14: of two LFOs on one target the
+ * later one counts, as at the start of the block, also when only the first is dispatched here */
 static inline void voices_redispatchLfos(const uint8_t v)
 {
 	const uint8_t r = (uint8_t)(v + 1u);
-	if(voiceArray[0].lfo.retrigger == r)	lfo_dispatchNextValue(&voiceArray[0].lfo);
-	if(voiceArray[1].lfo.retrigger == r)	lfo_dispatchNextValue(&voiceArray[1].lfo);
-	if(voiceArray[2].lfo.retrigger == r)	lfo_dispatchNextValue(&voiceArray[2].lfo);
-	if(snareVoice.lfo.retrigger == r)	lfo_dispatchNextValue(&snareVoice.lfo);
-	if(cymbalVoice.lfo.retrigger == r)	lfo_dispatchNextValue(&cymbalVoice.lfo);
-	if(hatVoice.lfo.retrigger == r)		lfo_dispatchNextValue(&hatVoice.lfo);
+	Lfo *const lfo[VOICES_COUNT] = { &voiceArray[0].lfo, &voiceArray[1].lfo, &voiceArray[2].lfo, &snareVoice.lfo, &cymbalVoice.lfo, &hatVoice.lfo };
+	for(uint8_t i = 0; i < VOICES_COUNT; i++)
+	{
+		if(lfo[i]->retrigger != r)
+			continue;
+		lfo_dispatchNextValue(lfo[i]);
+		const uint16_t dest = lfo[i]->modTarget.destination;
+		if(dest != PAR_NONE)
+			for(uint8_t k = (uint8_t)(i + 1u); k < VOICES_COUNT; k++)
+				if((lfo[k]->modTarget.destination == dest) && (lfo[k]->retrigger != r))
+					modNode_updateValue(&lfo[k]->modTarget, lfo[k]->modTarget.lastVal);
+	}
 }
 
 #endif /* VOICES_H_ */

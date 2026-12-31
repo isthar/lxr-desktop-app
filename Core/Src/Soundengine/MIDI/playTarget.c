@@ -27,13 +27,11 @@ uint16_t playTarget_par(uint16_t id)
 	return ((id >= PLAY_TARGET_FIRST) && (id < PLAY_TARGET_FIRST + PLAY_TARGETS)) ? play_target[id - PLAY_TARGET_FIRST] : id;
 }
 
-/* a knob that is down stays down whatever turns it, so a kit with such an LFO begins dry. One that is up is not shut
- * by it: the room would fall silent at each low point and begin again empty */
-float playTarget_mod(uint16_t id, uint8_t knob, float value)
+/* A knob that is down stays down whatever turns it, so a kit with such an LFO begins dry (modulationNode.c). One that is up
+ * is not shut by it: the room would fall silent at each low point and begin again empty */
+float playTarget_mod(uint16_t id, float value)
 {
 	if(playTarget_par(id) == PAR_BED_COLOUR)
 		return value;
-	if(knob == 0)
-		return 0.f;
 	return (value < 1.5f / 127.f) ? 1.5f / 127.f : value;
 }

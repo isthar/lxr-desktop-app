@@ -5,7 +5,9 @@
  * sequencer of the test's own. PH0 from power-up; PH1 at once; PH2 the glide arrives on its line with every knob home and
  * nothing cut; PH3 a knob in the hand stays there; PH4 pressed again; PH5 the bass comes back on the one; PH6
  * stopped; PH7 to PH9 called off, transport changes, pressed again late; PH10 the bars it counts; PH11
- * whether anything is up; PH12 back at once, PH13 as a glide; PH14 which setting comes back.
+ * whether anything is up; PH12 back at once, PH13 as a glide; PH14 which setting comes back; PH15 the way into the
+ * other kit; PH16 the steps' own values; PH17 what is no setting, and what is set before the bed is up; PH18 a step
+ * that is held; PH19 a knob held at its end, and a clock that stops; PH20 an echo that rings on.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -19,11 +21,13 @@
 #include "seqc_test.h"
 
 #include "perfHome.h"
+#include "buttonHandler.h"
 #include "menu/menu.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/DSPAudio/FX/atmo.h"
 #include "Soundengine/DSPAudio/FX/bed.h"
 #include "Soundengine/DSPAudio/FX/perfFx.h"
+#include "Soundengine/MIDI/playTarget.h"
 #include "Soundengine/Sequencer/seq_core.h"
 #include "Soundengine/Sequencer/sequencer.h"
 
@@ -48,6 +52,21 @@ void menu_repaint(void) {}
 void menu_repaintAll(void) {}
 uint8_t menu_getActivePage(void) { return PERF_PAGE; }
 uint8_t seq_isRunning(void) { return (uint8_t)running; }
+static int lost;		/* the clock from outside has stopped */
+bool seqc_clockLost(void) { return lost; }
+static int rings;		/* the echo goes on by itself */
+uint8_t perfFx_rings(void) { return (uint8_t)rings; }
+/* the steps that have a voi, snd or dub of their own, and those of them that are silent: a bit a target */
+static uint8_t stepsOf, silent;
+void seq_silenceMixSteps(uint8_t targets, uint8_t off) { silent = (uint8_t)(off ? (silent | targets) : (silent & ~targets)); }
+uint8_t seq_mixSteps(void) { return (stepsOf & ~silent) ? 1 : stepsOf ? 2 : 0; }
+#define VOI PLAY_TARGET_BIT(247)
+#define SND PLAY_TARGET_BIT(249)
+#define DUB PLAY_TARGET_BIT(250)
+/* a held step shows its own value for this knob; the knob's own is aside */
+static uint16_t heldPar;
+static uint8_t heldPot;
+uint8_t *buttonHandler_pot(uint16_t paramNr) { return (heldPar && paramNr == heldPar) ? &heldPot : &activeParameters[paramNr]; }
 float seqc_currentBpm(void) { return 120.f; }
 uint32_t seq_nextLine(uint8_t unit, uint8_t least) { return (now + least + unit - 1u) / unit * unit; }
 
@@ -68,7 +87,10 @@ static void setUp(uint32_t step)
 	running = 1;
 	for(size_t k = 0; k < KNOBS; k++)
 		activeParameters[knob[k].par] = told[knob[k].par] = 110;
-	activeParameters[PAR_REV_FREEZE] = 0;
+	activeParameters[PAR_REV_FREEZE] = activeParameters[PAR_MORPH] = 0;
+	lost = rings = 0;
+	stepsOf = silent = 0;
+	heldPar = 0;
 	perfHome_tick();
 }
 
@@ -497,6 +519,214 @@ TEST(PH14_which_setting_comes_back)
 	bars(3);
 	perfHome_now();
 	ASSERT_TRUE(is(40));
+	perfHome_now();
+}
+
+TEST(PH15_the_way_into_the_other_kit_goes_home_and_stays)
+{
+	setUp(5);
+	perfHome_now();
+	ASSERT_EQ(perfHome_away(), 0);
+	activeParameters[PAR_MORPH] = told[PAR_MORPH] = 30;
+	ASSERT_EQ(perfHome_away(), 1);
+	perfHome_now();
+	ASSERT_EQ(activeParameters[PAR_MORPH], 0);
+	ASSERT_EQ(told[PAR_MORPH], 0);
+	ASSERT_EQ(perfHome_away(), 0);
+	perfHome_now();		/* back: without it */
+	ASSERT_EQ(activeParameters[PAR_MORPH], 0);
+	perfHome_now();
+}
+
+TEST(PH16_the_steps_own_values)
+{
+	setUp(5);
+	put(20);
+	bars(2);
+	stepsOf = VOI | DUB;
+	/* the way home silences them, the way back brings them too */
+	perfHome_now();
+	ASSERT_TRUE(home());
+	ASSERT_EQ(silent, VOI | SND | DUB);
+	ASSERT_EQ(perfHome_away(), 0);
+	perfHome_now();
+	ASSERT_TRUE(is(20));
+	ASSERT_EQ(silent, 0);
+	perfHome_now();
+	/* a hand that takes a knob has its steps too, the others stay silent */
+	activeParameters[PAR_FX_DUB] = 1;
+	perfHome_touch(PAR_FX_DUB);
+	ASSERT_EQ(silent, VOI | SND);
+	activeParameters[PAR_FX_VOID] = 1;	/* from outside: no key and no knob says so */
+	perfHome_tick();
+	ASSERT_EQ(silent, SND);
+	activeParameters[PAR_FX_DUB] = activeParameters[PAR_FX_VOID] = 0;
+	perfHome_tick();
+	/* with every knob at home the steps alone are something to take home, and then they alone come back */
+	ASSERT_EQ(perfHome_away(), 1);
+	perfHome_now();
+	ASSERT_EQ(perfHome_away(), 0);
+	ASSERT_EQ(silent, VOI | SND | DUB);
+	perfHome_now();
+	ASSERT_TRUE(home());
+	ASSERT_EQ(silent, 0);
+	/* unless the pattern that plays now has none: then it is the setting */
+	perfHome_now();
+	stepsOf = 0;
+	perfHome_now();
+	ASSERT_TRUE(is(20));
+	/* a glide silences them on its line, but for a knob in the hand */
+	stepsOf = VOI | DUB;
+	perfHome_glide();
+	bars(1);
+	ASSERT_EQ(silent, 0);
+	perfHome_touch(PAR_FX_DUB);
+	const uint8_t held = activeParameters[PAR_FX_DUB];
+	bars(6);
+	ASSERT_EQ(perfHome_moving(), 0);
+	ASSERT_EQ(silent, VOI | SND);
+	ASSERT_EQ(activeParameters[PAR_FX_DUB], held);
+	ASSERT_EQ(activeParameters[PAR_FX_VOID], 0);
+	perfHome_now();
+	ASSERT_EQ(silent, VOI | SND | DUB);
+}
+
+TEST(PH17_what_is_no_setting)
+{
+	setUp(5);
+	put(20);
+	bars(2);
+	perfHome_now();
+	/* a filter shut for two bars, a freeze: gone home again, the bed is still what comes back */
+	activeParameters[PAR_DJ_FILTER] = 9;
+	activeParameters[PAR_REV_FREEZE] = 1;
+	bars(3);
+	perfHome_now();
+	ASSERT_TRUE(home());
+	perfHome_now();
+	ASSERT_TRUE(is(20));
+	perfHome_now();
+	/* colour, movement and gate turned while the bed is down are its own when it comes */
+	activeParameters[PAR_BED_COLOUR] = 100;
+	activeParameters[PAR_BED_MOVE] = 90;
+	activeParameters[PAR_BED_GATE] = 80;
+	step(NULL);
+	ASSERT_EQ(perfHome_away(), 0);
+	perfHome_now();
+	ASSERT_EQ(activeParameters[PAR_BED_COLOUR], 100);
+	ASSERT_EQ(activeParameters[PAR_BED_MOVE], 90);
+	ASSERT_EQ(activeParameters[PAR_BED_GATE], 80);
+	ASSERT_EQ(activeParameters[PAR_FX_VOID], 20 + 3 * 2);
+	perfHome_now();
+	ASSERT_TRUE(home());		/* and that is no turn of a hand */
+	step(NULL);
+	perfHome_now();
+	ASSERT_EQ(activeParameters[PAR_BED_COLOUR], 100);
+	perfHome_now();
+}
+
+TEST(PH18_a_step_that_is_held)
+{
+	/* the display shows the step's own value for voi. The knob's is what goes home, what is remembered and what a
+	 * glide moves; the shown one is the step's and stays */
+	setUp(5);
+	put(20);
+	heldPar = PAR_FX_VOID;
+	heldPot = 26;				/* as put(20) has it */
+	activeParameters[PAR_FX_VOID] = 111;
+	bars(3);
+	perfHome_now();
+	ASSERT_EQ(heldPot, 0);
+	ASSERT_EQ(activeParameters[PAR_FX_VOID], 111);
+	activeParameters[PAR_FX_VOID] = heldPot;	/* released */
+	heldPar = 0;
+	ASSERT_TRUE(home());
+	perfHome_now();
+	ASSERT_TRUE(is(20));
+	/* on the way it is not the hand's */
+	perfHome_glide();
+	bars(1);
+	heldPar = PAR_FX_VOID;
+	heldPot = activeParameters[PAR_FX_VOID];
+	activeParameters[PAR_FX_VOID] = 111;
+	bars(1);
+	ASSERT_TRUE(heldPot < 26);
+	activeParameters[PAR_FX_VOID] = heldPot;
+	heldPar = 0;
+	bars(4);
+	ASSERT_EQ(perfHome_moving(), 0);
+	ASSERT_TRUE(home());
+	/* nothing is up, but a step that is held shows something: nothing to take home */
+	heldPar = PAR_FX_VOID;
+	heldPot = 0;
+	activeParameters[PAR_FX_VOID] = 111;
+	ASSERT_EQ(perfHome_away(), 0);
+	/* and a turn that goes into the step is none of the knob's, on the way either */
+	silent = VOI;
+	perfHome_glide();
+	perfHome_touch(PAR_FX_VOID);
+	ASSERT_EQ(silent, 0);
+	activeParameters[PAR_FX_VOID] = heldPot;
+	heldPar = 0;
+	bars(6);
+	ASSERT_TRUE(is(20));
+	perfHome_now();
+}
+
+TEST(PH19_a_knob_at_its_end_and_a_clock_that_stops)
+{
+	/* turned against its end it does not move, and it is in the hand */
+	setUp(5);
+	activeParameters[PAR_FX_VOID] = 127;
+	perfHome_glide();
+	bars(1);
+	const uint8_t at = activeParameters[PAR_FX_VOID];
+	perfHome_touch(PAR_FX_VOID);
+	bars(6);
+	ASSERT_EQ(activeParameters[PAR_FX_VOID], at);
+	ASSERT_EQ(activeParameters[PAR_FX_DUB], 0);
+	perfHome_now();
+	/* any other knob of the page is none of its business */
+	perfHome_touch(PAR_BPM);
+	/* the clock from outside goes away on the way: there at once, as with STOP; and from then on a glide takes two
+	 * seconds, for no line comes */
+	setUp(5);
+	perfHome_glide();
+	step(NULL);
+	lost = 1;
+	perfHome_tick();
+	ASSERT_EQ(perfHome_moving(), 0);
+	ASSERT_TRUE(home());
+	perfHome_glide();
+	ASSERT_EQ(perfHome_bars(), 0);
+	for(int i = 0; i < 500; i++) {
+		perfHome_tick();
+		systick_ticks += 5u * TICK;
+	}
+	ASSERT_EQ(perfHome_moving(), 0);
+	ASSERT_TRUE(!home());
+	lost = 0;
+	perfHome_now();
+}
+
+TEST(PH20_an_echo_that_rings_on)
+{
+	setUp(5);
+	put(20);
+	bars(2);
+	perfHome_now();
+	/* its knob is at 0, and it goes on: BAR< cuts it and brings nothing back; BAR> brings the setting */
+	const int cut = drops;
+	rings = 1;
+	ASSERT_EQ(perfHome_away(), 1);
+	perfHome_now();
+	ASSERT_EQ(drops, cut + 1);
+	ASSERT_TRUE(home());
+	perfHome_glide();
+	bars(6);
+	rings = 0;
+	ASSERT_EQ(perfHome_moving(), 0);
+	ASSERT_TRUE(is(20));
 	perfHome_now();
 }
 

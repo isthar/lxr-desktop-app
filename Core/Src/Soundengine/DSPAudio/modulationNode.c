@@ -28,6 +28,8 @@ INDTCMZ ModulationNode velocityModulators[6];
 //LICHOMAT v0.13: a bit for each node, in modNode_resetTargets()'s order, with a target that the nodes
 //themselves read: something of an LFO, or a velocity amount. modNode_beginBlock() resets only these
 static uint16_t modNode_readByNodes;
+//LICHOMAT v0.14: how many blocks ago each velocity modulator had a hit
+static INDTCMZ uint32_t modNode_since[6];
 #define MODNODE_ALL	0xfffu
 //-----------------------------------------------------------------------
 static Lfo* modNode_lfo(uint8_t v)
@@ -151,7 +153,18 @@ IN_ITCM_RAM void modNode_reassignVeloMod()
 	uint8_t i;
 	for(i=0;i<6;i++)
 	{
-		modNode_updateValue(&velocityModulators[i], velocityModulators[i].lastVal);
+		ModulationNode* const vm = &velocityModulators[i];
+		//LICHOMAT v0.14: a voice that is silent does not hear what its last hit has turned, but the whole mix
+		//does: a PLAY knob or the DJ filter goes back to where it stands when no hit comes any more
+		const uint32_t since = modNode_since[i];
+		if(playTarget_onMix(vm->destination) && (since > seq_voiceTurn(i)))
+		{
+			if(vm->lastVal == 0.5f)
+				continue;		//it has gone back; what a step does there stays
+			vm->lastVal = 0.5f;
+		}
+		modNode_updateValue(vm, vm->lastVal);
+		modNode_since[i] = since + (since < UINT32_MAX);	//the call began it anew, as a hit does
 	}
 }
 //-----------------------------------------------------------------------
@@ -169,6 +182,8 @@ void modNode_setDestination(ModulationNode* vm, uint16_t dest)
 
 	//update dest param
 	modNode_readByNodes = MODNODE_ALL;	//LICHOMAT v0.13: a block in between (TIM2) resets them all
+	if(playTarget_onMix(dest))
+		vm->lastVal = 0.5f;	//LICHOMAT v0.14: it stands where the knob does until the first hit, or the LFO's next step
 	vm->destination = dest;
 	uint16_t read = 0;
 	for(uint8_t i=0;i<6;i++)
@@ -217,6 +232,8 @@ void modNode_updateValue(ModulationNode* vm, float val)
 	Parameter const *p = &parameterArray[vm->destination];
 
 	vm->lastVal = val;
+	if((vm >= velocityModulators) && (vm < velocityModulators + 6))
+		modNode_since[vm - velocityModulators] = 0;	//LICHOMAT v0.14
 
 	// **PATROT avoid setting this if it's not set to something good
 	if(!p->ptr)
@@ -231,7 +248,11 @@ void modNode_updateValue(ModulationNode* vm, float val)
 	float newValue = originalValue + vm->amount * (val*2.f-1.f);
 	newValue = newValue < 0.f ? 0 : newValue > 1.f ? 1.f : newValue;
 	if(vm->destination >= PLAY_TARGET_FIRST)
-		newValue = playTarget_mod(vm->destination, knob, newValue);
+	{
+		if((knob == 0) && (PLAY_TARGET_BIT(vm->destination) & PLAY_TARGETS_HEARD))
+			return;		//nothing to turn, and what a step does there stays
+		newValue = playTarget_mod(vm->destination, newValue);
+	}
 	if(vm->destination < 128)
 	{
 		/* comes from cortex midi handler

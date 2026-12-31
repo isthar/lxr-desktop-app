@@ -86,6 +86,15 @@ static uint16_t buttonHandler_lockPar(uint8_t nr)	//of the step's number for it;
 	return (nr == NO_AUTOMATION) ? 0 : (nr < 128) ? ((nr - 1) & 0x7f) : playTarget_par(nr);
 }
 
+uint8_t *buttonHandler_pot(uint16_t paramNr)
+{
+	if(buttonHandler_armedAutomationStep != NO_STEP_SELECTED)
+		for(uint8_t k = 0; k < 2; k++)
+			if(buttonHandler_locked[k] && (buttonHandler_originalParameter[k] == paramNr))
+				return &buttonHandler_originalValue[k];
+	return &activeParameters[paramNr];
+}
+
 void buttonHandler_lockParameter(uint16_t paramNr)
 {
 	static uint8_t next;	//of two that are taken, the one that goes
@@ -97,7 +106,12 @@ void buttonHandler_lockParameter(uint16_t paramNr)
 		k = !buttonHandler_locked[0] ? 0 : !buttonHandler_locked[1] ? 1 : next;
 		next = !k;
 		if(buttonHandler_locked[k])
-			activeParameters[buttonHandler_originalParameter[k]] = buttonHandler_originalValue[k];
+		{
+			const uint16_t par = buttonHandler_originalParameter[k];
+			activeParameters[par] = buttonHandler_originalValue[k];
+			if(par >= END_OF_SOUND_PARAMETERS)	//a PLAY pot or the tempo row's: heard while the step is held, so it goes back there too
+				menu_parseGlobalParam(par, activeParameters[par]);
+		}
 		buttonHandler_originalParameter[k] = paramNr;
 		buttonHandler_originalValue[k] = activeParameters[paramNr];
 		buttonHandler_locked[k] = 1;
@@ -327,8 +341,9 @@ static void buttonHandler_shiftLedsOff(void)
 	}
 }
 /** LICHOMAT v0.14: what the LEDs say in the performance mode. PLAY's own blinks on its second screen of pots, as
- * VOICE's does on its second page. BAR< is lit while anything is heard of the pots: it takes them home. BAR>'s
- * blinks while they are on their way. From every tick, whatever went there */
+ * VOICE's does on its second page, and is dark on the tempo row, whose pots are the kit's and the clock's. BAR< is lit
+ * while anything is heard of the pots: it takes them home. BAR>'s blinks while they are on their way. From every
+ * tick, whatever went there */
 static void buttonHandler_blink(uint8_t ledNr, uint8_t on)
 {
 	if(led_isBlinking(ledNr) == on)
@@ -344,13 +359,17 @@ static void buttonHandler_showPlay(void)
 		if(!shown)
 			return;
 		shown = 0;
+		if(buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PAT_GEN)	//there its blink is the rhythm page's sign
+			buttonHandler_blink(LED_MODE2, 0);
 		buttonHandler_blink(LED_PAGE_UP, 0);
 		if((buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PATTERN) && (buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_SONG))
 			led_updateBarLeds();
 		return;
 	}
 	shown = 1;
-	buttonHandler_blink(LED_MODE2, (menu_activePage == PERF_PAGE) && (menu_playScreen() == 1));
+	const uint8_t screen = (menu_activePage == PERF_PAGE) ? menu_playScreen() : 0;
+	buttonHandler_blink(LED_MODE2, screen == 1);
+	if(screen != 1) led_setValue(screen == 0, LED_MODE2);
 	led_setValue(perfHome_away(), LED_PAGE_DOWN);
 	buttonHandler_blink(LED_PAGE_UP, perfHome_moving());
 	if(!perfHome_moving()) led_setValue(0, LED_PAGE_UP);

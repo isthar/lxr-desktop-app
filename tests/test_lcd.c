@@ -88,6 +88,7 @@ void perfFx_set(perfFx_knob_t knob, uint8_t value) { (void)knob; (void)value; }
 void bed_set(bed_knob_t knob, uint8_t value) { (void)knob; (void)value; }
 void buttonHandler_lockParameter(uint16_t paramNr) { (void)paramNr; }
 uint8_t perfHome_bars(void) { return 0; }
+void perfHome_touch(uint16_t par) { (void)par; }
 void playTarget_apply(uint16_t id, uint8_t value) { (void)id; (void)value; }
 void cpuMeter_get(cpuMeter_reading_t *out) { *out = (cpuMeter_reading_t){ .avgPct = 60, .peakPct = 84 }; }
 FRESULT preset_createProject(uint8_t nr) { (void)nr; return FR_OK; }

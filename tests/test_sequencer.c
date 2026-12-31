@@ -109,9 +109,16 @@ bool seqp_syncPop(seqc_time_t now, seqp_src_t *source, seqq_entry_t *entry, seqc
 }
 
 uint32_t GetRngValue(void) { return 0x12345678u; }
-void autoNode_init(AutomationNode *node) { (void)node; }
-void autoNode_setDestination(AutomationNode *node, uint16_t dest) { (void)node; (void)dest; }
-void autoNode_updateValue(AutomationNode *node, uint8_t val) { (void)node; (void)val; }
+/* the steps' own values: what each parameter has in the sound, 200 is where its knob stands (LICHOMAT v0.14) */
+#define KNOB 200
+static uint8_t inSound[256];
+void autoNode_init(AutomationNode *node) { node->destination = NO_AUTOMATION; }
+void autoNode_setDestination(AutomationNode *node, uint16_t dest)
+{
+	inSound[node->destination & 0xffu] = KNOB;
+	node->destination = dest;
+}
+void autoNode_updateValue(AutomationNode *node, uint8_t val) { if (node->destination != NO_AUTOMATION) inSound[node->destination & 0xffu] = val; }
 uint8_t buttonHandler_getMode(void) { return SELECT_MODE_VOICE; }
 void led_blinkHandler(void) {}
 void led_clearActive_step(void) {}
@@ -700,6 +707,158 @@ TEST(sequencer_mute_scene_store_and_recall_at_the_bar)
 	seq_muteSceneBoundary(48);		/* nothing waits */
 	ASSERT_EQ((uint8_t)(seq_appliedMuteScene(&m) - serial0), 1);
 	seq_setMute(7, 0);
+}
+
+/** LICHOMAT v0.14: a step of a track in pattern 0 with values of its own; nr 255: none */
+static void lockStep(uint8_t track, uint8_t step, uint8_t nr1, uint8_t val1, uint8_t nr2, uint8_t val2)
+{
+	Step *s = &seq_patternSet.seq_subStepPattern[0][track][step];
+	seq_setMainStep(0, track, step, 1);
+	s->volume = STEP_ACTIVE_MASK | 100;
+	s->prob = 100;
+	s->param1Nr = nr1;
+	s->param1Val = val1;
+	s->param2Nr = nr2;
+	s->param2Val = val2;
+}
+#define VOI 247
+#define COL 248
+#define SND 249
+#define DUB 250
+
+// LICHOMAT v0.14: what a step does to the whole mix goes back to the knob's when its track has not played for a turn and a
+// step: with the step taken out, with one for the fill, in a pattern that goes without the track. A track that plays on
+// takes it back with its next hit, as ever
+TEST(sequencer_a_steps_value_on_the_mix_goes_back_after_a_turn)
+{
+	for (int slow = 0; slow < 2; slow++)
+	{	/* 16 steps, and 6 of a track at half the tempo: 12 16ths */
+		const int turn = slow ? 12 : 16, at = slow ? 4 : 2;
+		reset();
+		memset(inSound, KNOB, sizeof inSound);
+		seq_clearPattern(0);
+		seq_copyPatternToBackupBuffer(0);
+		if (slow)
+		{
+			seq_patternSet.length[0][3] = 6;
+			seq_patternSet.groove[0][3].tempo = -3;		/* 192 ticks a step */
+		}
+		lockStep(3, 2, DUB, 120, PAR_DJ_FILTER, 20);
+		seq_setRunning(1);
+		run(at * 125 + 60);
+		ASSERT_EQ(inSound[DUB], 120);
+		ASSERT_EQ(inSound[PAR_DJ_FILTER], 20);
+		seq_setMainStep(0, 3, 2, 0);		/* the step is taken out */
+		run(turn * 125);
+		ASSERT_EQ(inSound[DUB], 120);		/* it may still come, late */
+		run(3 * 125);
+		ASSERT_EQ(inSound[DUB], KNOB);
+		ASSERT_EQ(inSound[PAR_DJ_FILTER], KNOB);
+		/* a hit without one takes it back at once */
+		seq_setMainStep(0, 3, 2, 1);
+		lockStep(3, 4, 255, 0, 255, 0);
+		seq_setRunning(0);
+		run(1);
+		seq_resetPosition();
+		seq_setRunning(1);
+		run(at * 125 + 60);
+		ASSERT_EQ(inSound[DUB], 120);
+		run(at * 125);
+		ASSERT_EQ(inSound[DUB], KNOB);
+		/* STOP takes it back too, and a mute */
+		run(turn * 125 - at * 125);
+		ASSERT_EQ(inSound[DUB], 120);
+		seq_setMute(3, 1);
+		run(1);
+		ASSERT_EQ(inSound[DUB], KNOB);
+		seq_setMute(7, 0);
+		run(turn * 125);
+		ASSERT_EQ(inSound[DUB], 120);
+		seq_setRunning(0);
+		run(2);
+		ASSERT_EQ(inSound[DUB], KNOB);
+	}
+	reset();
+	seq_clearPattern(0);
+}
+
+// LICHOMAT v0.14: BAR< silences the steps' own voi, snd and dub, which are heard with the knobs at 0 too; their colour and the
+// DJ filter it leaves. START lets all of them be heard
+TEST(sequencer_steps_on_the_mix_are_silenced)
+{
+	reset();
+	memset(inSound, KNOB, sizeof inSound);
+	seq_clearPattern(0);
+	seq_copyPatternToBackupBuffer(0);
+	lockStep(3, 0, VOI, 110, COL, 30);
+	lockStep(3, 8, DUB, 90, PAR_DJ_FILTER, 20);
+	lockStep(4, 4, SND, 0, 255, 0);			/* one that shuts it is not heard */
+	ASSERT_EQ(seq_mixSteps(), 0);
+	seq_setRunning(1);
+	run(60);
+	ASSERT_EQ(inSound[VOI], 110);
+	ASSERT_EQ(seq_mixSteps(), 1);
+	seq_silenceMixSteps(0x0f, 1);
+	ASSERT_EQ(seq_mixSteps(), 2);
+	run(1);
+	ASSERT_EQ(inSound[VOI], KNOB);			/* at once */
+	ASSERT_EQ(inSound[COL], 30);
+	run(8 * 125);
+	ASSERT_EQ(inSound[DUB], KNOB);
+	ASSERT_EQ(inSound[PAR_DJ_FILTER], 20);
+	run(8 * 125);
+	ASSERT_EQ(inSound[VOI], KNOB);
+	ASSERT_EQ(inSound[COL], 30);
+	ASSERT_EQ(seq_mixSteps(), 2);
+	seq_silenceMixSteps(0x08, 0);			/* a hand on dub */
+	ASSERT_EQ(seq_mixSteps(), 1);
+	run(8 * 125);
+	ASSERT_EQ(inSound[DUB], 90);
+	run(8 * 125);
+	ASSERT_EQ(inSound[VOI], KNOB);
+	seq_setMute(3, 1);
+	ASSERT_EQ(seq_mixSteps(), 0);
+	seq_setMute(7, 0);
+	seq_setRunning(0);
+	run(1);
+	ASSERT_EQ(seq_mixSteps(), 0);
+	seq_resetPosition();
+	seq_setRunning(1);
+	run(60);
+	ASSERT_EQ(inSound[VOI], 110);
+	ASSERT_EQ(seq_mixSteps(), 1);
+	/* taken out: a turn later there is none */
+	seq_setMainStep(0, 3, 0, 0);
+	seq_setMainStep(0, 3, 8, 0);
+	run(19 * 125);
+	ASSERT_EQ(seq_mixSteps(), 0);
+	seq_setRunning(0);
+	run(1);
+	seq_clearPattern(0);
+}
+
+// LICHOMAT v0.14: for how many blocks a hit's velocity counts on the mix: until its track comes round again
+TEST(sequencer_the_turn_of_a_voice)
+{
+	reset();
+	seq_clearPattern(0);
+	ASSERT_EQ(seq_voiceTurn(3), 1380u);		/* stopped: two seconds */
+	seq_setRunning(1);
+	run(10);
+	ASSERT_EQ(seq_voiceTurn(3), 17u * 10346u / 120u);
+	seq_patternSet.length[0][3] = 64;
+	ASSERT_EQ(seq_voiceTurn(3), 65u * 10346u / 120u);
+	seq_setMute(3, 1);
+	ASSERT_EQ(seq_voiceTurn(3), 4u * 10346u / 120u);
+	seq_setMute(7, 0);
+	seq_patternSet.length[0][3] = 16;
+	seq_patternSet.length[0][5] = 4;		/* the two hats are one voice */
+	ASSERT_EQ(seq_voiceTurn(5), 17u * 10346u / 120u);
+	seq_patternSet.length[0][6] = 32;
+	ASSERT_EQ(seq_voiceTurn(5), 33u * 10346u / 120u);
+	seq_setRunning(0);
+	run(1);
+	seq_clearPattern(0);
 }
 
 // LICHOMAT v0.3 (the P5-P8 review): seq_setFill() posts to the mailbox, so a call made while

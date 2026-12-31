@@ -14,6 +14,7 @@
 #include "Soundengine/DSPAudio/automationNode.h"
 #include "Soundengine/MIDI/ParameterArray.h"
 #include "menu/menu.h"
+#include "buttonHandler.h"
 
 //-------------------------------------------------------------
 void autoNode_init(AutomationNode* node)
@@ -36,7 +37,7 @@ void autoNode_setDestination(AutomationNode* node, uint16_t dest)
 			msg.data1 = node->destination;
 		}
 		//LICHOMAT v0.14: a PLAY target goes back to where its knob stands
-		msg.data2 = (node->destination >= PLAY_TARGET_FIRST) ? activeParameters[playTarget_par(node->destination)]
+		msg.data2 = (node->destination >= PLAY_TARGET_FIRST) ? *buttonHandler_pot(playTarget_par(node->destination))
 				: midiParser_originalCcValues[node->destination];
 		midiParser_ccHandler(msg,0, 0, 0.f);
 	}

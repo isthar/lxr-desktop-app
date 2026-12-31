@@ -536,6 +536,16 @@ static void mixer_lfo(Lfo *l)
 {
 	if((l->retrigger == 0) || (l->retrigger > VOICES_COUNT) || !vsched_phase((uint8_t)(l->retrigger - 1u)))
 		lfo_dispatchNextValue(l);
+	else	//until its voice's phase its last value holds, and not what the velocity has just written there: a buzz of one a block
+		modNode_updateValue(&l->modTarget, l->modTarget.lastVal);
+}
+//-----------------------------------------------------------------------
+//LICHOMAT v0.14: the effects on the mix read their values once a block, after the voices: what a hit in the block wrote
+//over an LFO's, its velocity or its step's own, they would have for this block alone, a click
+static void mixer_lfoOnMix(Lfo *l)
+{
+	if(playTarget_onMix(l->modTarget.destination) && (l->modTarget.amount != 0.f))
+		modNode_updateValue(&l->modTarget, l->modTarget.lastVal);
 }
 //-----------------------------------------------------------------------
 IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
@@ -590,6 +600,12 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	//LICHOMAT v0.5: the six voices in fw 1.7's order: Drum 1-3, snare, cymbal, hi-hat
 	for(uint8_t v = 0; v < VOICES_COUNT; v++)
 		mixer_voice(v, sampleData, &output[pos], &output2[pos], fxBusData);
+	mixer_lfoOnMix(&voiceArray[0].lfo);
+	mixer_lfoOnMix(&voiceArray[1].lfo);
+	mixer_lfoOnMix(&voiceArray[2].lfo);
+	mixer_lfoOnMix(&snareVoice.lfo);
+	mixer_lfoOnMix(&cymbalVoice.lfo);
+	mixer_lfoOnMix(&hatVoice.lfo);
 
 	//LICHOMAT v0.14: what the bed under the groove is tuned to, and whether voice 1, the kick, was struck to be heard
 	const uint8_t struck = vsched_struck(), off = seq_isTrackMuted(0) || (adc_getFaderVolume(0) <= 0.01f);

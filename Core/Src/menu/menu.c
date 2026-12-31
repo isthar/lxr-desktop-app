@@ -3385,6 +3385,16 @@ static void menu_touchKit(uint16_t paramNr)
 		preset_touchTimer(PRESET_KIT_TIMER);
 }
 
+/** LICHOMAT v0.14: while a step is held a turn goes into the step alone, and what the parameter was comes back with the
+ * release. What an LFO or the velocity turns is no step's, and it has changed in the sound by then: it stays the kit's */
+static void menu_lockIntoStep(uint16_t paramNr)
+{
+	const uint8_t type = parameter_dtypes[paramNr] & 0xFF;
+	if((buttonHandler_getArmedAutomationStep() != NO_STEP_SELECTED) && (type != DTYPE_TARGET_SELECTION_VELO)
+			&& (type != DTYPE_TARGET_SELECTION_LFO) && (type != DTYPE_VOICE_LFO))
+		buttonHandler_lockParameter(paramNr);
+}
+
 static void menu_encoderChangeParameter(int8_t inc)
 {
 
@@ -3396,6 +3406,8 @@ static void menu_encoderChangeParameter(int8_t inc)
 	//uint8_t *paramValue = &mainParameters[paramNr];
 	uint8_t *paramValue;
 	menu_touchKit(paramNr);
+	menu_lockIntoStep(paramNr);	//LICHOMAT v0.14: as a pot's turn
+	perfHome_touch(paramNr);
 
 	paramValue = &activeParameters[paramNr];
 
@@ -3815,6 +3827,9 @@ void menu_switchPage(uint8_t pageNr)
 	//one opened from the performance page's third screen
 	if(((menu_activePage == EUKLID_PAGE) || (menu_activePage == PERF_PAGE)) && (pageNr != menu_activePage) && (menu_getSubPage() != 0))
 		menu_switchSubPage(0,0);
+	//v0.14: nor does it open on its second half, as PLAY pressed twice stands there
+	if((menu_activePage == PERF_PAGE) && (pageNr != menu_activePage))
+		menu_firstScreen();
 
 	switch(pageNr) {
 	case MENU_MIDI_PAGE:
@@ -4621,10 +4636,8 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 
   ////////////////////////////
 	// make changes temporary while an automation step is armed - save original value
-	if(buttonHandler_getArmedAutomationStep() != NO_STEP_SELECTED)
-	{
-		buttonHandler_lockParameter(paramNr);	//LICHOMAT v0.14
-	}
+	menu_lockIntoStep(paramNr);	//LICHOMAT v0.14
+	perfHome_touch(paramNr);
     /////////////////////////////
 
 	
@@ -4720,7 +4733,8 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 				//Do not morph audio routing or globals
 				if((paramNr < END_OF_SOUND_PARAMETERS))
 				{
-					if((paramNr >= PAR_AUDIO_OUT1) && (paramNr <= PAR_AUDIO_OUT6)) //morph_index++;
+					if(((paramNr >= PAR_AUDIO_OUT1) && (paramNr <= PAR_AUDIO_OUT6)) //morph_index++;
+						|| (paramNr == PAR_DJ_FILTER) || (paramNr == PAR_REV_FREEZE))	//LICHOMAT v0.14: live controls, as in preset_morph_tick()
 					{
 						//always use source kit (morph = 0) for audio routing
 						morph = 0;

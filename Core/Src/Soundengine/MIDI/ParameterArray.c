@@ -758,6 +758,8 @@ void parameterArray_init()
 		parameterArray[PLAY_TARGET_FIRST + k].ptr	= parameterArray;
 		parameterArray[PLAY_TARGET_FIRST + k].type	= TYPE_SPECIAL_F;
 	}
+	parameterArray[PAR_DJ_FILTER].ptr	= parameterArray;	//nor has djf
+	parameterArray[PAR_DJ_FILTER].type	= TYPE_SPECIAL_F;
 
 	//#########################################
 	//######## End of sound Parameters ########

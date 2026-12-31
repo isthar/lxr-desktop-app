@@ -24,6 +24,8 @@ extern uint8_t buttonHandler_originalValue[2];
 /** LICHOMAT v0.14: a knob turns paramNr while a step is held: the step's place for it, which the next
  * seq_recordAutomation() writes, and the value that comes back with the release */
 void buttonHandler_lockParameter(uint16_t paramNr);
+/** a pot's own value, also while a held step shows and plays its own for it */
+uint8_t *buttonHandler_pot(uint16_t paramNr);
 
 #define BUTTON_TIMEOUT 2000//(38) //~500[ms]
 #define NO_STEP_SELECTED -1
