@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2026-12-31 20:38",
-    "phase": "Etap 5: 0.12 wydane; 0.14 po Twoim werdykcie z 31.12: tło na gałkach, zbudowane, trwa recenzja",
-    "focus": "0.14: tło na gałkach. Zbudowane, w recenzji",
+    "updated": "2026-12-31 23:30",
+    "phase": "Etap 5: 0.12 wydane; 0.14 po Twoim werdykcie z 31.12: tło na gałkach, po recenzji, przed próbą na LXR",
+    "focus": "0.14: tło na gałkach. Poprawki po recenzji zrobione, trwa druga kontrola",
     "branch": "main",
-    "head": "8ed8863",
-    "next": "Ty: nic na teraz. Po recenzji dostaniesz obraz 0.14 na próbę, krótką ściągę i nagrania",
-    "updated_at": "2026-12-31T20:38:00+01:00",
-    "now": "Recenzja 0.14: silnik tła, strona PLAY, modulacja, zapas procesora, brzmienie na 28 kitach"
+    "head": "a7f1cae",
+    "next": "Ty: nic na teraz. Po drugiej kontroli dostaniesz obraz 0.14 na próbę, krótką ściągę i nagrania",
+    "updated_at": "2026-12-31T23:30:00+01:00",
+    "now": "Druga, niezależna kontrola 0.14: silnik, strona PLAY, modulacja, zapas procesora, brzmienie na 28 kitach"
   },
   "epics": [
     {
@@ -1562,15 +1562,15 @@
     {
       "id": "E10.35",
       "epic": "E10",
-      "status": "w toku",
-      "title": "Tło w ośmiu kawałkach wzorcowych: oddzielone od bębnów, z czego się składa, jak się rusza, jak głośno siedzi pod groovem",
+      "status": "zrobione",
+      "title": "Tło w ośmiu kawałkach wzorcowych zmierzone: nieruchomy akord z cienkich linii na szumie, ok. 10 dB pod groovem, rusza się od środka; bez stopy rośnie w jeden takt",
       "updated": "2026-12-31"
     },
     {
       "id": "E10.36",
       "epic": "E10",
       "status": "w toku",
-      "title": "0.14: nowa strona PLAY: djf dub voi col i mov gat snd drt, BAR < i BAR > do domu i z powrotem, nic pod SHIFT poza undo; zbudowane, trwa recenzja",
+      "title": "0.14: nowa strona PLAY: djf dub voi col i mov gat snd drt, BAR < i BAR > do domu i z powrotem, nic pod SHIFT poza undo; błędy z recenzji poprawione, trwa druga kontrola",
       "updated": "2026-12-31"
     }
   ],
@@ -5647,6 +5647,11 @@
       "n": 720,
       "at": "2026-12-31 20:38",
       "text": "E10.33, E10.34, E10.36: 0.14 stoi na gałęzi v0.14-sound. Strona PLAY ma osiem gałek na dwóch stronach (djf dub voi col, mov gat snd drt), a BAR < i BAR > zabierają je do domu i oddają z powrotem. Wyświetlacz naprawiony. Hi-haty nie są zepsute: szum między uderzeniami dokładały gst, rol i dub. Dwie zmiany brzmienia kitów względem 1.7 (ping-pong, LFO wyzwalane głosem) cofnięte. Na LXR 0.14 jeszcze nie grało."
+    },
+    {
+      "n": 721,
+      "at": "2026-12-31 23:30",
+      "text": "E10.35, E10.36: recenzja 0.14 skończona, ok. 40 uwag, wszystkie prawdziwe poprawione. Najważniejsze: w tle stoi teraz cichy, nieruchomy akord w tonacji stopy, jak na kawałkach wzorcowych; tło otwiera się bez stopy w jeden takt i wraca w dwa; col zmienia barwę, a nie głośność; echo cichnie razem z faderami; modulacja i kroki zawsze oddają gałkom to, co było. Testy: 265 na komputerze i 382 w emulatorze przechodzą."
     }
   ]
 }
