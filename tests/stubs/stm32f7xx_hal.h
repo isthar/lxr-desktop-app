@@ -125,6 +125,7 @@ static inline void __disable_irq(void) { host_primask = 1; host_irqDisables++; }
 
 uint32_t HAL_RCC_GetHCLKFreq(void);
 uint32_t HAL_GetTick(void);
+uint32_t HAL_RNG_GetRandomNumber(RNG_HandleTypeDef *hrng);	/* test_random.c */
 HAL_StatusTypeDef HAL_TIM_Base_Start_IT(TIM_HandleTypeDef *htim);
 HAL_StatusTypeDef HAL_TIM_Base_Stop_IT(TIM_HandleTypeDef *htim);
 

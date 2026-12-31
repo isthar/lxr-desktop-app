@@ -25,6 +25,26 @@
 #include "frontPanelParser_ui.h"
 
 INDTCMZ ModulationNode velocityModulators[6];
+//LICHOMAT v0.13: a bit for each node, in modNode_resetTargets()'s order, with a target that the nodes
+//themselves read: something of an LFO, or a velocity amount. modNode_beginBlock() resets only these
+static uint16_t modNode_readByNodes;
+#define MODNODE_ALL	0xfffu
+//-----------------------------------------------------------------------
+static Lfo* modNode_lfo(uint8_t v)
+{
+	return v < 3 ? &voiceArray[v].lfo : v == 3 ? &snareVoice.lfo : v == 4 ? &cymbalVoice.lfo : &hatVoice.lfo;
+}
+//-----------------------------------------------------------------------
+static uint8_t modNode_isRead(uint16_t dest)
+{
+	const uintptr_t p = (uintptr_t)parameterArray[dest].ptr;
+	if((p >= (uintptr_t)velocityModulators) && (p < (uintptr_t)(velocityModulators + 6)))
+		return 1;
+	for(uint8_t v=0;v<6;v++)
+		if((p >= (uintptr_t)modNode_lfo(v)) && (p < (uintptr_t)(modNode_lfo(v) + 1)))
+			return 1;
+	return 0;
+}
 
  //-----------------------------------------------------------------------
 void modNode_init(ModulationNode* vm)
@@ -92,7 +112,7 @@ void modNode_originalValueChanged(uint16_t idx)
 	modNode_setOriginalValueChanged(&hatVoice.lfo.modTarget,idx);
 }
 //-----------------------------------------------------------------------
-IN_ITCM_RAM void modNode_resetTargets()
+void modNode_resetTargets()
 {
 	uint8_t i;
 	for(i=0;i<6;i++)
@@ -108,6 +128,22 @@ IN_ITCM_RAM void modNode_resetTargets()
 	paramArray_setParameter(hatVoice.lfo.modTarget.destination,hatVoice.lfo.modTarget.originalValue);
 
 
+}
+//-----------------------------------------------------------------------
+//LICHOMAT v0.13: fw 1.7 set every target back to its parameter at the start of a block, and then all twelve
+//nodes wrote theirs: work that nothing heard, 1 % of the block. It counts only for a target that the nodes
+//read on their way, e.g. the rate of LFO 1 with LFO 2 on it: LFO 1 runs on at the rate of its knob
+IN_ITCM_RAM void modNode_beginBlock(void)
+{
+	const uint16_t reset = modNode_readByNodes;
+	if(reset == 0)
+		return;
+	for(uint8_t i=0;i<12;i++)
+		if(reset & (1u << i))
+		{
+			const ModulationNode* const vm = i < 6 ? &velocityModulators[i] : &modNode_lfo(i - 6)->modTarget;
+			paramArray_setParameter(vm->destination, vm->originalValue);
+		}
 }
 //-----------------------------------------------------------------------
 IN_ITCM_RAM void modNode_reassignVeloMod()
@@ -132,7 +168,17 @@ void modNode_setDestination(ModulationNode* vm, uint16_t dest)
 	//paramArray_setParameter(vm->destination,vm->originalValue);
 
 	//update dest param
+	modNode_readByNodes = MODNODE_ALL;	//LICHOMAT v0.13: a block in between (TIM2) resets them all
 	vm->destination = dest;
+	uint16_t read = 0;
+	for(uint8_t i=0;i<6;i++)
+	{
+		if(modNode_isRead(velocityModulators[i].destination))
+			read |= (uint16_t)(1u << i);
+		if(modNode_isRead(modNode_lfo(i)->modTarget.destination))
+			read |= (uint16_t)(64u << i);
+	}
+	modNode_readByNodes = read;
 
 	const Parameter *p = &parameterArray[vm->destination];
 

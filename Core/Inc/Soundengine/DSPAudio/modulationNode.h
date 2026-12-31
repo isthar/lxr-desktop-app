@@ -34,6 +34,8 @@ extern ModulationNode velocityModulators[6];
 
 void modNode_init(ModulationNode* vm);
 void modNode_resetTargets();
+//LICHOMAT v0.13: what of modNode_resetTargets() a block needs, before every node writes its target anew
+void modNode_beginBlock(void);
 void modNode_reassignVeloMod();
 
 /** if multiple nodes address the same target we need to update the other modNodes if one of them changes the destionation*/

@@ -422,6 +422,19 @@ typedef struct seqc_stats
 #define SEQC_ROLL_SPAN(r)	((uint8_t)((r) & 0x1Fu))
 #define SEQC_ROLL_HITS(r)	((uint8_t)(((unsigned)(r) >> 5) + 1u))
 
+/** v0.13: a pattern's data in place, for the core to read (seqc_host_t.patternView()) */
+typedef struct seqc_view
+{
+	const uint16_t		*on[4];		/**< stepOn(): on[step / 16][track], bit step % 16 */
+	const Step		*step;		/**< step(): [track * 64 + step] */
+	const StepTiming	*timing;	/**< timing(): the same */
+	const uint8_t		*length;	/**< trackLength(): [track] */
+	const TrackGroove	*groove;	/**< groove(): [track] */
+	const uint8_t		*fine;		/**< fine(): stepFine_get(fine + track * STEP_FINE_BYTES, step) */
+	const TrackTemplate	*tmpl;		/**< tmpl(): [track] */
+	const TrackTemplate	*vtmpl;		/**< vtmpl(): [track] */
+} seqc_view_t;
+
 /** The host: pattern data, pattern sequencing and outputs (N5). Every pointer
  * but groove, trackStep, fine and tmpl must be set. ctx is passed back to each
  * callback unchanged. */
@@ -554,6 +567,12 @@ typedef struct seqc_host
 	/** true if a track that is not muted cannot be heard all the same: its fader is down. Scatter
 	 * gives it nothing to play. NULL: every track can be heard */
 	bool		(*silent)(void *ctx, uint8_t track);
+	/* -- v0.13 -- */
+	/** the same pattern data as stepOn(), step(), timing(), trackLength(), groove(), fine(), tmpl() and
+	 * vtmpl(), in place: a boundary reads some 150 of these, and a call for each costs more than what
+	 * it reads. Asked once per pattern and kept: the arrays stay where they are. NULL: the core calls
+	 * the callbacks above */
+	void		(*patternView)(void *ctx, uint8_t pattern, seqc_view_t *view);
 } seqc_host_t;
 
 //------------------------------------------------------------------------------
@@ -566,6 +585,16 @@ typedef struct seqc_host
  * is called. Called from inside a callback it is ignored and counted in
  * seqc_stats_t.reentries, like the other mutating calls (N13.9). */
 void seqc_init(const seqc_host_t *host, uint32_t cyclesPerSecond);
+//------------------------------------------------------------------------------
+/** v0.13: leave the early parts of the next 16th (Generation), which a master boundary generates, for
+ * the seqc_process() that comes cycles after it, so that the boundary's own work, its hits and the
+ * voices they start have that time to themselves. None of them is due before then, and they play as
+ * they would have: whatever could fire after them, changes what they are made of or asks for them,
+ * another setting or transport call or a skip-once, has them generated first. Only an edit of the
+ * pattern or a mute in that time reaches them, as one before the boundary does. A boundary whose
+ * early parts could be due at once, before a pattern of slow tracks, does not leave them.
+ * 0 after seqc_init(): at the boundary */
+void seqc_setSpread(uint32_t cycles);
 //------------------------------------------------------------------------------
 /** Set the sync mode (seq_setExtSync()). The transport state and the position
  * are kept, the slave tempo estimate and the clock count are cleared, and the
@@ -800,6 +829,8 @@ void seqc_songPosition(uint16_t sixteenths);
  * When nothing is due yet it returns at once (N10): a 64-bit compare, and now
  * is kept as the core's current time for the queries. */
 void seqc_process(seqc_time_t now);
+/** v0.13: true if seqc_process(now) would find nothing due; now is kept for the queries then */
+bool seqc_idle(seqc_time_t now);
 
 //------------------------------------------------------------------------------
 // Recording (spec 6.7)

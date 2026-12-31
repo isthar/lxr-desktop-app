@@ -43,9 +43,11 @@
 #include "Soundengine/FxBus.h"
 #include "Soundengine/DSPAudio/HiHat.h"
 #include "Soundengine/DSPAudio/Snare.h"
+#include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/modulationNode.h"
 #include "Soundengine/MIDI/ParameterArray.h"
 #include "frontPanelParser_ui.h"
+#include "emu_internal.h"	/* emu_randomReset() */
 #include "emu_test.h"
 
 #define MS EMU_CYCLES_PER_MS
@@ -531,6 +533,131 @@ TEST(M15_f18_mono_delay)
 	emu_directCall(monoDelays, NULL);
 	for (int k = 0; k < 18; k += 2)		/* the left-hand samples stay */
 		ASSERT_EQ(f18Out[k], -k);
+}
+
+/* --- v0.13: the modulation nodes at the start of a block ------------------------------ */
+
+/* LICHOMAT v0.13: a block resets only the targets that the nodes themselves read (modNode_beginBlock());
+ * fw 1.7 reset all twelve. After all the nodes have written, the sound's state is the same one, for any
+ * set of targets, pairs on one target and LFOs on each other included */
+static struct { void *at; size_t size; } modState[] = {
+	{ voiceArray, sizeof voiceArray }, { &snareVoice, sizeof snareVoice }, { &cymbalVoice, sizeof cymbalVoice },
+	{ &hatVoice, sizeof hatVoice }, { velocityModulators, sizeof velocityModulators },
+	{ mixer_decimation_rate, sizeof mixer_decimation_rate }, { mixer_audioRouting, sizeof mixer_audioRouting },
+	{ &fxBus, sizeof fxBus },
+};
+#define MOD_STATES (sizeof modState / sizeof modState[0])
+
+static size_t modSave(uint8_t *to)
+{
+	size_t n = 0;
+	for (unsigned i = 0; i < MOD_STATES; i++)
+	{
+		memcpy(to + n, modState[i].at, modState[i].size);
+		n += modState[i].size;
+	}
+	return n;
+}
+
+static void modRestore(const uint8_t *from)
+{
+	for (unsigned i = 0; i < MOD_STATES; i++)
+	{
+		memcpy(modState[i].at, from, modState[i].size);
+		from += modState[i].size;
+	}
+}
+
+static uint32_t modRnd = 5;
+static uint32_t rn(void)
+{
+	modRnd = modRnd * 1664525u + 1013904223u;
+	return modRnd >> 8;
+}
+
+static void modNodesWrite(void)
+{
+	modNode_reassignVeloMod();
+	for (unsigned v = 0; v < 3u; v++)
+		lfo_dispatchNextValue(&voiceArray[v].lfo);
+	lfo_dispatchNextValue(&snareVoice.lfo);
+	lfo_dispatchNextValue(&cymbalVoice.lfo);
+	lfo_dispatchNextValue(&hatVoice.lfo);
+}
+
+static uint16_t nodeTargets[END_OF_SOUND_PARAMETERS], nodeRead[END_OF_SOUND_PARAMETERS];
+static unsigned nodeTargetCount, nodeReadCount, modMoved, modDiffer;
+
+static void modCompare(void *arg)
+{
+	(void)arg;
+	static uint8_t start[65536], all[65536], few[65536];
+	const size_t total = modSave(start);
+	emu_config_t cfg;
+	emu_configDefaults(&cfg);
+	for (unsigned n = 0; n < 4000u; n++)
+	{
+		for (unsigned i = 0; i < 12u; i++)
+		{
+			ModulationNode *const vm = (ModulationNode *)node(i);
+			const uint32_t kind = rn() % 8u;
+			modNode_setDestination(vm, kind == 0u ? PAR_NONE : kind < 4u ? nodeRead[rn() % nodeReadCount]
+				: (i && kind == 4u) ? node(rn() % i)->destination : nodeTargets[rn() % nodeTargetCount]);
+			vm->amount = (rn() % 4u) ? (float)(rn() % 1001u) / 1000.f : 0.f;
+			vm->lastVal = (float)(rn() % 1001u) / 1000.f;
+			activeParameters[vm->destination] = (uint8_t)(rn() % 128u);
+		}
+		modNode_resetTargets();		/* the knobs' values, as a CC or a kit sets them */
+		modNodesWrite();
+		/* both ways from the same state, six blocks each */
+		modSave(start);
+		emu_randomReset(&cfg);		/* an LFO's noise */
+		for (int b = 0; b < 6; b++)
+		{
+			modNode_resetTargets();
+			modNodesWrite();
+		}
+		modSave(all);
+		modRestore(start);
+		emu_randomReset(&cfg);
+		for (int b = 0; b < 6; b++)
+		{
+			modNode_beginBlock();
+			modNodesWrite();
+		}
+		modSave(few);
+		modDiffer += memcmp(all, few, total) != 0;
+		modMoved += memcmp(all, start, total) != 0;
+	}
+}
+
+TEST(M15_v13_modnodes)
+{
+	bootNoCard();
+	size_t total = 0;
+	for (unsigned i = 0; i < MOD_STATES; i++)
+		total += modState[i].size;
+	ASSERT_TRUE(total <= 65536u);
+	/* the parameters that can be a target, and those of them that a node reads */
+	for (uint16_t p = 0; p < END_OF_SOUND_PARAMETERS; p++)
+	{
+		const uint8_t *const at = parameterArray[p].ptr;
+		if (!at)
+			continue;
+		nodeTargets[nodeTargetCount++] = p;
+		int isRead = at >= (const uint8_t *)velocityModulators && at < (const uint8_t *)(velocityModulators + 6);
+		for (unsigned i = 6; i < 12u; i++)
+		{
+			const uint8_t *const lfo = (const uint8_t *)node(i) - offsetof(Lfo, modTarget);
+			isRead |= at >= lfo && at < lfo + sizeof(Lfo);
+		}
+		if (isRead)
+			nodeRead[nodeReadCount++] = p;
+	}
+	ASSERT_TRUE(nodeTargetCount > 100u && nodeReadCount >= 18u);
+	emu_directCall(modCompare, NULL);
+	ASSERT_EQ(modDiffer, 0);
+	ASSERT_TRUE(modMoved > 3900u);	/* the nodes did something */
 }
 
 TEST_MAIN()

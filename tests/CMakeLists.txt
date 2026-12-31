@@ -175,7 +175,8 @@ seqc_add_test(test_tempo     IDS TT1 TT2 TT3 TT4 TT5 TT6 TT7 STRICT_CORE seq_cor
 seqc_add_test(test_groove    IDS HD1 HD2 HD3 HD4 STRICT_CORE seq_core_strict)    # v0.2 V4 delay and humanize
 seqc_add_test(test_conditions IDS TC1 TC2 TC3 STRICT_CORE seq_core_strict)    # v0.2 V5 trig conditions
 seqc_add_test(test_perform IDS RL1 RL2 SL1 STRICT_CORE seq_core_strict)    # v0.3 P1 rolls, P2 slide
-seqc_add_test(test_scatter IDS SC1 SC2 SC3 SC4 SC5 SC6 SC7 SC8 SC9 SC10 SC11 SC12 SC13 SC14 SC15 SC16 SC17 SC18 SC19 SC20 SC21 SC22 SC23 STRICT_CORE seq_core_strict)    # v0.11 scatter as four parts, the landing; v0.12 its rules
+seqc_add_test(test_scatter IDS SC1 SC2 SC3 SC4 SC5 SC6 SC7 SC8 SC9 SC10 SC11 SC12 SC13 SC14 SC15 SC16 SC17 SC18 SC19 SC20 SC21 SC22 SC23 SC24 STRICT_CORE seq_core_strict)    # v0.11 scatter as four parts, the landing; v0.12 its rules
+seqc_add_test(test_spread IDS SP1 SP2 SP3 STRICT_CORE seq_core_strict)    # v0.13 the early parts of a 16th later, the pattern read in place
 seqc_add_test(test_slide IDS GL1)    # v0.3 P3 glide
 seqc_add_test(test_itemtime  IDS seqc_itemtime STRICT_CORE seq_core_strict)    # v0.5 Task 2 seqc_itemTime()
 seqc_add_test(test_micro     IDS micro_offsets templates micro_choke record_place EXTRA queue_equiv.c STRICT_CORE seq_core_strict)    # v0.6 Task 3 microtiming, templates (Task 7: record_place)
@@ -227,6 +228,13 @@ seqc_add_test(test_cpumeter  IDS cpumeter EXTRA ${LXR_ROOT}/Core/Src/Soundengine
 if(TARGET test_cpumeter)
     # cpuMeter_reset(), the test hook, exists only with CPUMETER_TEST (E4.1 F34)
     target_compile_definitions(test_cpumeter PRIVATE CPUMETER_TEST)
+endif()
+# LICHOMAT v0.13: the random words kept ahead (random.c), with a source of the test's own (RNG_TEST)
+seqc_add_test(test_random    IDS RN1 RN2 RN3 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/random.c)
+if(TARGET test_random)
+    target_include_directories(test_random BEFORE PRIVATE stubs)
+    target_include_directories(test_random SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
+    target_compile_definitions(test_random PRIVATE RNG_TEST _DEFAULT_SOURCE)
 endif()
 
 # The front-panel buttons (E2.7): test_buttons compiles the firmware's

@@ -50,6 +50,7 @@
 
 #include "Soundengine/DSPAudio/Decay.h"
 #include "Soundengine/DSPAudio/Oscillator.h"
+#include "Soundengine/DSPAudio/ordered.h"	/* DSP_AHEAD: the samples a loop reads past the block */
 #include "Soundengine/DSPAudio/ResonantFilter.h"
 #include "Soundengine/DSPAudio/wavetable.h"
 #include "Soundengine/MIDI/valueShaper.h"
@@ -81,7 +82,7 @@ static void setFilter(ResonantFilter *filter, uint8_t freq, uint8_t reso, uint8_
  *  from the sample before them: 0 for a silent output, or one held at a value */
 static int filterBlock(ResonantFilter *filter, uint8_t type)
 {
-	int16_t buf[BLOCK];
+	int16_t buf[BLOCK + DSP_AHEAD];
 	int changes = 0;
 	for (int i = 0; i < BLOCK; i++)
 		buf[i] = noise();
@@ -213,7 +214,7 @@ static void oscBlock(uint8_t waveform, int fm, int16_t fill, int16_t out[BLOCK])
 		out[i] = fill;
 	if (fm) {
 		OscInfo modOsc = oscillator(SINE);
-		int16_t modBuf[BLOCK];
+		int16_t modBuf[BLOCK + DSP_AHEAD];
 		calcNextOscSampleBlock(&modOsc, modBuf, BLOCK, 0.8f, 0.5f);
 		calcNextOscSampleFmBlock(&osc, modBuf, out, BLOCK, 1.f, 0.5f);
 	} else {
@@ -265,7 +266,7 @@ TEST(dsp_wavetable_period_end_reads_the_row_start)
 			int16_t out[1] = { 0 };
 			calcWavetableOscBlock(&osc, tables[t], out, 1, 1.f);
 			ASSERT_EQ(out[0], expected);
-			int16_t mod[1] = { 0 };		/* no FM: the same phase */
+			int16_t mod[1 + DSP_AHEAD] = { 0 };		/* no FM: the same phase */
 			calcFmBlock(&osc, tables[t], mod, out, 1, 1.f);
 			ASSERT_EQ(out[0], expected);
 		}
@@ -310,7 +311,7 @@ TEST(dsp_pwm_period_end_reads_the_row_start)
 			int16_t out[1] = { 0 };
 			calcNextOscSampleBlock(&osc, out, 1, 1.f, cases[c].pwm);
 			ASSERT_EQ(out[0], qsub16(o1, o2));
-			int16_t mod[1] = { 0 };		/* no FM: the same phase */
+			int16_t mod[1 + DSP_AHEAD] = { 0 };		/* no FM: the same phase */
 			calcNextOscSampleFmBlock(&osc, mod, out, 1, 1.f, cases[c].pwm);
 			ASSERT_EQ(out[0], qsub16(o1, o2));
 		}

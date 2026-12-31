@@ -134,23 +134,20 @@ DSP_INLINE int32_t osc_fmBlock(OscInfo* osc, const int16_t* const table, const u
 	const uint32_t shift = 32 - bits, mask = (1u<<bits) - 1u, fracMask = (1u<<(32 - bits)) - 1u;
 	const uint32_t inc = osc->phaseInc;
 	const float fmMod = osc->fmMod;
-	const int16_t* const last = mod + size - 1;
 	const int16_t* const end = buf + size;
 	uint32_t phase = osc->phase;
 	osc->phase = phase + size*inc;
-	uint32_t index = phase + (f2u32_sat(*mod*fmMod)<<modShift);
+	uint32_t index = phase + (f2u32_sat(*mod++*fmMod)<<modShift);
 	uint32_t i1 = index>>shift;
 	int32_t a = table[i1];
 	int32_t h = osc_mulHigh((table[(i1 + 1) & mask] - a)*(1<<bits), index & fracMask);
 	phase += inc;
-	mod += (mod != last);
-	uint32_t mod0 = f2u32_sat(*mod*fmMod);
-	mod += (mod != last);
+	uint32_t mod0 = f2u32_sat(*mod++*fmMod);
 	if(gain == 1.f)
 	{
 		do
 		{
-			const int32_t m0 = *mod;
+			const int32_t m0 = *mod++;
 			*buf++ = a + h;
 			const dsp_word_t w0 = dsp_load(m0);
 			index = phase + (mod0<<modShift);
@@ -163,7 +160,6 @@ DSP_INLINE int32_t osc_fmBlock(OscInfo* osc, const int16_t* const table, const u
 			const float p0 = f0*fmMod;
 			int32_t d1 = table[next];
 			const uint32_t frac = index & fracMask;
-			mod += (mod != last);
 			d1 -= a;
 			const dsp_word_t t0 = dsp_truncU(p0);
 			d1 *= 1<<bits;
@@ -175,7 +171,7 @@ DSP_INLINE int32_t osc_fmBlock(OscInfo* osc, const int16_t* const table, const u
 	int32_t o2;
 	do
 	{
-		const int32_t m0 = *mod;
+		const int32_t m0 = *mod++;
 		o2 = a + h;
 		const dsp_word_t w2 = dsp_load(o2);
 		index = phase + (mod0<<modShift);
@@ -191,7 +187,6 @@ DSP_INLINE int32_t osc_fmBlock(OscInfo* osc, const int16_t* const table, const u
 		const float p0 = f0*fmMod;
 		int32_t d1 = table[next];
 		const uint32_t frac = index & fracMask;
-		mod += (mod != last);
 		const dsp_word_t t2 = dsp_trunc(g2);
 		d1 -= a;
 		const dsp_word_t t0 = dsp_truncU(p0);

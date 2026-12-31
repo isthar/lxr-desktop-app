@@ -15,6 +15,7 @@
 #include "Soundengine/DSPAudio/f2u32.h"	//LICHOMAT: f2u32_sat() (F16)
 #include "Soundengine/DSPAudio/DrumVoice.h"
 #include "Soundengine/DSPAudio/Oscillator.h"
+#include "Soundengine/DSPAudio/ordered.h"	//LICHOMAT v0.13: DSP_AHEAD
 #include "Soundengine/DSPAudio/random.h"
 #include "math.h"
 #include "Soundengine/DSPAudio/squareRootLut.h"
@@ -296,7 +297,7 @@ IN_ITCM_RAM void calcDrumVoiceSyncBlock(const uint8_t voiceNr, int16_t* buf, con
 {
 
 
-	int16_t modBuf[size];
+	int16_t modBuf[size + DSP_AHEAD];	//LICHOMAT v0.13: the FM loop reads it ahead (ordered.h)
 
 	//calc vol EG
 #ifdef USE_AMP_FILTER

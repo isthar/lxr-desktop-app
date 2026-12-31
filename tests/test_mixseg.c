@@ -56,7 +56,7 @@ static void refAdd(outs_t *o, uint8_t dest, float l, float r, int16_t x, int i)
 TEST(mixer_segments)
 {
 	static const float pans[][2] = { { 1.f, 0.f }, { 0.f, 1.f }, { 0.70710677f, 0.70710677f }, { 0.3f, 0.9539392f } };
-	int16_t data[N];
+	int16_t data[N + DSP_AHEAD];		/* the loop reads ahead: what it finds there is not heard */
 	for (uint8_t dest = MIXER_ROUTING_DAC1_STEREO; dest <= MIXER_ROUTING_FX_BUS; dest++)
 		for (unsigned p = 0; p < 4; p++)
 			for (uint8_t k = 0; k < N; k += 2)
@@ -69,7 +69,7 @@ TEST(mixer_segments)
 					a.out2[i] = (int16_t)(r16() / 2);
 					a.fx[i] = (int16_t)(r16() / 2);
 				}
-				for (int i = 0; i < N; i++)		/* full scale too: the saturation */
+				for (int i = 0; i < N + DSP_AHEAD; i++)	/* full scale too: the saturation */
 					data[i] = (i % 9 == 0) ? (int16_t)(i % 2 ? 32767 : -32768) : r16();
 				b = a;
 				if (k)

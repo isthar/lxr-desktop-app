@@ -49,6 +49,8 @@ DSP_ASM(dsp_truncU, dsp_word_t, float, "=t", "t", "vcvt.u32.f32 %0, %1")
 DSP_ASM(dsp_floatD, double, dsp_word_t, "=w", "t", "vcvt.f64.s32 %P0, %1")
 DSP_ASM(dsp_truncD, dsp_word_t, double, "=t", "w", "vcvt.s32.f64 %0, %P1")
 DSP_ASM(dsp_copy, float, float, "=t", "t", "vmov.f32 %0, %1")
+/* a*b + c into another register than c's: GCC may copy the result out of that one, and waits there for it (LICHOMAT v0.13) */
+DSP_INLINE double dsp_mlaTo(const double a, const double b, const double c) { double r; __asm__("vmov.f64 %P0, %P3\n\tvfma.f64 %P0, %P1, %P2" : "=&w"(r) : "w"(a), "w"(b), "w"(c)); return r; }
 /* a > b, without a branch */
 DSP_INLINE uint32_t dsp_above(const float a, const float b)
 {
@@ -92,6 +94,11 @@ DSP_INLINE float dsp_phaseWrap(const float phase, const float phase1, int32_t* h
 	return phase1;
 }
 #endif
+
+/* LICHOMAT v0.13: the loops read the samples to come without a look at the block's end, which cost each of them
+ * a tenth: every buffer they read has this many samples more than the block. What those hold is read, and
+ * reaches no output and no state */
+#define DSP_AHEAD 4
 
 /* an int as an int16_t stores it: beyond +-32767 it wraps round (LICHOMAT F15) */
 DSP_INLINE int32_t dsp_wrap(const int32_t a) { return (int16_t)a; }

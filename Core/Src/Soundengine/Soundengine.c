@@ -19,6 +19,7 @@
 #include "Soundengine/MIDI/Uart.h"
 #include "Soundengine/cpuMeter.h"
 #include "Soundengine/Sequencer/seq_core.h"
+#include "Soundengine/DSPAudio/random.h"
 
 uint8_t soundengine_calcNextSampleBlock()
 {
@@ -111,6 +112,7 @@ void soundengine_process()
 	//HAL_TIM_Base_Start_IT(&htim2);
 	if(tim2Unmasked)
 		__HAL_TIM_ENABLE_IT(&htim2, TIM_IT_UPDATE);
+	rng_fill();	//LICHOMAT v0.13: words for the noise of the next block
 #endif
 	//generate next sample if no valid sample is present
 #if !CALC_SAMPLES_IN_INTERRUPT

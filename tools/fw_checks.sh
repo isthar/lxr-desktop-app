@@ -393,7 +393,20 @@ check_BOOT() {
 		|| fail "Reset_Handler does not copy the ITCM before its first call"
 }
 
-check_tasks="E2.2 E2.3 E2.4 E2.5 E2.6 E2.7 E2.8 E3.3 E4.9 E6.10 BOOT"
+# ---- the 4 kHz tick --------------------------------------------------------------------
+# LICHOMAT v0.13: TIM14's handler clears its flag itself. The write goes through the core's store
+# buffer and the slow APB, and a handler that is out before it has arrived runs a second time, so
+# the clear is followed by a read of the same register and a DSB before any branch or return
+check_TIM14() {
+	arm-none-eabi-objdump -d --disassemble=TIM8_TRG_COM_TIM14_IRQHandler "$ELF" | awk '
+		!w && $3 ~ /^str/ && $0 ~ /, #16\]/ {w = 1; match($0, /\[r[0-9]+, #16\]/); reg = substr($0, RSTART, RLENGTH); next}
+		w && !r && $0 ~ /[[:space:]]ldr/ && index($0, reg) {r = 1; next}
+		r && !d && $0 ~ /[[:space:]]dsb/ {d = 1}
+		w && !d && $0 ~ /[[:space:]](b|bl|bx|cbz|cbnz|pop|ldmia|b[a-z][a-z])(\.[nw])?[[:space:]]/ {exit}
+		END {exit !d}' || fail "the handler does not wait until its flag is down"
+}
+
+check_tasks="E2.2 E2.3 E2.4 E2.5 E2.6 E2.7 E2.8 E3.3 E4.9 E6.10 BOOT TIM14"
 
 if [ $# -gt 0 ]; then check_tasks="$*"; fi
 for task in $check_tasks; do

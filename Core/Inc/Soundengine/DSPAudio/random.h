@@ -22,5 +22,7 @@ extern RNG_HandleTypeDef hrng;
 void initRng();
 
 uint32_t GetRngValue();
+//LICHOMAT v0.13: main loop only: fetches random words ahead, so that the render does not wait for them
+void rng_fill(void);
 
 #endif /* RANDOM_H_ */

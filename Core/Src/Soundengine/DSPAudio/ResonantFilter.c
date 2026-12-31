@@ -173,7 +173,7 @@ typedef struct
 	float xh, inh, t0, in2;
 	dsp_word_t in3;
 	const int16_t* next;
-	const int16_t* last;
+	const int16_t* end;
 } svf_block_t;
 //half the next input, scaled and driven
 DSP_INLINE float svf_input(const svf_block_t* p, const float in)
@@ -191,8 +191,7 @@ DSP_INLINE void svf_loop(ResonantFilter* filter, const svf_block_t* p, const uin
 	float xh = p->xh, inh = p->inh, t0 = p->t0, in2 = p->in2, n0, d0, sq;
 	dsp_word_t in3 = p->in3;
 	const int16_t* next = p->next;
-	const int16_t* const last = p->last;
-	const int16_t* const end = last + 1;
+	const int16_t* const end = p->end;
 	do
 	{
 		//xh is the clipped input i, inh and t0 the input i+1 and its N/D, in2 and in3 the inputs i+2 and i+3;
@@ -218,7 +217,6 @@ DSP_INLINE void svf_loop(ResonantFilter* filter, const svf_block_t* p, const uin
 #else
 		yh = yh/p->d1h;
 #endif
-		next += (next != last);
 		sq = inNext*inNext;
 		const float xhNow = dsp_copy(xh);
 		xh = inh*t0;
@@ -238,7 +236,7 @@ DSP_INLINE void svf_loop(ResonantFilter* filter, const svf_block_t* p, const uin
 			const float fxxh = p->f*xxh;
 			float y0 = DSP_MLA(t1, s1hOld, fxxh);
 			float out = tanhN/tanhD;
-			const int32_t raw = *next;
+			const int32_t raw = *next++;
 			y0 = p->g0x2*y0;
 			const float mag = fabsf(yh);
 			out = out*0x7fff;
@@ -273,7 +271,7 @@ DSP_INLINE void svf_loop(ResonantFilter* filter, const svf_block_t* p, const uin
 			n0 = SVF_N1(sq);
 			in2 = dsp_float(in3);
 			d0 = SVF_D1(sq);
-			const int32_t raw = *next;
+			const int32_t raw = *next++;
 			y0 = p->g0x2*y0;
 			n0 = SVF_N(n0, sq);
 			const float ugbh = p->R*y0;
@@ -309,12 +307,13 @@ DSP_INLINE void svf_loop(ResonantFilter* filter, const svf_block_t* p, const uin
 IN_ITCM_RAM __attribute__((noinline)) DSP_ORDERED static void SVF_blockZDF(ResonantFilter* filter, uint8_t type, int16_t* buf, uint8_t size)
 {
 	if(size == 0) return;
-	int16_t first = *buf;
+	int16_t first[1 + DSP_AHEAD];
 	if((type < FILTER_LP) || (type > FILTER_PEAK))
 	{
 		//an unknown type (a kit, a MIDI CC) leaves the buffer as it is and moves the state on by a sample
 		type = FILTER_HP;
-		buf = &first;
+		first[0] = *buf;
+		buf = first;
 		size = 1;
 	}
 	const float f = filter->g;
@@ -337,21 +336,18 @@ IN_ITCM_RAM __attribute__((noinline)) DSP_ORDERED static void SVF_blockZDF(Reson
 	p.d1h = 2*(ffg + 1);
 	p.drive = filter->drive;
 #endif
-	//the loop reads three samples ahead, and the last one again when the block has no more: here sample 0 clipped,
+	//the loop reads three samples ahead, past the block's end too (LICHOMAT v0.13, DSP_AHEAD): here sample 0 clipped,
 	//the quotient of sample 1, samples 2 and 3 read
 	const int16_t* next = buf;
-	p.last = buf + size - 1;
-	const float inh = svf_input(&p, *next);
-	next += (next != p.last);
+	p.end = buf + size;
+	const float inh = svf_input(&p, *next++);
 	float sq = inh*inh;
 	p.xh = inh * (SVF_N(SVF_N1(sq), sq) / SVF_D(SVF_D1(sq), sq));
-	p.inh = svf_input(&p, *next);
-	next += (next != p.last);
+	p.inh = svf_input(&p, *next++);
 	sq = p.inh*p.inh;
 	p.t0 = SVF_N(SVF_N1(sq), sq) / SVF_D(SVF_D1(sq), sq);
-	p.in2 = *next;
-	next += (next != p.last);
-	p.in3 = dsp_load(*next);
+	p.in2 = *next++;
+	p.in3 = dsp_load(*next++);
 	p.next = next;
 	switch(type)
 	{

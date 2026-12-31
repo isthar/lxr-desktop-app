@@ -38,6 +38,7 @@
 #include <string.h>
 #include "Soundengine/DSPAudio/voices.h"
 #include "Soundengine/DSPAudio/Oscillator.h"
+#include "Soundengine/DSPAudio/ordered.h"
 #include "Soundengine/DSPAudio/modulationNode.h"
 #include "IO/adcPots.h"
 #include "Parameters.h"
@@ -192,7 +193,7 @@ static int maxDiff(const int16_t *a, const int16_t *b, int n)
 static void ringing(uint8_t v, uint8_t k, int16_t *out, uint8_t *state, uint32_t *rngAfter)
 {
 	static const sound_t s = { 0, 1, 1 };
-	__attribute__((aligned(4))) int16_t buf[BLOCK];
+	__attribute__((aligned(4))) int16_t buf[BLOCK + DSP_AHEAD];
 	setSound(&s);
 	for (int b = 0; b < 200; b++)
 		block(v, buf, 0, 0, 0);
@@ -215,7 +216,7 @@ TEST(voice_split_without_trigger)
 {
 	static uint8_t whole[sizeof(DrumVoice) + sizeof(SnareVoice) + sizeof(CymbalVoice) + sizeof(HiHatVoice)];
 	static uint8_t split[sizeof whole];
-	__attribute__((aligned(4))) int16_t a[2 * BLOCK], b[2 * BLOCK];
+	__attribute__((aligned(4))) int16_t a[2 * BLOCK + DSP_AHEAD], b[2 * BLOCK + DSP_AHEAD];
 	for (uint8_t v = 0; v < VOICES_COUNT; v++)
 	{
 		uint32_t ra, rb;
@@ -245,7 +246,7 @@ TEST(voice_split_without_trigger)
  * blocks into out, as the mixer plays them */
 static void hit(uint8_t v, const sound_t *s, uint8_t k, int16_t *out)
 {
-	__attribute__((aligned(4))) int16_t buf[BLOCK];
+	__attribute__((aligned(4))) int16_t buf[BLOCK + DSP_AHEAD];
 	setSound(s);
 	for (int b = 0; b < 200; b++)			/* 12,800 samples: the one-pole smoothers settle */
 		block(v, buf, 0, 0, 0);
@@ -259,7 +260,7 @@ static void hit(uint8_t v, const sound_t *s, uint8_t k, int16_t *out)
 TEST(voice_split_trigger_at_k)
 {
 	static const sound_t sounds[] = { { 0, 1, 1 }, { 0, 0, 1 }, { 1, 1, 1 }, { 1, 0, 0 } };
-	static __attribute__((aligned(4))) int16_t a[NOTE_BLOCKS * BLOCK], b[NOTE_BLOCKS * BLOCK];
+	static __attribute__((aligned(4))) int16_t a[NOTE_BLOCKS * BLOCK + DSP_AHEAD], b[NOTE_BLOCKS * BLOCK + DSP_AHEAD];
 	for (unsigned si = 0; si < sizeof sounds / sizeof sounds[0]; si++)
 		for (uint8_t v = 0; v < VOICES_COUNT; v++)
 		{
@@ -299,7 +300,7 @@ TEST(voice_split_ringing_tail)
 	/* a note in its second block (a drum's attack ramp), retriggered at k: [0, k) is the old note's
 	 * as without the retrigger, bit for bit (S14); a drum's new step ramps from the old step's gain
 	 * at its last sample before k (P5) */
-	__attribute__((aligned(4))) int16_t buf[BLOCK], a[BLOCK], b[BLOCK];
+	__attribute__((aligned(4))) int16_t buf[BLOCK + DSP_AHEAD], a[BLOCK + DSP_AHEAD], b[BLOCK + DSP_AHEAD];
 	for (uint8_t v = 0; v < VOICES_COUNT; v++)
 		for (uint8_t k = 2; k < BLOCK; k += 2)
 		{
@@ -347,7 +348,7 @@ TEST(voice_split_retrigger_phase)
 	 * drum's new step ramps from the gain at the last sample of the step that k2 cuts: k2 < phi, the
 	 * step from phi of the block before at its sample 64 - phi + k2; k2 = phi, that step whole, its
 	 * target; k2 > phi, the step from phi of this block at its sample k2 - phi */
-	__attribute__((aligned(4))) int16_t buf[BLOCK], a[BLOCK], b[BLOCK];
+	__attribute__((aligned(4))) int16_t buf[BLOCK + DSP_AHEAD], a[BLOCK + DSP_AHEAD], b[BLOCK + DSP_AHEAD];
 	static const uint8_t phis[] = { 2, 20, 40, 62 };
 	for (uint8_t v = 0; v < VOICES_COUNT; v++)
 		for (unsigned p = 0; p < sizeof phis; p++)
@@ -418,7 +419,7 @@ TEST(voice_split_silent)
 	 * 50; the predicate waits for the EG */
 	static const sound_t sounds[] = { { 0, 1, 1 }, { 0, 0, 1 }, { 1, 1, 1 }, { 1, 0, 0 } };
 	static const uint8_t ks[] = { 0, 2, 34, 62 };
-	__attribute__((aligned(4))) int16_t buf[BLOCK];
+	__attribute__((aligned(4))) int16_t buf[BLOCK + DSP_AHEAD];
 	for (unsigned si = 0; si < sizeof sounds / sizeof sounds[0]; si++)
 		for (uint8_t v = 0; v < VOICES_COUNT; v++)
 			for (unsigned ki = 0; ki < sizeof ks; ki++)

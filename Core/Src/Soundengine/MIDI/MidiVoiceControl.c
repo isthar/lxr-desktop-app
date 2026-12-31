@@ -23,6 +23,7 @@
 #include "Soundengine/MIDI/Uart.h"
 #include "Soundengine/MIDI/MidiParser.h"
 #include "Soundengine/vsched.h"	//LICHOMAT v0.5: checks voiceControl_trigger()'s declaration; vsched_triggerNow()
+#include "ledHandler.h"	//LICHOMAT v0.13: led_pulseLed()
 //#include "LCD_driver.h"
 uint8_t voiceStatus[NUM_DRUM_VOICES];
 static uint8_t active_voices=0;	// which voices are currently playing a note
@@ -45,9 +46,10 @@ void voiceControl_trigger(uint8_t track, uint8_t note, uint8_t vel)
 void voiceControl_noteOnEvent(uint8_t voice)
 {
 	active_voices |= (1<<voice);
-	uart_sendFrontpanelByte(NOTE_ON);
-	uart_sendFrontpanelByte(voice);
-	uart_sendFrontpanelByte(0);
+	//LICHOMAT v0.13: the LED itself; fw 1.7 sent the front panel NOTE_ON, the voice and 0, byte by byte
+	//through its parser, which pulses it (frontPanel_parseData()). Here it is one note of a 16th's seven
+	if(voice < NUM_TRACKS)
+		led_pulseLed((uint8_t)(LED_VOICE1 + voice));
 }
 //----------------------------------------------------------------
 // this fn assumes a valid voice is sent

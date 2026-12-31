@@ -32,6 +32,8 @@ void usb_tick();
 
 void usb_sendMidi(MidiMsg msg);
 uint8_t usb_getMidi(MidiMsg* msg);
+//LICHOMAT v0.13: 1 if usb_getMidi() would find a message
+uint8_t usb_midiWaiting(void);
 void usb_flushMidi();
 //LICHOMAT (E2.8): USBD_CDC_DataIn() calls this in the OTG_FS interrupt when a transfer
 //on the MIDI IN endpoint has ended; it starts the next one while packets wait
