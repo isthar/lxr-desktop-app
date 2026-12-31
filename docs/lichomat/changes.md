@@ -9,8 +9,10 @@ the repository.
 
 # LICHOMAT, version by version
 
-What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.12 first, then what 0.1–0.3 brought.
-The manual in Polish ([instrukcja.md](instrukcja.md)) has the same with every page and setting.
+What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.12 first, then what 0.1–0.3 brought, then
+the [fixed bugs of 1.7](#fixed-bugs-of-firmware-17) and [what older firmware does with the
+files](#files-in-older-firmware). How to play it, with every page and setting, is in the manual in Polish
+([instrukcja.md](instrukcja.md)).
 
 This fork is **LICHOMAT**, unofficial custom firmware for the Erica Synths LXR-02. It is not made,
 approved or supported by Erica Synths. It is based on the official firmware 1.7
@@ -282,3 +284,77 @@ screen shows `LICHOMAT` and `v0.12 unofficial`. The main changes of 0.1 are list
 (in Polish): [0.2](release-notes-v0.2.md), [0.3](release-notes-v0.3.md), [0.4](release-notes-v0.4.md),
 [0.5](release-notes-v0.5.md), [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md),
 [0.8](release-notes-v0.8.md), [0.9](release-notes-v0.9.md) and [0.12](release-notes-v0.12.md).
+
+## Fixed bugs of firmware 1.7
+
+In 0.12:
+
+- A late audio block was lost and one half of the buffer played the same 1.45 ms over and over, a buzz over
+  everything. No block is lost now.
+- The compressor in the FX slot wrapped the signal round to the other side at a high make-up gain (a crackle). It
+  limits now.
+- A sample above number 99 as an oscillator's wave wrote one byte too many in the menu.
+- A step pressed with SHIFT, or on another page, no longer toggles its hit on release. A step released on another
+  page ends its roll and its automation.
+
+In 0.6:
+
+- Long names in edit mode wrote past the LCD's top row; they have at most 8 characters now, such as `Slide tm`,
+  `SceneChg`, `DJ filtr`, `Trig tmg` (E4.10).
+- The PWM oscillator read its saw table one past the row; only the highest row changes, from 14,080 Hz (E4.11).
+- The ping-pong delay did not alternate the echoes of centred voices (E7.8).
+- After a start from an empty card an LFO's `dst` with `voi` 0 offered only `off` and one target of another voice;
+  now it has voice 1's targets (E4.13).
+- A menu parameter set by NRPN beyond its list of names showed garbage, such as the roll from NRPN 119 = 14; now the
+  first name of the list (E4.13).
+- A broken USB MIDI message with a data byte of 128 or more wrote past the CC table; it is dropped now (E4.13).
+- The reverb's DC offset (1.7's input filter) left a constant shift after the tail, which grew in freeze (E7.7).
+
+In 0.1 and 0.2:
+
+- Shuffle moved only the first hit of a ratchet, and MIDI clock out jumped with it. The tempo ran up to 0.4 % fast.
+- Notes of one track swallowed another's ratchets. A shifted note took the p-locks and the velocity of the step next
+  to it.
+- Every note went out on MIDI twice, some without a Note Off. A note recorded just before its step played twice.
+- As a slave: a tempo without fractions, notes lost on the swing, no Song Position Pointer. Damaged DIN messages,
+  garbage and lost messages on USB MIDI out, a reset on the jack that got lost.
+- Loading a kit and Bank Select wrote a byte into the pattern; Bank Select 64–127 could hang the LXR. Saving a project
+  again changed the name of kit 0.
+- Ping-pong switched on while playing wrote outside its memory. The filters of the hat, cymbal and snare could fall
+  silent until power-off. Pitch EG slope 127 took the tone away.
+- Smaller ones: the song page after a stop at position 255, p-locks and notes written into the next track (SHIFT + a
+  select button, NRPN 121), a step without SHIFT in the global menu that changed the lengths of the tracks, morph
+  without a card, garbage on the Euclid page.
+
+## Files in older firmware
+
+What older firmware does with files saved by 0.7. All of it loads them without errors. 0.8, 0.9 and 0.12 change no
+file format, so the table holds for them too.
+
+| File of 0.7 | 1.7 and 0.1 | 0.2–0.5 | 0.6 |
+|---|---|---|---|
+| Pattern, timing | coarse `shf` only; `tmp`, humanize, `dly`, `mic` and the templates are lost | `tmp`, humanize and `dly` stay; a step plays at its coarse `shf` (the nearest 1/8, a tie goes up); no templates | all but the own templates: `tpl` `us1`–`us4` plays as `off` |
+| Pattern, velocity templates (0.7) | lost | lost | block 3 is skipped: lost |
+| Trig conditions | play in every loop, as `prb` 100 | 0.2–0.5 know them | known |
+| Slide | the step plays without the slide, on its note; with a condition as `prb` 100 | 0.2 as 1.7; 0.3–0.5 play it | known |
+| Project, scenes | skipped | 0.2 skips them; 0.3–0.5 know them | known |
+| Project, own templates (0.7) | `USERTPL.LCH` is ignored; a project save deletes it | as 1.7 | as 1.7 |
+| Kit, the effects of 0.4 | the FX slot without reverb and DJ filter; `syn` plays the free time of `tim`/`rng` | 0.2–0.3 as 1.7; 0.4–0.5 know them | known |
+| `glo.cfg` | `trg`, `rqn` and `scn` are skipped | `rqn` is skipped; 0.3–0.5 know `scn`, 0.5 knows `trg` | known |
+
+- Do not touch `prb` there on steps with a condition or `sld`: the older editor sets it to 100 or less and takes the
+  slide mark off.
+- A save in older firmware loses what it does not know. A pattern comes back from 1.7 with its coarse `shf` only, from
+  0.5 with that and the block of 0.2; one saved again in 0.6 loses block 3, and `tpl` `us1`–`us4` comes back as `off`.
+  A project comes back from 1.7 without scenes, and from 1.7 and 0.2–0.6 without `USERTPL.LCH`, because their save
+  empties the project folder first. A kit from 1.7 and 0.1–0.3 has its reverb off. `slt` survives a save in 1.7.
+- Sizes: a pattern without `mic` and templates is the file of 0.5 byte for byte (3,697 B), with them it has 3,941 B. A
+  pattern in which a track's `vtp` or `vdp` is not `off` and 100 has 20 B more (3,717 or 3,961 B). `USERTPL.LCH` has
+  134 B and is there only when a template is not empty. Kits, songs and `glo.cfg` (30 B) are as in 0.5.
+- Files from 1.7 play in LICHOMAT as in 1.7: `x1`, humanize and `dly` 0, `mic` equal to the file's `shf`, `tpl` `off`
+  with `amt` 100, `vtp` `off` with `vdp` 100, reverb off, `trg` `smp`, `rqn` `off`. Files from 0.2–0.6 play as they did
+  there; a project without `USERTPL.LCH` has empty own templates.
+- The steps the generator writes are ordinary ones: 0.2–0.7 play them the same, 1.7 plays its conditions (`2:2`, `1:2`,
+  `4:4`, `1:4`) in every loop.
+- The rhythms of 0.12 are ordinary steps too, and `swg` is a `tpl` with its `amt`: 0.6–0.9 play them the same, 1.7 and
+  0.1–0.5 play the steps without that swing.
