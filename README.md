@@ -1,8 +1,15 @@
 # LICHOMAT: custom firmware for the Erica Synths LXR-02
 
-Unofficial custom firmware for the Erica Synths LXR-02, built on the source Erica Synths published
-under the GPL, and not made, approved or supported by them. It turns the drum machine into a groovebox
-for minimal groove techno. The same firmware also runs on a Mac, as an app and as a VST3/AU plugin.
+**Free, unofficial firmware that makes the Erica Synths LXR-02 something to play: one knob, one effect, on
+the whole mix.** A tape echo, a huge dark space that every kick pushes down, dirt and a DJ filter. One screen
+on, the same knobs put ghosts, rolls, threes and holes into every bar. Gone too far? Hold SHIFT + step 6 and
+the kick drops out; let go, and the whole pattern lands on the one with the effects off.
+
+![LICHOMAT Emu on the PLAY screen: the knobs voi, dub, drt and djf come up one after another and go back while the pattern runs](docs/lichomat/img/emu-play.gif)
+
+LICHOMAT turns the drum machine into a groovebox for minimal groove techno. It is built on the source Erica
+Synths published under the GPL, and not made, approved or supported by them. The same firmware also runs on
+a Mac, as an app and as a VST3/AU plugin.
 
 > **Status: in development, played on one LXR-02.** Version 0.12 passes its tests in the emulator, and
 > on 31 December 2026 it was installed and played on one real LXR-02: it starts, the echo, the dark
@@ -13,8 +20,6 @@ for minimal groove techno. The same firmware also runs on a Mac, as an app and a
 
 **Where to start:** [on a Mac](#on-a-mac), with no device needed, or [on the LXR-02](#on-the-lxr-02);
 then [Praca z LICHOMAT](docs/lichomat/praca-z-lichomat.md), a groove in five minutes (in Polish).
-
-![LICHOMAT Emu playing kit 52 ECHO: the pattern generator's page, with the hat generator on the hihat track](docs/lichomat/img/emu-generator.png)
 
 ## What it adds
 
