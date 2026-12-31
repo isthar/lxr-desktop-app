@@ -1,7 +1,7 @@
 /*
  * bed.c
  *
- * LICHOMAT v0.14: the bed's colour, movement and sounds; see bed.h.
+ * LICHOMAT v0.14: the bed's chord, colour, movement and sounds; see bed.h.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -193,7 +193,7 @@ typedef struct
 	float lp, tl;			/* the filters */
 } String;
 
-static struct
+static INDTCMZ struct
 {
 	String s[STRINGS];
 	uint8_t on, turn, kit;
@@ -206,18 +206,24 @@ static struct
 	float note, up;
 } bed;
 
-/* The score. What a string does in a phrase is drawn by lot, but it is the same lot each time: a sound comes back every
- * sixteen bars, at its place and its pitch, and each kit has its own. A string keeps its part for four phrases, and
- * every phrase another one of the four gets a new one */
+/* The score. What a string does in a phrase is drawn by lot, and each kit has its own: the same way through every time
+ * the sequencer starts. On records of this kind a sound comes back at its place in one phrase of six, so a string plays
+ * now and then what it played in the phrase before, and otherwise something new */
 static uint32_t bed_lot;
 
-static void bed_turnTo(uint32_t string, uint32_t nth, uint32_t life)
+static uint32_t bed_hash(uint32_t x)
 {
-	uint32_t x = (((phrase.count + string) >> 2) << 16) ^ ((uint32_t)bed.kit << 8) ^ (string << 6) ^ (nth << 3) ^ life;
 	x = (x + 1u) * 0x9E3779B1u;
 	x = (x ^ (x >> 16)) * 0x85EBCA6Bu;
 	x = (x ^ (x >> 13)) * 0xC2B2AE35u;
-	bed_lot = x ^ (x >> 16);
+	return x ^ (x >> 16);
+}
+
+static void bed_turnTo(uint32_t string, uint32_t nth, uint32_t life)
+{
+	const uint32_t mine = ((uint32_t)bed.kit << 8) ^ (string << 6);
+	const uint32_t again = phrase.count && (bed_hash((phrase.count << 16) ^ mine ^ 63u) < 0xFFFFFFFFu / 6u);
+	bed_lot = bed_hash(((phrase.count - again) << 16) ^ mine ^ (nth << 3) ^ life);
 }
 static float bed_drawn(Span s)
 {
@@ -390,6 +396,8 @@ uint8_t bed_sounding(void) { return (bed_knob[BED_SOUND] != 0) || bed.on; }
 
 void bed_cut(void) { bed.on = 0; }
 
+float bed_soundKnob(void) { return bed.knob; }
+
 static void bed_start(void)
 {
 	memset(&bed, 0, sizeof bed);
@@ -408,7 +416,6 @@ static void bed_start(void)
 
 #define SLOW 0.0007f			/* 2 s */
 #define EAR 0.157f			/* 600 Hz: what an ear hears of a low end, roughly */
-#define BED_LOUD 1.f			/* the sounds against the groove at the end of the knob */
 
 void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float *out, float *side, uint32_t n)
 {
@@ -481,7 +488,7 @@ void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float
 
 	/* their level against the groove's; without the sequencer they go in some seconds */
 	const float k = bed.knob;
-	const float to = running ? BED_LOUD * k * (0.6f + 0.4f * k) * sqrtf(bed.loud) : 0.f;
+	const float to = running ? 0.44f * k * (1.f + k) * sqrtf(bed.loud) : 0.f;
 	const float vol = bed.vol + (running ? 0.05f : 0.003f) * (to - bed.vol), dVol = (vol - bed.vol) * n1;
 	float v = bed.vol;
 	for(uint32_t i = 0; i < n; i++)
@@ -576,9 +583,9 @@ void bed_gate(double tick, uint8_t running, bed_gate_t *p)
  * opens, and only at the end does the floor give way */
 static const struct { float hz, floor, top, air; } shade[3] =
 {
-	{ 2000.f, -0.5f, -17.f, -30.f },
-	{ 6500.f, -0.5f, -3.f, -14.f },
-	{ 14000.f, -4.f, 1.5f, 0.f },
+	{ 2000.f, -0.5f, -18.f, -31.f },
+	{ 6500.f, -0.5f, -4.3f, -15.f },
+	{ 14000.f, -4.f, 1.f, 11.f },
 };
 
 /* a value that goes from one place between -1 and 1 to another, smoothly, now sooner and now later */
@@ -588,11 +595,14 @@ static struct
 {
 	bed_way_t way;
 	float colour, move;
-	float free;				/* how long there has been no kick, 1 is four bars */
+	float sound, groove, lift;		/* the sounds' knob; how much of the room is the groove's; how far the chord
+						 * stands out of it, decibels */
+	float open;				/* how far the bed has come up since the kick went */
+	float last, gap;			/* the bars without a kick at the last look, and the longest the pattern has of them */
+	uint8_t off;				/* a hand has taken it away */
 	float from, to;				/* how high the last phrase went, and how high this one goes */
-	uint8_t was;				/* whether the kick was away */
 	Walk left, right;
-} look = { .colour = 0.5f };
+} look = { .colour = 0.5f, .groove = 1.f, .gap = 0.5f };
 
 static float smooth(float x)
 {
@@ -614,7 +624,7 @@ static float walk(Walk *w, float far)
 	return w->from + (w->to - w->from) * smooth(w->t);
 }
 
-/* The tide: over a phrase the top comes up to its last bars and lets go within three from the line on, each time to
+/* The tide: over a phrase the top comes up to its last bars and lets go within two from the line on, each time to
  * another height */
 static float tide(float at, uint8_t back)
 {
@@ -624,28 +634,43 @@ static float tide(float at, uint8_t back)
 		look.to = (look.to > 0.7f) ? bed_from(0.35f, 0.8f) : bed_from(0.6f, 1.f);
 	}
 	const float in = phrase.in;
-	return (in < 3.f) ? look.from * (1.f - smooth(in * (1.f / 3.f))) : look.to * smooth((in - 3.f) * (1.f / 11.f));
+	return (in < 2.f) ? look.from * (1.f - smooth(0.5f * in)) : look.to * smooth((in - 2.f) * (1.f / 12.f));
 }
 
-const bed_way_t *bed_look(float bars, float without, float at)
+#define CHORD_LIFT 4.f			/* dB: a third of the bed is in the chord's lines, as on the records under a kick */
+#define GAP_MOST 4.5f			/* bars: what is longer is a break, and no pattern of 64 steps */
+
+void bed_forget(void) { look.open = look.last = 0.f; }
+
+const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, float groove)
 {
 	look.colour += 0.2f * (bed_colour() - look.colour);
 	look.move += 0.2f * (bed_knob[BED_MOVE] * (1.f / 127.f) - look.move);
 	const float c = 2.f * look.colour, m = look.move;
 
-	/* most of a bar without a kick and it opens, over four. The kick is back and takes half of that at once, and the
-	 * rest over two */
-	const uint8_t away = without > 0.8f;
-	const uint8_t back = !away && (look.free > 0.25f) && (look.was != 0);
-	look.was = away;
-	look.free = clamp01(fminf(look.free, back ? 0.5f : 1.f) + (away ? 0.25f : -0.25f) * bars);
-	const float open = smooth(look.free);
+	/* A kick that a hand has taken away, or that is away for longer than its pattern has it, and the bed comes up: most
+	 * of the way in the first bar, the rest by the fourth. The kick is back and takes half of that at once, and the rest
+	 * over two. One on every second bar is a pattern too: that is no break, and begins no phrase */
+	const uint8_t came = without < look.last;
+	if(came && !look.off && (look.last < GAP_MOST))
+		look.gap = fmaxf(look.last, 0.96f * look.gap);
+	look.last = without;
+	look.off = off;
+	const uint8_t away = without > (off ? 0.3f : fmaxf(1.2f * look.gap, 0.3f)), back = came && (look.open > 0.5f);
+	look.open = clamp01(fminf(look.open, back ? 0.5f : 1.f) + (away ? ((look.open < 0.75f) ? 1.3f : 0.08f) : -0.25f) * bars);
+	const float open = look.open;
 
 	const uint32_t i = (c < 1.f) ? 0 : 1;
 	const float u = c - (float)i;
 	const float hz = logf(shade[i].hz) + u * logf(shade[i + 1].hz / shade[i].hz);
 	const float t = tide(at, back), l = walk(&look.left, 0.1f * bars), r = walk(&look.right, 0.146f * bars);
-	const float up = 4.f * open + 14.f * m * (t - 0.3f);
+	/* the chord stands out more when the kick is gone, in the bright, and with the sounds, whose knob it answers at once;
+	 * but it is made of the groove: a sound of the bed's own that meets one of its lines is not to howl. The bed is not
+	 * to be louder for it by more than an ear takes for the chord */
+	look.sound += 0.2f * (bed_knob[BED_SOUND] * (1.f / 127.f) - look.sound);
+	look.groove += 0.1f * (groove - look.groove);
+	const float lift = look.lift = 2.5f * open + 2.f * fmaxf(c - 1.f, 0.f) + look.groove * (CHORD_LIFT + 6.f * look.sound);
+	const float up = 3.f * open + 14.f * m * (t - 0.3f) * (1.f - 0.35f * open) - 0.25f * lift;
 	look.way.open = open;
 	look.way.floor = decibels(shade[i].floor + u * (shade[i + 1].floor - shade[i].floor));
 	look.way.top = decibels(shade[i].top + u * (shade[i + 1].top - shade[i].top) + up);
@@ -653,4 +678,186 @@ const bed_way_t *bed_look(float bars, float without, float at)
 	look.way.lowL = expf(hz + 0.35f * open + 0.4f * m * l);
 	look.way.lowR = expf(hz + 0.35f * open + 0.4f * m * r);
 	return &look.way;
+}
+
+/* ---- the chord --------------------------------------------------------------------------------------- */
+
+/* What stands behind records of this kind is seldom noise alone: it is a chord that does not move, some eight thin lines
+ * over a floor, and what moves is its inside, each line and each part of the floor by itself. The room has both of its
+ * own here. Narrow resonances on what the groove leaves in it ring in the key of the kick, and stand still; four broad
+ * ones are the parts of its floor; and the level of each wanders at random, at four speeds from a quarter of a minute to
+ * a tenth of a second. So there is no sound here that is not the groove's own, and nothing in it comes round again */
+#define CHORD_OWN 4.f			/* dB rms: how far each wanders */
+#define CHORD_STOOD 9700u		/* blocks, 14 s: a kick's pitch that has stood so long is another key */
+#define CHORD_NEW 2800u			/* blocks: in its first four seconds the chord takes it after half a second */
+#define SPEEDS 4u
+
+/* dark minor: the times of the root, how wide a line is in Hz, how far it stands over the room at no lift, and its side.
+ * The root and the fifth are on both */
+static const struct { float times, wide, dB; uint8_t right; } chord_line[] =
+{
+	{ 1.f, 3.6f, 7.9f, 0 }, { 1.f, 3.6f, 7.9f, 1 }, { 1.5f, 4.5f, 10.9f, 0 }, { 1.5f, 4.5f, 10.9f, 1 },
+	{ 1.1892f, 10.f, 5.f, 0 }, { 2.f, 4.f, 0.f, 0 },
+	{ 0.7937f, 4.f, 1.4f, 1 }, { 1.1225f, 2.f, 5.3f, 1 }, { 1.489f, 2.f, 3.9f, 1 }, { 2.8284f, 2.f, -3.8f, 1 },
+};
+#define LINES (sizeof chord_line / sizeof *chord_line)
+/* the parts of the floor: where, Hz, and on which side */
+static const struct { float hz; uint8_t right; } chord_part[] = { { 330.f, 0 }, { 700.f, 1 }, { 1500.f, 0 }, { 3200.f, 1 } };
+#define PARTS (sizeof chord_part / sizeof *chord_part)
+
+typedef struct
+{
+	float a1, a2, g;		/* the resonance, 1 in its middle */
+	float y1, y2;			/* its last two samples */
+	float u, du;			/* its level and the step of that a sample */
+	float w[SPEEDS];		/* where its level wanders, at each speed */
+	float hz, up;			/* a line's pitch, and how far it is there: it goes before it takes another */
+} Reso;
+
+static INDTCMZ struct
+{
+	Reso r[LINES + PARTS];
+	float last[2][2];		/* the last two samples of the room, left and right */
+	float root, heard;		/* the chord's key, and the note that may become it */
+	uint16_t stood, age;		/* how long that has stood, and how old the chord is, blocks */
+	uint8_t on, turn;
+} chord;
+
+/* w 0..1 */
+static float cosine(float w)
+{
+	const float q = w * w;
+	return 1.f - q * (0.5f - q * (1.f / 24.f - q * (1.f / 720.f - q * (1.f / 40320.f))));
+}
+
+static void chord_tune(Reso *q, float hz, float wide)
+{
+	const float r = expf(-0.5f * PI2 * wide / FS_HALF);
+	q->a1 = 2.f * r * cosine(PI2 * hz / FS_HALF);
+	q->a2 = -r * r;
+	q->g = 0.5f * (1.f - r * r);
+	q->hz = hz;
+}
+
+/* 0.06, 0.3, 1.5 and 7.5 Hz, for one look in eight blocks; all four together 1 rms */
+static float chord_walk(float *w)
+{
+	static const float c[SPEEDS] = { 0.00437f, 0.0216f, 0.1036f, 0.421f }, s[SPEEDS] = { 0.0809f, 0.179f, 0.384f, 0.706f };
+	float sum = 0.f;
+	for(uint32_t i = 0; i < SPEEDS; i++)
+	{
+		w[i] += s[i] * bed_from(-1.f, 1.f) - c[i] * w[i];
+		sum += w[i];
+	}
+	return fminf(fmaxf(sum, -2.2f), 2.2f);
+}
+
+void bed_chordClear(void) { chord.on = 0; }
+
+/* the root: the kick's note some octaves up, between 494 and 988 Hz */
+static float chord_root(float note)
+{
+	if(!(note > 1.f))
+		note = 55.f;
+	while(note >= 988.f)
+		note *= 0.5f;
+	while(note < 494.f)
+		note *= 2.f;
+	return note;
+}
+
+static void chord_start(float note)
+{
+	memset(&chord, 0, sizeof chord);
+	chord.on = 1;
+	chord.heard = note;
+	chord.root = chord_root(note);
+	for(uint32_t k = 0; k < LINES + PARTS; k++)
+	{
+		Reso *const q = &chord.r[k];
+		if(k < LINES)
+			chord_tune(q, chord.root * chord_line[k].times, chord_line[k].wide);
+		else
+			chord_tune(q, chord_part[k - LINES].hz, 0.7f * chord_part[k - LINES].hz);
+		q->up = 1.f;
+		for(uint32_t i = 0; i < SPEEDS; i++)
+			q->w[i] = bed_from(-0.87f, 0.87f);
+	}
+}
+
+/* where the level of one goes in the next eight blocks, n1: 1 / their samples */
+static void chord_look(Reso *q, uint32_t k, float n1)
+{
+	const float walk = CHORD_OWN * chord_walk(q->w);
+	float to;
+	if(k < LINES)
+	{
+		const float hz = chord.root * chord_line[k].times;
+		const uint8_t there = fabsf(q->hz - hz) < 0.001f * hz;
+		q->up += (0.015f + 0.01f * bed_chance()) * ((there ? 1.f : 0.f) - q->up);
+		if(!there && (q->up < 0.003f))
+		{
+			chord_tune(q, hz, chord_line[k].wide);
+			q->y1 = q->y2 = 0.f;
+		}
+		to = q->up * decibels(look.lift + chord_line[k].dB + walk);
+	}
+	else
+		to = decibels(walk) - 1.f;	/* a broad one takes from the room as well */
+	q->du = (to - q->u) * n1;
+}
+
+void bed_chord(float *l, float *r, float note, uint32_t n)
+{
+	if(!chord.on)
+		chord_start(note);
+	/* Another kick, another key, and one line after the other goes there; one that has a tune of its own leaves the chord
+	 * where it is */
+	if(!(note > 1.f))
+		chord.age = 0;
+	else if(fabsf(note - chord.heard) > 0.01f * chord.heard)
+	{
+		chord.heard = note;
+		chord.stood = 0;
+	}
+	else if(chord.stood < CHORD_STOOD)
+		chord.stood++;
+	if((chord.stood == CHORD_STOOD) || ((chord.age < CHORD_NEW) && (chord.stood == CHORD_NEW / 8u)))
+		chord.root = chord_root(chord.heard);
+	if((note > 1.f) && (chord.age < CHORD_NEW))
+		chord.age++;
+	/* they all hear the difference of two samples, two apart: that has nothing at 0 Hz, and none lifts what is under it */
+	float d[2][N_HALF];
+	for(uint32_t c = 0; c < 2; c++)
+	{
+		const float *const x = c ? r : l;
+		d[c][0] = x[0] - chord.last[c][0];
+		d[c][1] = x[1] - chord.last[c][1];
+		for(uint32_t i = 2; i < n; i++)
+			d[c][i] = x[i] - x[i - 2];
+		chord.last[c][0] = x[n - 2];
+		chord.last[c][1] = x[n - 1];
+	}
+	for(uint32_t k = 0; k < LINES + PARTS; k++)
+	{
+		Reso *const q = &chord.r[k];
+		if((k & 7u) == (chord.turn & 7u))
+			chord_look(q, k, 1.f / (float)(8u * n));
+		const uint8_t right = (k < LINES) ? chord_line[k].right : chord_part[k - LINES].right;
+		const float *const in = d[right], a1 = q->a1, a2 = q->a2, g = q->g, du = q->du;
+		float *const out = right ? r : l, y1 = q->y1, y2 = q->y2, u = q->u;
+		for(uint32_t i = 0; i < n; i += 2)
+		{
+			y2 = g * in[i] + a1 * y1 + a2 * y2;
+			y1 = g * in[i + 1] + a1 * y2 + a2 * y1;
+			u += du;
+			out[i] += u * y2;
+			u += du;
+			out[i + 1] += u * y1;
+		}
+		q->y1 = y1;
+		q->y2 = y2;
+		q->u = u;
+	}
+	chord.turn++;
 }

@@ -3632,6 +3632,11 @@ seqc_state_t seqc_state(void)
 	return seqc.state;
 }
 //------------------------------------------------------------------------------
+bool seqc_clockLost(void)
+{
+	return seqc.mode != SEQC_SYNC_INTERNAL && seqc_sl.droppedOut;
+}
+//------------------------------------------------------------------------------
 bool seqc_isRunning(void)
 {
 	return seqc.state != SEQC_STOPPED;

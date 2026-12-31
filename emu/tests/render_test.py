@@ -2152,6 +2152,27 @@ def V14_lfo_line(t):
     check(min(a) > 0.95 * max(a), 'restarted by each kick it still falls: %r' % a)
 
 @case
+def V14_slave(t):
+    # v0.14: on a clock from outside. It runs before START comes, and the place is a clock short of the first step then:
+    # an LFO of 8 bars goes with the phrase all the same. When the clock stops, the pattern does, and the room rings
+    # out as after STOP; it stood there for good, as a bed that waits for the kick to come back
+    base = '0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 5, 9, 13))
+    log = t.path('s.log')
+    script = base + ''.join('600ms param %s\n' % p for p in ('sync_lfo1=12', 'wave_lfo1=3', 'amount_lfo1=127', 'target_lfo1=32', 'vol1=100'))
+    ch, x = samples(t.render(t.seed(), ['--no-start', '--bpm', 'mid', '--seconds', '11', '--stereo', 'out1', '--trig-log', log,
+                                        '--events', t.script(script + '1000ms din-clock 240\n1730ms din FA\n')])[1])
+    x = x[::ch]
+    a = [max(map(abs, x[int(k):int(k) + 3000])) for k in trig_frames(log, 0) if k + 3000 < len(x)]
+    print('32 kicks a turn: %s' % ' '.join('%d' % v for v in a[:34:4]))
+    check(len(a) > 32 and max(a) > 3000 and all(q <= p for p, q in zip(a[:31], a[1:32])) and a[31] < 0.1 * a[0] and a[32] > 0.9 * a[0],
+          'no saw over the turn: %r' % a)
+    wav = t.render(t.seed(), ['--no-start', '--bpm', 'mid', '--seconds', '14', '--events', t.script(
+        base + '600ms param fx_void=90\n1000ms din-clock 128\n1500ms din FA\n8000ms din-clock off\n')])[1]
+    was, soon, late = (dbfs(wav, (0, 1), a, b) for a, b in ((7, 7.9), (9, 10), (12.5, 13.5)))
+    print('the room: %.1f dBFS with the kick, %.1f a second after the last clock, %.1f after five' % (was, soon, late))
+    check(was > -30 and late < -75, 'the room stays when the clock has gone')
+
+@case
 def V14_lists(t):
     # v0.14: the PLAY knobs in the lists of targets: after the voice's own, in capitals and without the
     # voice's digit; an LFO that goes over to another voice keeps one; a kit keeps it; two more rates for sync

@@ -48,9 +48,11 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
  * how much of that the void has taken over, and adds to the output what of the bed's sounds goes past the room */
 float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit);
 /** LICHOMAT v0.14: what the bed knows of the groove, a call a block before atmo_process(): the kick's own pitch in
- * Hz, which its sounds are tuned to; whether the kick, voice 1, was struck to be heard: without it the bed opens;
- * whether the sequencer plays: without that the sounds go; where it is, 96 a sixteenth from its start; and which kit
- * is loaded: each has its own sounds, and the room holds the old one for some bars under the new one's groove */
+ * Hz, which its sounds are tuned to; whether the kick, voice 1, was struck, or cannot be heard at all, for it is muted
+ * or its fader is down: without it the bed opens; whether the sequencer plays: without that the sounds go; where it
+ * is, 96 a sixteenth from its start; and which kit is loaded: each has its own sounds, and the room holds the old one
+ * for some bars under the new one's groove */
+enum { PERFFX_STRUCK = 1, PERFFX_KICK_OFF = 2 };
 void perfFx_groove(float kick, uint8_t struck, uint8_t running, double at, uint8_t kit);
 /** LICHOMAT v0.14: how much of what comes out of the reverb is the void's, 0..1, the block before */
 float perfFx_voidPart(void);

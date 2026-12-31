@@ -36,8 +36,10 @@ INDTCM const float transientVolumeTable[69]=
 
 /* signed 8 bit pcm
  *
+ * LICHOMAT v0.14: in flash, it was in the DTCM: it is read one sample after the other, which costs next to nothing there,
+ * and 26 KB of the fast memory are free for the bed
  */
-INDTCM const int8_t transientData[NUM_TRANSIENTS][TRANSIENT_SAMPLE_LENGTH] =
+const int8_t transientData[NUM_TRANSIENTS][TRANSIENT_SAMPLE_LENGTH] =
 {
 		//js_expClick
 		 {

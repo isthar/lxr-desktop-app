@@ -318,15 +318,18 @@ TEST(T16_dropout_and_resume)
 	/* no clock for 800 ms */
 	fake_runUntil(h, lastClock + fake_msToCycles(499.0), fake_msToCycles(0.1));
 	ASSERT_EQ(stats().dropouts, 0);
+	ASSERT_TRUE(!seqc_clockLost());
 	ASSERT_NEAR(seqc_position(), 768.0, 1e-9);	/* the clamp includes boundary 8 */
 	ASSERT_EQ(seqc_absStep(), 8);
 	fake_runUntil(h, lastClock + fake_msToCycles(800.0), fake_msToCycles(0.1));
 	ASSERT_EQ(stats().dropouts, 1);
+	ASSERT_TRUE(seqc_clockLost() && seqc_state() == SEQC_RUNNING);	/* v0.14: the bed's room is not held for it */
 	ASSERT_NEAR(seqc_position(), 768.0, 1e-9);	/* holds */
 	ASSERT_NEAR(seqc_currentBpm(), 120.0, 1e-3);	/* the last known tempo */
 	/* resume: the gap is not used for the estimate */
 	const seqc_time_t t1 = lastClock + fake_msToCycles(800.0) + 1000;
 	fake_sync(h, SEQC_EV_CLOCK, t1);
+	ASSERT_TRUE(!seqc_clockLost());
 	ASSERT_NEAR(seqc_currentBpm(), 120.0, 1e-3);
 	ASSERT_NEAR(seqc_position(), 768.0, 1e-9);	/* this clock is the one at 768 */
 	fake_runClocks(h, SEQC_EV_CLOCK, t1 + (seqc_time_t)per, per, 12, fake_msToCycles(0.1));

@@ -973,6 +973,10 @@ float seqc_currentBpm(void);
 /** stopped, armed or running */
 seqc_state_t seqc_state(void);
 //------------------------------------------------------------------------------
+/** LICHOMAT v0.14: in the slave modes, the clock has stopped coming without a Stop (N15): the position holds, and the
+ * state is still running */
+bool seqc_clockLost(void);
+//------------------------------------------------------------------------------
 /** true while armed or running: the fw 1.7 meaning of seq_isRunning() (N7) */
 bool seqc_isRunning(void);
 //------------------------------------------------------------------------------

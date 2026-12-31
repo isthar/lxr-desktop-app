@@ -453,6 +453,15 @@ TEST(GU2_two_late_blocks_take_the_void_first)
 	lateBlocks++;
 	play(3, 0);
 	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
+	/* v0.14: on two hits a sixteenth apart, 125 ms at 120 BPM: a tick on each of them, under a mean that says nothing */
+	begin(69, 5, 16, 5);
+	play(SECOND, 0);
+	lateBlocks++;
+	play(86, 0);
+	ASSERT_EQ(perfFx_guarded(), 0);
+	lateBlocks++;
+	play(3, 0);
+	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
 	/* and not for blocks that are late for a reason of their own */
 	begin(34, 5, 16, 5);
 	play(SECOND, 0);

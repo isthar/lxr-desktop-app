@@ -28,6 +28,7 @@
 #include "Soundengine/DSPAudio/FX/djfilter.h"	//LICHOMAT v0.4: the DJ filter (plan D39)
 #include "Soundengine/DSPAudio/FX/atmo.h"	//LICHOMAT v0.4: rumble's follower (plan D40)
 #include "Soundengine/Sequencer/seq_core.h"	//LICHOMAT v0.14: seqc_state()
+#include "Soundengine/Sequencer/sequencer.h"	//LICHOMAT v0.14: seq_isTrackMuted()
 #include "Soundengine/vsched.h"	//LICHOMAT v0.5: sample-accurate triggering (plan v0.5)
 #include "Soundengine/DSPAudio/voices.h"
 #include "Soundengine/DSPAudio/mixerOut.h"
@@ -591,9 +592,9 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		mixer_voice(v, sampleData, &output[pos], &output2[pos], fxBusData);
 
 	//LICHOMAT v0.14: what the bed under the groove is tuned to, and whether voice 1, the kick, was struck to be heard
-	const uint8_t struck = vsched_struck();
-	perfFx_groove(voiceArray[0].osc.freq, (struck & 1u) && (adc_getFaderVolume(0) > 0.01f), seqc_state() == SEQC_RUNNING, seqc_position(),
-			menu_loadedPresetNr[CURRENT_KIT]);
+	const uint8_t struck = vsched_struck(), off = seq_isTrackMuted(0) || (adc_getFaderVolume(0) <= 0.01f);
+	perfFx_groove(voiceArray[0].osc.freq, off ? PERFFX_KICK_OFF : (struck & 1u) ? PERFFX_STRUCK : 0,
+			(seqc_state() == SEQC_RUNNING) && !seqc_clockLost(), seqc_position(), menu_loadedPresetNr[CURRENT_KIT]);
 	FxBus_process(fxBusData,  &output[pos],&output[pos+1],&output2[pos],&output2[pos+1], OUTPUT_DMA_SIZE);
 	djFilter_process(&output[pos], &output2[pos], OUTPUT_DMA_SIZE);	//LICHOMAT v0.4: the DJ filter on both stereo outputs (plan D39)
 	//LICHOMAT v0.11: after the filter, so the echo and the space ring on while the mix goes under, and the

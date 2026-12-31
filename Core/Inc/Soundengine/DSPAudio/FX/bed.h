@@ -49,6 +49,12 @@ uint8_t bed_sounding(void);
 /** the strings are gone at once */
 void bed_cut(void);
 
+/** where the sounds' knob has got to, 0..1 */
+float bed_soundKnob(void);
+
+/** the room is closed: when it opens again, the kick was never away */
+void bed_forget(void);
+
 /** a block of the strings, n samples at half the rate, into out at the level they are to have in the mix.
  * send: the groove above the bass, which strikes them and sets how loud they are; note: the kick's pitch in Hz;
  * kit: which one is loaded; running: the sequencer plays; side: if it is wanted, what the left has more of them than out, and the right less */
@@ -62,11 +68,19 @@ typedef struct
 {
 	float floor, top, air;		/**< their gains */
 	float lowL, lowR;		/**< the top's corner, left and right, Hz */
-	float open;			/**< how long there has been no kick: 1 from four bars on */
+	float open;			/**< how far it has come up since the kick went: 1 from four bars on */
 } bed_way_t;
-/** bars: the time since the last look; without: how many bars there was no kick; at: the bar the sequencer is in,
- * counted from its start */
-const bed_way_t *bed_look(float bars, float without, float at);
+/** bars: the time since the last look; without: how many bars there was no kick; off: a hand has taken it away, so
+ * there is none to wait for; at: the bar the sequencer is in, counted from its start; groove: how much of the room is
+ * the groove's, 0 when the sounds are alone in it */
+const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, float groove);
+
+/** the chord: n samples of the room, left and right, at half the rate, and in them, in place, what rings in the key of the
+ * kick, whose pitch is note in Hz (0: the key stays); the level of each of its lines and of each part of the room goes
+ * its own way */
+void bed_chord(float *l, float *r, float note, uint32_t n);
+/** and it begins anew */
+void bed_chordClear(void);
 
 /** what the beat makes of the room's floor, of its top and of the sounds in it, in decibels, a block at a time: how far
  * down each is now, and what each gets back for it on the whole; and how much of the sounds comes past the room.

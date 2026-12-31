@@ -71,6 +71,11 @@ static uint8_t atmo_void, atmo_sounds;	/* their knobs */
 /* LICHOMAT v0.14: the kit's gain for the bass of what the void has taken over, as the last block left it */
 static float atmo_low, atmo_lp[4];
 
+/* LICHOMAT v0.14: the size and the tone turn what is in the room into something else at once. A hand does that step by
+ * step; a new kit under a void that is up would click, so the room keeps the old one's until the void has left it */
+static volatile uint8_t atmo_sizeLater, atmo_toneLater;
+#define ATMO_JUMP (8.f / 127.f)
+
 /* LICHOMAT v0.14: the ring of input allpass i, and where it writes next */
 __fp16 *atmo_spare(uint32_t i, uint32_t *w)
 {
@@ -95,6 +100,7 @@ void atmo_init(void)
 	atmo_awake = 0;
 	atmo_cleared = 0;
 	atmo_duckLast = 1.f;
+	atmo_sizeLater = atmo_toneLater = 0;
 	/* plan D33: the live DJ filter starts flat, before the first kit load keeps it */
 	activeParameters[PAR_DJ_FILTER] = ATMO_DJ_FLAT;
 	atmo_setParam(PAR_DJ_FILTER, ATMO_DJ_FLAT / 127.f);
@@ -118,6 +124,27 @@ static void atmo_room(void (*set)(Reverb *, float), float v)
 {
 	atmo_setReverb(set, v);
 	perfFx_voidRoom(atmo_reverb.feedback, atmo_reverb.frozen);
+}
+
+static void atmo_setLater(void)
+{
+	if(atmo_sizeLater)
+	{
+		atmo_sizeLater = 0;
+		atmo_room(Reverb_setSize, atmo_par[ATMO_BLOCK]);
+	}
+	if(atmo_toneLater)
+	{
+		atmo_toneLater = 0;
+		atmo_setReverb(Reverb_setTone, atmo_par[ATMO_BLOCK + (PAR_REV_TONE - PAR_REV_SIZE)]);
+	}
+}
+
+/* how much of its early reflections the reverb has: there in some 30 ms */
+static void atmo_early(float to)
+{
+	const float d = to - atmo_reverb.earlyVolume;
+	atmo_reverb.earlyVolume = (fabsf(d) < 0.002f) ? to : atmo_reverb.earlyVolume + 0.1f * d;
 }
 
 //LICHOMAT v0.4: the peak follower of the voice that ducks the reverb (plan D40); mixer_decimateBlock()
@@ -181,6 +208,8 @@ void atmo_process(int16_t *bus, const int16_t *out1, const int16_t *out2, uint32
 	const float duck = atmo_duckGain();	/* plan D40: 1 with the source off */
 	const float duckLast = atmo_duckLast;
 	atmo_duckLast = duck;
+	if(!perfFx_voidActive())
+		atmo_setLater();
 	if(!atmo_awake)
 	{	/* waking: clear the old tail first, the gain held at 0 */
 		atmo_awake = 1;
@@ -207,7 +236,7 @@ void atmo_process(int16_t *bus, const int16_t *out1, const int16_t *out2, uint32
 		perfFx_voidIn(in, bus, out1, out2, frames, target);
 		/* LICHOMAT v0.14: the void has the room's far end: hardly any of its early reflections, which are the mix
 		 * once more, dry, in the middle and close; and no grain on a tone that stands in it */
-		atmo_reverb.earlyVolume = 1.f - ATMO_VOID_FAR * perfFx_voidPart();
+		atmo_early(1.f - ATMO_VOID_FAR * perfFx_voidPart());
 		atmo_reverb.fine = 1;
 		atmo_reverb.hold = perfFx_voidHold();
 		Reverb_processWet(&atmo_reverb, in, wetL, wetR, (uint16_t)frames);
@@ -217,7 +246,7 @@ void atmo_process(int16_t *bus, const int16_t *out1, const int16_t *out2, uint32
 	}
 	else
 	{
-		atmo_reverb.earlyVolume = 1.f;
+		atmo_early(1.f);
 		atmo_reverb.fine = 0;
 		atmo_reverb.hold = 0.f;
 		Reverb_processWet(&atmo_reverb, bus, wetL, wetR, (uint16_t)frames);
@@ -282,7 +311,10 @@ void atmo_setParam(uint16_t paramNr, float v)
 	case PAR_REV_DUCK_SRC:
 	case PAR_REV_DUCK_DEPTH:
 	case PAR_FX_DELAY_SYNC:
-		atmo_par[ATMO_BLOCK + (paramNr - PAR_REV_SIZE)] = v;
+	{
+		float *const par = &atmo_par[ATMO_BLOCK + (paramNr - PAR_REV_SIZE)];
+		const uint8_t later = (fabsf(v - *par) > ATMO_JUMP) && perfFx_voidActive();
+		*par = v;
 		if(paramNr == PAR_REV_DUCK_SRC)
 		{	/* plan D40: off dr1 dr2 dr3 snr cym hat; off resets the follower */
 			const uint8_t src = atmo_u7(v);
@@ -294,9 +326,17 @@ void atmo_setParam(uint16_t paramNr, float v)
 			atmo_duckDepth = atmo_u7(v) / 127.f;
 		/* plan D36: size, tone, predelay and modulation reach the reverb */
 		if(paramNr == PAR_REV_SIZE)
-			atmo_room(Reverb_setSize, v);
+		{
+			atmo_sizeLater = later;
+			if(!later)
+				atmo_room(Reverb_setSize, v);
+		}
 		else if(paramNr == PAR_REV_TONE)
-			atmo_setReverb(Reverb_setTone, v);	/* tracker Q31: 64 is fw 1.7's composition 64/127 */
+		{
+			atmo_toneLater = later;
+			if(!later)
+				atmo_setReverb(Reverb_setTone, v);	/* tracker Q31: 64 is fw 1.7's composition 64/127 */
+		}
 		else if(paramNr == PAR_REV_PREDELAY)
 			atmo_setReverb(Reverb_setDelayTime, v);
 		else if(paramNr == PAR_REV_MOD)
@@ -307,6 +347,7 @@ void atmo_setParam(uint16_t paramNr, float v)
 			fxBus_delaySync = (uint8_t)((d < 0) ? 0 : (d > FXSYNC_COUNT - 1) ? (FXSYNC_COUNT - 1) : d);
 		}
 		break;
+	}
 	default:
 		break;
 	}

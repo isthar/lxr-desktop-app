@@ -51,7 +51,7 @@ static uint8_t lfo_onLine(const Lfo *lfo)
 static uint32_t lfo_linePhase(const Lfo *lfo)
 {
 	const uint32_t turn = SEQC_TICKS_PER_STEP * 16u * ((lfo->sync == LFO_8_BARS) ? 8u : 16u);
-	const double turns = seqc_position() / turn;
+	const double at = seqc_position(), turns = (at > 0.) ? at / turn : 0.;	//before an external clock's first it is one clock less than 0
 	return (uint32_t)((turns - (double)(uint32_t)turns) * 4294967295.0) + lfo->phaseInc + lfo->phaseOffset;
 }
 //-------------------------------------------------------------

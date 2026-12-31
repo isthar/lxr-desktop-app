@@ -82,6 +82,7 @@ static struct
 	float open, mixMs, loud, wetMs, held;	/* the mean squares of what the ducking leaves, of the mix, of the mix
 						 * as it was before a break, and of the space; what they make of the level */
 	float room, sounds;			/* the return's level: the knob's, or enough for the bed's sounds; those, slewed */
+	float groove;				/* how much of the room is the knob's, 0..1 */
 	float part;				/* how much of what comes out of the reverb is the void's, 0..1 */
 	uint16_t since;				/* the blocks since a kick */
 	uint8_t on, turn, got, kitIn;		/* kitIn: the kit's bass is in the room */
@@ -92,7 +93,7 @@ static struct
 	float live[2];				/* the sounds' gain, in the room and past it, as the last block left them */
 	uint8_t past;				/* some of them are past it in this block */
 	uint8_t gone;				/* there has been no kick for more than a beat */
-	float free;				/* how long there has been none, 1 is four bars */
+	float free;				/* how far the bed has come up since: most of the way in a bar, all of it in four */
 	float mean, now, hold;			/* the room's mean square in the groove, and what it is now; how far it is held */
 	float cl, cr, bh, lp[6], hp[6];		/* the top's corner, left and right; the low cuts */
 	int16_t last[2], out[N_MAX];		/* the return at half the rate, L and R in turn; before it, the sounds beside it */
@@ -166,7 +167,7 @@ static float glide(float now, float to)
 #define G_FULL 96u				/* a mean load of so many percent is too much */
 #define G_ROOM 88.f				/* and with less than this there is room */
 #define G_OURS 70u				/* a block that is late at less is not late because of us */
-#define G_PAIR BLOCKS(100.f)			/* two late blocks within this */
+#define G_PAIR BLOCKS(250.f)			/* two late blocks within this: hits a sixteenth apart, down to 60 BPM */
 #define G_CALM BLOCKS(2000.f)
 #define G_AGAIN BLOCKS(10000.f)			/* taken again so soon: the next wait is twice as long */
 
@@ -308,7 +309,8 @@ void perfFx_drop(void)
  * knob's, so the space is as loud as what is in it, a first hit makes no burst and a tail only fades.
  * Only means over seconds hold it back, where a groove would give more space than the others */
 #define VOID_LOW_HZ 240.f			/* under it the kit's own reverb stays in the bus (atmo.c) */
-#define VOID_ROOM 0.3f				/* LICHOMAT v0.14: the return's level the bed's sounds need at least */
+#define VOID_ROOM 0.3f				/* LICHOMAT v0.14: the return's level the bed's sounds need at least, */
+#define VOID_THIN 0.2f				/* and what they let in of the groove by themselves: the chord stands behind them */
 #define VOID_SLOW 0.0007f			/* 2 s: what the level follows */
 #define VOID_SEND_HZ 90.f			/* the low cut of what goes into the room */
 #define VOID_CUT_HZ 60.f			/* and of what comes out: the bottom is the kick's */
@@ -339,6 +341,7 @@ static float pfx_note;				/* the kick's pitch, Hz */
 static uint8_t pfx_running;
 static double pfx_at;
 static uint16_t pfx_struck = UINT16_MAX;	/* blocks since voice 1 was struck; at the end of its way it is no kick */
+static uint8_t pfx_kickOff;			/* it is muted, or its fader is down */
 static uint8_t pfx_kit;				/* the kit that is loaded, */
 static float pfx_late;				/* and for how many bars the room stays with the one before it */
 
@@ -348,15 +351,18 @@ float perfFx_voidHold(void) { return v.on ? v.hold : 0.f; }
 void perfFx_groove(float kick, uint8_t struck, uint8_t running, double at, uint8_t kit)
 {
 	if(kit != pfx_kit)
-		pfx_late = running ? VOID_LATE : 0.f;
+		pfx_late = (running && v.on) ? VOID_LATE : 0.f;	/* only a room that is there stays */
 	pfx_kit = kit;
 	pfx_at = at;
 	pfx_note = kick;
 	pfx_running = running;
-	if(struck)
+	pfx_kickOff = (struck & PERFFX_KICK_OFF) != 0;
+	/* one that a hand has taken away is the kick still, however long, and from power-on: its count stops short of the end */
+	const uint16_t end = pfx_kickOff ? UINT16_MAX - 1u : UINT16_MAX;
+	if(struck & PERFFX_STRUCK)
 		pfx_struck = 0;
-	else if(running && (pfx_struck < UINT16_MAX))
-		pfx_struck++;
+	else if(running)
+		pfx_struck = (pfx_struck < end) ? (uint16_t)(pfx_struck + 1u) : end;
 }
 
 /* how many blocks there has been no kick. The sound alone does not tell: with the kick muted, a bass or its rumble on
@@ -378,6 +384,20 @@ static void pfx_voidOff(void)
 	v.open = 0.5f;
 	v.held = 1.f;
 	bed_cut();	/* its sounds are in this room: when the guard has taken it they begin anew */
+	bed_chordClear();
+	bed_forget();
+	pfx_late = 0.f;
+}
+
+/* the old room that stays over a change of kit gathers more of the new groove than one that rings out: so it gets less
+ * of it until the old one has gone, or both together would be louder than either */
+static float pfx_stay(void)
+{
+	if(pfx_late <= 0.f)
+		return 1.f;
+	const float loop = v.fb + VOID_KEEP * clamp01(pfx_late) * (1.f - v.fb);
+	const float a2 = v.fb * v.fb, a4 = a2 * a2, b2 = loop * loop, b4 = b2 * b2;
+	return sqrtf((1.f - b4 * b4) / fmaxf(1.f - a4 * a4, 0.01f));
 }
 
 void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const int16_t *out2, uint32_t frames, float kit)
@@ -402,7 +422,7 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 	{	/* the colour and the movement */
 		const float bpm = seqc_currentBpm(), bars = (float)frames / REAL_FS * ((bpm > 20.f) ? bpm : 120.f) * (1.f / 240.f);
 		const float without = (float)pfx_without() * bars;
-		const bed_way_t *const way = bed_look((float)BED_LOOK * bars, without, (float)(pfx_at * (1. / 1536.)));
+		const bed_way_t *const way = bed_look((float)BED_LOOK * bars, without, pfx_kickOff, (float)(pfx_at * (1. / 1536.)), v.groove);
 		v.gone = without > 0.3f;
 		v.cl = onePole(way->lowL, FS_HALF);
 		v.cr = onePole(way->lowR, FS_HALF);
@@ -418,9 +438,11 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 	const float knob = v.level * v.held * v.tail;
 	v.sounds = glide(v.sounds, bed_sounding() ? 1.f : 0.f);
 	v.room = fmaxf(knob, VOID_ROOM * v.sounds);
-	const float mine = v.room * v.norm * g_gain(PERFFX_VOID), part = knob / fmaxf(v.room, 1e-6f);
+	const float mine = v.room * v.norm * g_gain(PERFFX_VOID);
+	v.groove = knob * in01 / fmaxf(v.room, 1e-6f);
+	const float part = fmaxf(v.groove, VOID_THIN / VOID_ROOM * bed_soundKnob() * v.sounds);
 	const uint8_t own = kit > 0.f;
-	const float toRoom = own ? mine / fmaxf(mine, kit) : 1.f, toMix = toRoom * part * in01;
+	const float toRoom = own ? mine / fmaxf(mine, kit) : 1.f, toMix = toRoom * part * pfx_stay();
 	const int32_t toKit = own ? 65536 : 0, share = (own && (mine > kit)) ? (int32_t)(65536.f * kit / mine) : 65536;
 	if(!v.on)
 	{	/* its first block: the reverb had the kit's bus, or nothing */
@@ -569,7 +591,7 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 	/* the louder of the two gains in all: of the kit's own the void takes over what it has itself, all of that
 	 * from a quarter of the knob on */
 	const float mine = v.room * v.norm * g_gain(PERFFX_VOID);
-	const float took = clamp01(4.f * fmaxf(v.k, v.sounds)) * fminf(mine, kit), part = fmaxf(mine - kit, 0.f) + took;
+	const float took = clamp01(4.f * fmaxf(v.k, bed_soundKnob() * v.sounds)) * fminf(mine, kit), part = fmaxf(mine - kit, 0.f) + took;
 	const float aim = part * v.floor;
 	v.part = part / fmaxf(fmaxf(mine, kit), 1e-6f);
 	const float to = ((v.room > 0.f) && (g.gate[PERFFX_VOID] >= 1.f)) ? v.gain + 0.35f * (aim - v.gain) : aim;
@@ -595,15 +617,23 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 	float ms = 0.f, gain = v.gain, floor = v.layer[0], top = v.layer[1], high = v.layer[2];
 	float l0 = v.lp[0], l1 = v.lp[1], r0 = v.lp[2], r1 = v.lp[3], fm = v.lp[4], fs = v.lp[5];
 	float h0 = v.hp[0], h1 = v.hp[1], h2 = v.hp[2], h3 = v.hp[3], h4 = v.hp[4], h5 = v.hp[5];
+	/* the reverb runs at half the rate: its odd samples are the real ones. Over a change of kit the chord stays with the
+	 * room of the old one */
+	float roomL[N_MAX / 2], roomR[N_MAX / 2];
+	for(uint32_t i = 0; i < frames / 2; i++)
+	{
+		roomL[i] = wetL[2 * i + 1];
+		roomR[i] = wetR[2 * i + 1];
+	}
+	bed_chord(roomL, roomR, (pfx_late > 2.f) ? 0.f : pfx_note, frames / 2);
 	for(uint32_t i = 0; i + 1 < frames; i += 2)
 	{
-		/* the reverb runs at half the rate: its odd samples are the real ones */
 		gain += dg;
 		floor += df;
 		top += dt;
 		high += da;
-		const float m = 0.5f * (wetL[i + 1] + wetR[i + 1]);
-		const float s = 0.5f * VOID_WIDE * lowCut(&h5, bs, lowCut(&h4, bs, wetL[i + 1] - wetR[i + 1]));
+		const float m = 0.5f * (roomL[i >> 1] + roomR[i >> 1]);
+		const float s = 0.5f * VOID_WIDE * lowCut(&h5, bs, lowCut(&h4, bs, roomL[i >> 1] - roomR[i >> 1]));
 		fm += cf * (m - fm);
 		fs += cf * (s - fs);
 		const float am = m - fm, as = s - fs, al = am + as, ar = am - as;
