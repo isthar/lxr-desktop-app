@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2026-12-30 13:34",
-    "phase": "Etap 2: 0.1–0.9 gotowe w kodzie; 0.8 startuje na LXR (smoke test 30.12)",
-    "focus": "0.9 perform na Twoim LXR: ekran PLAY, scatter, rzut w delay, cofnij (U46–U49)",
+    "updated": "2026-12-31 10:03",
+    "phase": "Etap 5: 0.12 wydane i grane na LXR (31.12); 0.13 w budowie",
+    "focus": "0.13: trzy nowe rodzaje voi, undo widoczne na panelu, stopa pod palcem, niższy pk",
     "branch": "main",
-    "head": "4c202c3",
-    "next": "Ty: wgraj 0.9 (polowa albo lean) i przejdź U46–U49 na swoim projekcie (E8.21); reszta E8.16; publikacja szkicu wydania (E8.19); obrazek podglądu (E8.18); odblokowanie Actions (E8.5)",
-    "updated_at": "2026-12-30T13:34:00+01:00",
-    "now": ""
+    "head": "205489d",
+    "next": "Ty: graj na 0.12; gdy chcesz, wrzuć posty (E8.24) i obrazek podglądu (E8.18); szkic wydania emulatora i wtyczki (E8.19); Actions (E8.5)",
+    "updated_at": "2026-12-31T10:03:00+01:00",
+    "now": "0.13: budowa i sprawdzanie trzech części (voi, panel, pk)"
   },
   "epics": [
     {
@@ -989,8 +989,8 @@
       "id": "E8.18",
       "epic": "E8",
       "status": "do zrobienia",
-      "title": "Ty (1 min): obrazek podglądu repo: Settings → General → Social preview → Edit → Upload, plik docs/lichomat/img/social-preview.png (GitHub nie ma do tego API)",
-      "updated": "2026-12-28"
+      "title": "Ty (1 min): obrazek podglądu repo: Settings → General → Social preview → Edit → Upload, plik docs/lichomat/img/social-preview.png (GitHub nie ma do tego API). Obrazek z 31.12 pokazuje ekran PLAY z 0.12",
+      "updated": "2026-12-31"
     },
     {
       "id": "E8.19",
@@ -1443,9 +1443,86 @@
     {
       "id": "E8.21",
       "epic": "E8",
+      "status": "zrobione",
+      "title": "Granie na żywo na LXR, na własnym projekcie: zamiast 0.9 sprawdzone 0.12 (31.12): startuje, voi i dub „zajebiste”, drt zostaje, gst rol tri gap czuć, CPU 70, pk 92",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.25",
+      "epic": "E10",
+      "status": "zrobione",
+      "title": "0.10–0.12: efekty na całym miksie, jedna gałka na efekt: djf dub voi drt, wrp; bezpiecznik, gdy brakuje CPU",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.26",
+      "epic": "E10",
+      "status": "zrobione",
+      "title": "0.11–0.12: scatter w czterech częściach (gst rol tri gap), w każdym takcie",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.27",
+      "epic": "E10",
+      "status": "zrobione",
+      "title": "0.10–0.12: powroty na PLAY: SHIFT + krok 5 od razu, 7 morph, 8 cofnij z krokami; 6 trzymany: build-up i lądowanie na jedynce",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.28",
+      "epic": "E10",
+      "status": "zrobione",
+      "title": "0.11: strona rytmu kanału: 20 gotowych rytmów (clv), len, dst, swg",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.29",
+      "epic": "E10",
+      "status": "zrobione",
+      "title": "0.12: szybsze głosy, pogłos i efekty (symulator cykli: ciężki kit ze wszystkimi efektami ok. 54 % bloku, próba 0.11 ok. 97 %); zgubiony blok i start obrazu naprawione",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E8.22",
+      "epic": "E8",
+      "status": "zrobione",
+      "title": "Wydanie 0.12 na GitHubie: pierwszy gotowy plik .img, dema, film, licencje, sumy; tag v0.12, main 205489d",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E8.23",
+      "epic": "E8",
+      "status": "zrobione",
+      "title": "Instrukcja od nowa: zaczyna się od „Cofnij (undo)” i ekranów PLAY; README i opis repo pod 0.12",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E8.24",
+      "epic": "E8",
       "status": "do zrobienia",
-      "title": "0.9 na LXR: U46–U49 (ekran PLAY, scatter, rzut, cofnięcie) na Twoim projekcie, sam LXR",
-      "updated": "2026-12-30"
+      "title": "Ty, gdy chcesz: wrzuć posty o 0.12 (PL i EN) z filmem: build/images/promo-0.12",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.30",
+      "epic": "E10",
+      "status": "w toku",
+      "title": "0.13: trzy nowe rodzaje voi (skrzek, metal, ryk), przełączane na PLAY",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.31",
+      "epic": "E10",
+      "status": "w toku",
+      "title": "0.13: undo widoczne na panelu, stopa wyciszana pod palcem z powrotem na jedynce",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E10.32",
+      "epic": "E10",
+      "status": "w toku",
+      "title": "0.13: niższy szczyt obciążenia (pk) na początku szesnastek",
+      "updated": "2026-12-31"
     }
   ],
   "milestones": [
@@ -1586,6 +1663,12 @@
       "date": "2026-12-30",
       "title": "v0.9 perform: granie na żywo gotowe w kodzie (E10.21–E10.24)",
       "summary": "Ekran PLAY djf ech sct scd, scatter (rep rev hlf dbl gat rnd, 1–4), rzut w delay na SHIFT + krok 4, cofnięcie wszystkiego na SHIFT + krok 8. Żaden format pliku się nie zmienia; złote rendery bez zmian. 152 testy na hoście (też ASan + UBSan), 363 w emulatorze, RAM 470 464 z 471 032 B. Obrazy polowa i lean do U46–U49."
+    },
+    {
+      "id": "M24",
+      "date": "2026-12-31",
+      "title": "v0.12 wydane: efekty na żywo, pierwszy gotowy plik na LXR (E10.25–E10.29, E8.22)",
+      "summary": "Pierwsze wydanie firmware z gotowym plikiem .img na GitHubie (tag v0.12, main 205489d). Jedna gałka na efekt (djf dub voi drt), scatter w czterech częściach, powroty na PLAY, strona rytmu. Ten sam plik gra na Twoim LXR od 31.12: voi i dub „zajebiste”, CPU 70, pk 92. 240 testów na hoście, 367 w emulatorze bez błędów (1 pominięty). Otwarte: pełna lista sprawdzeń na sprzęcie."
     }
   ],
   "questions": [
@@ -5490,6 +5573,11 @@
       "n": 715,
       "at": "2026-12-30 13:34",
       "text": "E10.21 E10.22 E10.23 E10.24 E8.21 M23: LICHOMAT 0.9 perform na main (4c202c3) i w wariancie lean (v0.9-lean, 4429134). Tryb wykonawczy otwiera ekran PLAY djf ech sct scd: filtr DJ, wysyłka do delaya, rodzaj i głębokość scatter. Scatter: rep rev hlf dbl gat rnd, głębokość 1–4, głowica biegnie dalej pod spodem, stopa tylko z wielkimi literami. SHIFT + krok 4: rzut w delay, dopóki trzymasz krok 4. SHIFT + krok 8: wszystkie ścieżki do ostatniego zapisu, filtr płasko, scatter i freeze off. scn ma własny ekran za stroną CPU. Żaden format pliku się nie zmienia; złote rendery bez zmian. 152 testy na hoście (też ASan + UBSan), 363 w emulatorze, fw_checks i wtyczka zielone, RAM 470 464 z 471 032 B. Obrazy: build/images/po-H12/polowa i lean, LXR_V2_LICHOMAT_0.9.img (7ae74ff9, d4568127). Do sprawdzenia na LXR: U46–U49."
+    },
+    {
+      "n": 716,
+      "at": "2026-12-31 10:03",
+      "text": "E8.22, E8.23, E10.25–E10.29, M24: 0.12 wydane na GitHubie (tag v0.12, main 205489d): plik .img, ten sam, który gra na LXR, dema, film, nowa instrukcja z undo na początku. 0.13 w budowie (E10.30–E10.32)."
     }
   ]
 }
