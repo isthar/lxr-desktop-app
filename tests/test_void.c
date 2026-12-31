@@ -14,7 +14,7 @@
  * each of them. VO11 back in the room it is the room, bit for bit; VO12 each kind is as loud as the room at
  * every step of the knob; VO13 none has more at the top than the mix has there; VO14 no tone stands still for a
  * beat; VO15 one crosses over to another in 20 to 60 ms without a click or a burst; VO16 each is a sound of its
- * own; VO17 nothing makes one run away.
+ * own; VO17 nothing makes one run away; VO18 none of them pushes the speaker to one side.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -768,6 +768,31 @@ TEST(VO17_nothing_makes_it_run_away)
 		printf("%s: up to %d, 3.6 s after %d\n", kindName[kind], added(2, 2500), added(BLOCKS - 100, BLOCKS));
 		ASSERT_TRUE(added(2500, BLOCKS) < 17000);
 		ASSERT_TRUE(added(BLOCKS - 100, BLOCKS) < 3000);
+	}
+}
+
+TEST(VO18_none_pushes_the_speaker_to_one_side)
+{
+	/* what no ear hears, under 15 Hz, is not a part of the sound: the screech is bent by its own swing, and that
+	 * alone would have the left side lean out with every howl */
+	static const uint8_t with[] = { BEAT, KICK, BUS };
+	EACH_KIND for (unsigned s = 0; s < sizeof with; s++) {
+		PLAY(plain, with[s], 0, { 0, MIX, 1 });
+		PLAY(out, with[s], 0, { 10, VOID, 127 });
+		const double c = 1 - exp(-2 * PI * 15 / FS);
+		double l0 = 0, l1 = 0, l2 = 0, under = 0, all = 0;
+		for (int i = SECOND * N; i < BLOCKS * N; i++) {
+			const double x = out[i] - plain[i];
+			l0 += c * (x - l0);
+			l1 += c * (l0 - l1);
+			l2 += c * (l1 - l2);
+			if (i >= 2 * SECOND * N) {
+				under += l2 * l2;
+				all += x * x;
+			}
+		}
+		printf("%s, sound %d: %.1f dB of it are under 15 Hz\n", kindName[kind], with[s], 10 * log10(under / all));
+		ASSERT_TRUE(under < 0.02 * all);
 	}
 }
 

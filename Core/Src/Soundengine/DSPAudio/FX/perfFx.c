@@ -675,7 +675,7 @@ static void pfx_bent(const float *room, float *y, uint32_t n, float ms)
 	case PERFFX_VOID_SCREECH:
 	{
 		const float rest = vk.deep, bend = 0.15f + 0.2f * k;
-		float q = vk.q;
+		float q = vk.q, lean = vk.lo2;	/* bent like that, its swing leans to one side: that is no sound */
 		for(uint32_t i = 0; i + 1 < n; i += 2)
 		{
 			inv += dInv;
@@ -684,10 +684,12 @@ static void pfx_bent(const float *room, float *y, uint32_t n, float ms)
 			bp = fminf(fmaxf(bp + w * (0.08f * u - lo - q * bp), -1.8f), 1.8f);
 			lo += w * bp;
 			q = fminf(rest + 0.4f * bp * bp, 1.2f);
-			y[i] = bp;		/* as loud as each other, a quarter of a turn apart */
+			lean += 0.01f * (bp - lean);
+			y[i] = bp - lean;	/* as loud as each other, a quarter of a turn apart */
 			y[i + 1] = lo;
 		}
 		vk.q = q;
+		vk.lo2 = lean;
 		break;
 	}
 	case PERFFX_VOID_METAL:
