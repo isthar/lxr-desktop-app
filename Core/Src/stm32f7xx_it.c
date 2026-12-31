@@ -298,7 +298,9 @@ void TIM8_TRG_COM_TIM14_IRQHandler(void)
   /* USER CODE BEGIN TIM8_TRG_COM_TIM14_IRQn 0 */
 
   /* USER CODE END TIM8_TRG_COM_TIM14_IRQn 0 */
-  HAL_TIM_IRQHandler(&htim14);
+  /* LICHOMAT v0.13: only the update interrupt is on (HAL_TIM_Base_Start_IT()) and nobody takes HAL's
+   * callback: its handler asked seven registers for that, some six times in every audio block */
+  __HAL_TIM_CLEAR_IT(&htim14, TIM_IT_UPDATE);
   /* USER CODE BEGIN TIM8_TRG_COM_TIM14_IRQn 1 */
 
   systick_ticks++;

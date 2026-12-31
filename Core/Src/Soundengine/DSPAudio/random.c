@@ -14,6 +14,7 @@
 
 #include "Soundengine/DSPAudio/random.h"
 #include "stm32f7xx_hal.h"
+#include "Soundengine/config.h"	//INDTCMZ
 //-------------------------------------------------------------
 void initRng()
 {
@@ -24,9 +25,55 @@ void initRng()
 	//RNG_Cmd(ENABLE);
 }
 //-------------------------------------------------------------
+#if defined(__arm__)
+/* LICHOMAT v0.13: the RNG makes a word in some 180 cycles and holds one, and the noise of a block takes
+ * up to 70 in a row: the render waited for nearly all of them. The main loop now keeps words ready
+ * (rng_fill()); they go out in the order they were made, and with none left the render waits as before.
+ * The seq_tick() context takes them and may interrupt the main loop at any place of rng_fill() */
+#define RNG_WORDS	64u	//a power of two
+static INDTCMZ uint32_t rng_word[RNG_WORDS];
+static volatile uint8_t rng_in, rng_out;	//counted on, the word at the count % RNG_WORDS
+
+void rng_fill(void)
+{
+	//a visit fetches what a pass of the main loop needs, and does not wait for a source that stands still
+	for(uint32_t n = 0; n < 24u && (uint8_t)(rng_in - rng_out) < RNG_WORDS; n++)
+	{
+		uint32_t tries = 16;
+		while(!(hrng.Instance->SR & RNG_SR_DRDY))
+			if(--tries == 0)
+				return;
+		//the reader takes a word itself when it finds none here: it must not come between
+		const uint32_t primask = __get_PRIMASK();
+		__disable_irq();
+		if((hrng.Instance->SR & RNG_SR_DRDY) && (uint8_t)(rng_in - rng_out) < RNG_WORDS)
+		{
+			rng_word[rng_in % RNG_WORDS] = hrng.Instance->DR;
+			rng_in++;
+		}
+		__set_PRIMASK(primask);
+	}
+}
+//-------------------------------------------------------------
+uint32_t GetRngValue()
+{
+	const uint8_t out = rng_out;
+	if(out == rng_in)
+		return HAL_RNG_GetRandomNumber(&hrng);
+	const uint32_t v = rng_word[out % RNG_WORDS];
+	rng_out = (uint8_t)(out + 1u);
+	return v;
+}
+#else
+//the emulator's own source, which nobody waits for
+void rng_fill(void)
+{
+}
+//-------------------------------------------------------------
 uint32_t GetRngValue()
 {
 	return HAL_RNG_GetRandomNumber(&hrng);
 }
+#endif
 //-------------------------------------------------------------
 
