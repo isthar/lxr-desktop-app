@@ -173,6 +173,7 @@ typedef struct
 	uint8_t		swing;				/**< swing ticks read at the last boundary */
 	uint8_t		shuffle;			/**< v0.2: shuffle() read at the last master boundary */
 	bool		fill;				/**< v0.2: fill mode (seqc_setFill()) */
+	double		bpm;				/**< v0.13: the tempo at the boundary that generates, for seqc_msTicks() */
 } seqc_gen_t;
 
 //------------------------------------------------------------------------------
@@ -203,7 +204,9 @@ typedef struct
 /** per-track firing state: note-off and the same-tick rule (N2) */
 typedef struct
 {
-	bool		offPending[SEQC_NUM_TRACKS];
+	uint8_t		off;				/**< v0.13: bit t: a note-off is pending on track t */
+	uint8_t		offTrack;			/**< v0.13: the first of them to fall due, the lowest track of equals */
+	seqc_tick_t	offAt;				/**< v0.13: and when; SEQC_NO_TICK if none */
 	seqc_tick_t	offTick[SEQC_NUM_TRACKS];
 	bool		fired[SEQC_NUM_TRACKS];		/**< lastTick and lastStep are valid */
 	seqc_tick_t	lastTick[SEQC_NUM_TRACKS];
@@ -347,6 +350,25 @@ static seqc_fire_t seqc_fire;
 static seqc_outputs_t seqc_out;
 static seqc_skip_t seqc_skip[SEQC_NUM_TRACKS];
 static seqc_slave_t seqc_sl;
+/** LICHOMAT v0.13: the early parts that a master boundary left for later (seqc_setSpread()) */
+static struct
+{
+	uint32_t	spread;		/**< so many cycles later; 0: at the boundary */
+	bool		wait;		/**< they wait: those of the boundary at tick */
+	uint8_t		pattern;
+	uint8_t		grid;
+	seqc_tick_t	tick;
+	seqc_tick_t	first;		/**< none of them has a hit before this tick */
+	seqc_time_t	at;		/**< until then at most */
+	double		bpm;		/**< the tempo at the boundary (seqc_gen.bpm) */
+} seqc_ahead;
+/** LICHOMAT v0.13: the pattern data in place (seqc_host_t.patternView()) */
+static struct
+{
+	seqc_view_t	v;
+	uint8_t		pattern;
+	bool		valid;
+} seqc_view;
 
 #ifdef SEQC_QUEUE_TEST
 uint32_t seqc_queueMoves;
@@ -357,6 +379,64 @@ uint32_t seqc_queueMoves;
 
 //------------------------------------------------------------------------------
 // Helpers
+//------------------------------------------------------------------------------
+/* LICHOMAT v0.13: a tick or a time as a double and back in the instructions of the FPU, which knows
+ * 32-bit integers only: the library's 64-bit conversions take 20 to 60 cycles each, several of them for
+ * every item of the timeline. The same results: both halves are exact, so there is one rounding, at the sum. */
+static inline double seqc_u2d(uint64_t v)
+{
+	return (double)(uint32_t)(v >> 32) * 4294967296.0 + (double)(uint32_t)v;
+}
+static inline double seqc_t2d(seqc_tick_t v)
+{
+	return (double)(int32_t)(v >> 32) * 4294967296.0 + (double)(uint32_t)v;
+}
+/** x without its fraction; 0 <= x < 2^64 */
+static inline uint64_t seqc_d2u(double x)
+{
+	const uint32_t hi = (uint32_t)(x * (1.0 / 4294967296.0));
+	return ((uint64_t)hi << 32) | (uint32_t)(x - (double)hi * 4294967296.0);
+}
+/** x without its fraction, |x| < 2^63 */
+static inline seqc_tick_t seqc_d2t(double x)
+{
+	return x < 0.0 ? -(seqc_tick_t)seqc_d2u(-x) : (seqc_tick_t)seqc_d2u(x);
+}
+//------------------------------------------------------------------------------
+/** LICHOMAT v0.13: the pattern's data in place, or NULL if the host only has the callbacks */
+static inline const seqc_view_t *seqc_viewOf(uint8_t pattern)
+{
+	if (seqc_view.valid && seqc_view.pattern == pattern)
+		return &seqc_view.v;
+	if (seqc.host.patternView == NULL)
+		return NULL;
+	seqc.host.patternView(seqc.host.ctx, pattern, &seqc_view.v);
+	seqc_view.pattern = pattern;
+	seqc_view.valid = true;
+	return &seqc_view.v;
+}
+/** stepOn(), step() and timing(), in place or through the host */
+static inline bool seqc_stepOn(uint8_t pattern, uint8_t track, uint8_t step)
+{
+	const seqc_view_t *v = seqc_viewOf(pattern);
+	return v != NULL ? ((v->on[(step >> 4) & 3u][track] >> (step & 15u)) & 1u) != 0
+			: seqc.host.stepOn(seqc.host.ctx, pattern, track, step);
+}
+static inline const Step *seqc_step(uint8_t pattern, uint8_t track, uint8_t step)
+{
+	const seqc_view_t *v = seqc_viewOf(pattern);
+	return v != NULL ? &v->step[track * SEQC_NUM_STEPS + step] : seqc.host.step(seqc.host.ctx, pattern, track, step);
+}
+static inline StepTiming seqc_timing(uint8_t pattern, uint8_t track, uint8_t step)
+{
+	const seqc_view_t *v = seqc_viewOf(pattern);
+	return v != NULL ? v->timing[track * SEQC_NUM_STEPS + step] : seqc.host.timing(seqc.host.ctx, pattern, track, step);
+}
+static inline uint8_t seqc_rawLength(uint8_t pattern, uint8_t track)
+{
+	const seqc_view_t *v = seqc_viewOf(pattern);
+	return v != NULL ? v->length[track] : seqc.host.trackLength(seqc.host.ctx, pattern, track);
+}
 //------------------------------------------------------------------------------
 /** ticks per cycle at bpm */
 static double seqc_ticksPerCycle(double bpm)
@@ -381,7 +461,7 @@ static uint8_t seqc_effectiveLength(uint8_t raw)
 /** the effective length of a track */
 static uint8_t seqc_trackLength(uint8_t pattern, uint8_t track)
 {
-	return seqc_effectiveLength(seqc.host.trackLength(seqc.host.ctx, pattern, track));
+	return seqc_effectiveLength(seqc_rawLength(pattern, track));
 }
 //------------------------------------------------------------------------------
 /** the master track of a pattern, as fw 1.7 seq_getLongestTrack(): the largest
@@ -389,10 +469,10 @@ static uint8_t seqc_trackLength(uint8_t pattern, uint8_t track)
 static uint8_t seqc_longestTrack(uint8_t pattern)
 {
 	uint8_t master = 0;
-	uint8_t longest = seqc.host.trackLength(seqc.host.ctx, pattern, 0);
+	uint8_t longest = seqc_rawLength(pattern, 0);
 	for (uint8_t t = 1; t < SEQC_NUM_TRACKS; t++)
 	{
-		const uint8_t len = seqc.host.trackLength(seqc.host.ctx, pattern, t);
+		const uint8_t len = seqc_rawLength(pattern, t);
 		if (len > longest)
 		{
 			longest = len;
@@ -454,6 +534,9 @@ _Static_assert(SEQC_TICKS_PER_STEP == 96u, "seqc_tempoSteps is for 96 ticks a st
 static TrackGroove seqc_groove(uint8_t pattern, uint8_t track)
 {
 	const TrackGroove none = { 0, 0, 0, 0 };
+	const seqc_view_t *v = seqc_viewOf(pattern);
+	if (v != NULL)
+		return trackGroove_checked(v->groove[track]);
 	if (seqc.host.groove == NULL)
 		return none;
 	return trackGroove_checked(seqc.host.groove(seqc.host.ctx, pattern, track));
@@ -468,8 +551,8 @@ static uint16_t seqc_stepTicks(const TrackGroove *g)
 /** floor() for ticks; seq_core does not use <math.h> (spec 4.1) */
 static seqc_tick_t seqc_floor(double x)
 {
-	seqc_tick_t i = (seqc_tick_t)x;
-	if ((double)i > x)
+	seqc_tick_t i = seqc_d2t(x);
+	if (seqc_t2d(i) > x)
 		i--;
 	return i;
 }
@@ -525,17 +608,17 @@ static seqc_time_t seqc_dropoutCycles(void)
 /** the internal timeline at time t (N1) */
 static double seqc_internalTick(seqc_time_t t)
 {
-	return seqc.anchorTick + (double)(t - seqc.anchorTime) * seqc.ticksPerCycle;
+	return seqc.anchorTick + seqc_u2d(t - seqc.anchorTime) * seqc.ticksPerCycle;
 }
 //------------------------------------------------------------------------------
 /** the time at which the internal timeline reaches tick (rounded down, so that
  * a process call at that time handles it or finds it just short) */
 static seqc_time_t seqc_internalTime(seqc_tick_t tick)
 {
-	const double cycles = ((double)tick - seqc.anchorTick) * seqc.cyclesPerTick;
+	const double cycles = (seqc_t2d(tick) - seqc.anchorTick) * seqc.cyclesPerTick;
 	if (cycles <= 0.0)
 		return seqc.now;
-	return seqc.anchorTime + (seqc_time_t)cycles;
+	return seqc.anchorTime + seqc_d2u(cycles);
 }
 //------------------------------------------------------------------------------
 /** slave modes, while running: the position at time t (N9). It is interpolated
@@ -548,7 +631,7 @@ static double seqc_slaveTarget(seqc_time_t t)
 	const double limit = seqc_sl.lastClockPos + seqc_ticksPerClock();
 	double p = seqc_sl.lastClockPos;
 	if (t > seqc_sl.lastClockTime)
-		p += (double)(t - seqc_sl.lastClockTime) * seqc_sl.ticksPerCycle;
+		p += seqc_u2d(t - seqc_sl.lastClockTime) * seqc_sl.ticksPerCycle;
 	if (p > limit)
 		p = limit;
 	return p > seqc.pos ? p : seqc.pos;
@@ -936,14 +1019,43 @@ uint16_t seqc_testQueueHead(void)
 //------------------------------------------------------------------------------
 // Firing
 //------------------------------------------------------------------------------
+/** LICHOMAT v0.13: the pending note-off that falls due first is kept (seqc_nextItem() asks for it before
+ * every item), and looked for again when one is over */
+static void seqc_noteOffOver(uint8_t track)
+{
+	seqc_fire.off &= (uint8_t)~SEQC_BIT(track);
+	seqc_fire.offAt = SEQC_NO_TICK;
+	for (uint8_t t = 0, w = seqc_fire.off; w != 0; t++, w >>= 1)
+	{
+		if ((w & 1u) && seqc_fire.offTick[t] < seqc_fire.offAt)
+		{
+			seqc_fire.offAt = seqc_fire.offTick[t];
+			seqc_fire.offTrack = t;
+		}
+	}
+}
+/** a note-off on track at tick, in place of the one that is pending there */
+static void seqc_noteOffAt(uint8_t track, seqc_tick_t tick)
+{
+	if (seqc_fire.off & SEQC_BIT(track))
+		seqc_noteOffOver(track);
+	seqc_fire.off |= SEQC_BIT(track);
+	seqc_fire.offTick[track] = tick;
+	if (tick < seqc_fire.offAt || (tick == seqc_fire.offAt && track < seqc_fire.offTrack))
+	{
+		seqc_fire.offAt = tick;
+		seqc_fire.offTrack = track;
+	}
+}
+//------------------------------------------------------------------------------
 /** send every pending note-off now (stop, rewind, seek, slave dropout) */
 static void seqc_flushNoteOffs(void)
 {
 	for (uint8_t t = 0; t < SEQC_NUM_TRACKS; t++)
 	{
-		if (seqc_fire.offPending[t])
+		if (seqc_fire.off & SEQC_BIT(t))
 		{
-			seqc_fire.offPending[t] = false;
+			seqc_noteOffOver(t);
 			seqc.host.noteOff(seqc.host.ctx, t);
 		}
 	}
@@ -952,8 +1064,8 @@ static void seqc_flushNoteOffs(void)
 /** a pending note-off is due */
 static void seqc_noteOffDue(uint8_t track)
 {
-	seqc.pos = (double)seqc_fire.offTick[track];
-	seqc_fire.offPending[track] = false;
+	seqc.pos = seqc_t2d(seqc_fire.offTick[track]);
+	seqc_noteOffOver(track);
 	seqc.host.noteOff(seqc.host.ctx, track);
 }
 //------------------------------------------------------------------------------
@@ -964,7 +1076,7 @@ static void seqc_fireNext(void)
 	const seqc_event_t ev = seqc_queuePop();
 	const uint8_t t = ev.track;
 
-	seqc.pos = (double)ev.tick;
+	seqc.pos = seqc_t2d(ev.tick);
 	if ((ev.flags & SEQC_EVF_ROLL) == 0 && seqc.host.muted(seqc.host.ctx, t))
 	{
 		seqc.stats.muteDrops++;
@@ -976,13 +1088,12 @@ static void seqc_fireNext(void)
 		return;
 	}
 	seqc_queueChoke(t, ev.absStep);
-	if (seqc_fire.offPending[t])
+	if (seqc_fire.off & SEQC_BIT(t))
 		seqc.host.noteOff(seqc.host.ctx, t);
 	seqc_fire.fired[t] = true;
 	seqc_fire.lastTick[t] = ev.tick;
 	seqc_fire.lastStep[t] = ev.absStep;
-	seqc_fire.offPending[t] = true;
-	seqc_fire.offTick[t] = ev.tick + SEQC_NOTE_OFF_TICKS;
+	seqc_noteOffAt(t, ev.tick + SEQC_NOTE_OFF_TICKS);
 	seqc.host.trigger(seqc.host.ctx, &ev);
 }
 
@@ -1004,7 +1115,8 @@ typedef struct
 static seqc_place_t seqc_place(seqc_tick_t base, seqc_tick_t minTick, uint16_t len, uint32_t loop, bool first)
 {
 	const seqc_place_t pl = { .base = base, .minTick = minTick, .len = len,
-		.swing = seqc_swingFor(seqc_gen.shuffle, len), .loop = loop, .first = first };
+		.swing = len == SEQC_TICKS_PER_STEP ? seqc_gen.swing : seqc_swingFor(seqc_gen.shuffle, len),
+		.loop = loop, .first = first };
 	return pl;
 }
 //------------------------------------------------------------------------------
@@ -1030,11 +1142,19 @@ static seqc_draw_t *seqc_slot(uint8_t track, uint32_t absStep, uint8_t pattern, 
 	return d;
 }
 //------------------------------------------------------------------------------
-/** v0.2: ms at the current tempo in whole ticks, rounded half away from zero */
+/** the tempo now, for seqc_gen.bpm */
+static double seqc_tempoNow(void)
+{
+	return seqc.mode == SEQC_SYNC_INTERNAL ? seqc.masterBpm : seqc_sl.bpm;
+}
+//------------------------------------------------------------------------------
+/** v0.2: ms at the current tempo in whole ticks, rounded half away from zero; v0.13: the tempo at the
+ * boundary, which is the current one but for parts it left for later */
 static int seqc_msTicks(int ms)
 {
-	const double bpm = seqc.mode == SEQC_SYNC_INTERNAL ? seqc.masterBpm : seqc_sl.bpm;
-	const double t = (double)ms * bpm * ((double)SEQC_TICKS_PER_BEAT / 60000.0);
+	if (ms == 0)
+		return 0;
+	const double t = (double)ms * seqc_gen.bpm * ((double)SEQC_TICKS_PER_BEAT / 60000.0);
 	return t >= 0.0 ? (int)(t + 0.5) : -(int)(0.5 - t);
 }
 //------------------------------------------------------------------------------
@@ -1152,10 +1272,12 @@ static int seqc_rhaDiv(int a, int b)
 /** v0.6 (spec v0.6 4.1): F, the step's fine part in ticks of its track step of len ticks */
 static int seqc_fineTicks(uint8_t pattern, uint8_t track, uint8_t step, uint16_t len)
 {
-	if (seqc.host.fine == NULL)
+	const seqc_view_t *v = seqc_viewOf(pattern);
+	if (v == NULL && seqc.host.fine == NULL)
 		return 0;
-	const int f = seqc.host.fine(seqc.host.ctx, pattern, track, step);
-	if (f < STEP_FINE_MIN || f > STEP_FINE_MAX)
+	const int f = v != NULL ? stepFine_get(&v->fine[track * STEP_FINE_BYTES], step)
+			: seqc.host.fine(seqc.host.ctx, pattern, track, step);
+	if (f == 0 || f < STEP_FINE_MIN || f > STEP_FINE_MAX)
 		return 0;
 	return seqc_rhaDiv(f * (int)len, (int)SEQC_TICKS_PER_STEP);
 }
@@ -1170,6 +1292,9 @@ static uint32_t seqc_templatePos(uint8_t pattern, uint8_t track, uint8_t step, c
 /** the track's timing template through tmpl(), checked; off without the callback */
 static TrackTemplate seqc_tmplOf(uint8_t pattern, uint8_t track)
 {
+	const seqc_view_t *v = seqc_viewOf(pattern);
+	if (v != NULL)
+		return trackTemplate_checked(v->tmpl[track]);
 	if (seqc.host.tmpl == NULL)
 		return (TrackTemplate){ 0, 0 };
 	return trackTemplate_checked(seqc.host.tmpl(seqc.host.ctx, pattern, track));
@@ -1271,6 +1396,9 @@ int8_t seqc_velDb(uint8_t vel, uint8_t loudest)
 /** v0.7 (V7-2): the track's velocity template through vtmpl(), checked; off without it */
 static TrackTemplate seqc_vtmplOf(uint8_t pattern, uint8_t track)
 {
+	const seqc_view_t *v = seqc_viewOf(pattern);
+	if (v != NULL)
+		return velTemplate_checked(v->vtmpl[track]);
 	if (seqc.host.vtmpl == NULL)
 		return (TrackTemplate){ 0, 0 };
 	return velTemplate_checked(seqc.host.vtmpl(seqc.host.ctx, pattern, track));
@@ -1520,7 +1648,7 @@ static bool seqc_there(const seqc_look_t *l, uint8_t t, int p)
 	if (!(l->w[t] & SCAT_AT(p)))
 		return false;
 	const uint8_t step = (uint8_t)((uint32_t)(l->at[t] + 20 * l->len[t] + p - l->p) % l->len[t]);
-	const uint8_t prob = seqc.host.step(seqc.host.ctx, l->pattern, t, step)->prob & STEP_PROB_MASK;
+	const uint8_t prob = seqc_step(l->pattern, t, step)->prob & STEP_PROB_MASK;
 	return (prob <= 100u) ? prob >= 50u
 			: (prob > STEP_COND_NOT_PRE || prob == STEP_COND_NOT_FILL || prob == STEP_COND_NOT_FIRST);
 }
@@ -1538,7 +1666,7 @@ static uint8_t seqc_loud(seqc_look_t *l, uint8_t t)
 			if (below == 0)
 				below = left;
 			const uint32_t h = 63u - (uint32_t)__builtin_clzll(below);
-			const uint8_t v = seqc.host.step(seqc.host.ctx, l->pattern, t, (uint8_t)h)->volume & 0x7fu;
+			const uint8_t v = seqc_step(l->pattern, t, (uint8_t)h)->volume & 0x7fu;
 			if (v > most)
 				most = v;
 			below &= ~((uint64_t)1 << h);
@@ -1624,7 +1752,7 @@ static bool seqc_accent(seqc_look_t *l, uint8_t t, int p)
 {
 	const uint8_t step = (uint8_t)((uint32_t)(l->at[t] + 20 * l->len[t] + p - l->p) % l->len[t]);
 	return seqc_there(l, t, p)
-			&& 3u * (seqc.host.step(seqc.host.ctx, l->pattern, t, step)->volume & 0x7fu) >= 2u * seqc_loud(l, t);
+			&& 3u * (seqc_step(l->pattern, t, step)->volume & 0x7fu) >= 2u * seqc_loud(l, t);
 }
 #define SCAT_PICKUPS 4
 /** the pickups: a drum's soft stroke one 16th before its own accent, where the track is free; the
@@ -1910,6 +2038,43 @@ static void seqc_scatBoundary(uint32_t n, uint8_t pattern)
 }
 
 //------------------------------------------------------------------------------
+/** v0.13: the late part of an occurrence as most are, on the grid as it is written: one hit without a
+ * shift, on a track without delay, humanize or templates, and nothing of scatter's. It does what
+ * seqc_generate() would, in a third of the time: seven of these are in the block of a full 16th.
+ * False if the occurrence has more to it, and nothing is done */
+static bool seqc_generatePlain(uint8_t track, uint32_t absStep, uint8_t pattern, uint8_t step,
+		const seqc_place_t *pl, seqc_draw_t *d)
+{
+	const seqc_view_t *v = seqc_viewOf(pattern);
+	if (v == NULL || (d->timed && d->offset < 0))
+		return false;
+	seqc_scat.score[track] = (seqc_score_t){ .src = step, .main = 100, .hits = 1 };	/* seqc_scoreOf()'s */
+	if (!((v->on[(step >> 4) & 3u][track] >> (step & 15u)) & 1u))
+	{
+		seqc_noTrig(d);
+		return true;
+	}
+	const uint32_t i = track * SEQC_NUM_STEPS + step;
+	const StepTiming timing = v->timing[i];
+	const TrackGroove g = v->groove[track];
+	if (timing.flam != 0 || timing.shift != SEQC_SHIFT_CENTER || (g.humTime | g.humVol) != 0 || g.delay != 0
+			|| d->jitter != 0 || d->velPct != 0
+			|| (v->tmpl[track].id | v->vtmpl[track].id) != 0 || stepFine_get(&v->fine[track * STEP_FINE_BYTES], step) != 0)
+		return false;
+	const Step *data = &v->step[i];
+	seqc_draw(d, &g);
+	if (!seqc_plays(d, (uint8_t)(data->prob & STEP_PROB_MASK), pl))
+		return true;
+	const seqc_event_t ev = {
+		.tick = pl->base + ((absStep & 1u) ? pl->swing : 0), .absStep = absStep, .track = track, .pattern = pattern,
+		.step = step, .hit = 0, .vel = data->volume & 0x7f, .note = data->note, .reserved = 0,
+		.flags = (data->prob & STEP_SLIDE_FLAG) ? SEQC_EVF_SLIDE : 0,
+		.p1Nr = data->param1Nr, .p1Val = data->param1Val, .p2Nr = data->param2Nr, .p2Val = data->param2Val,
+	};
+	seqc_queueStage(&ev);
+	return true;
+}
+//------------------------------------------------------------------------------
 /** queue the hits of occurrence (track, absStep) at (pattern, step) that belong to
  * one part (N3): the early part has the hits before absStep * 96, the late part
  * the rest.
@@ -1933,6 +2098,8 @@ static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint
 		const seqc_place_t *pl, const seqc_part_t *part)
 {
 	seqc_draw_t *d = seqc_slot(track, absStep, pattern, step, pl->first);
+	if (!early && part == NULL && seqc_scat.land == SEQC_LAND_OFF && seqc_generatePlain(track, absStep, pattern, step, pl, d))
+		return;
 	const bool followsEarly = !early && d->timed && d->offset < 0;
 	if (followsEarly && !d->played)
 		return;
@@ -1945,13 +2112,19 @@ static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint
 		seqc_noTrig(d);
 		return;
 	}
-	const TrackGroove g = seqc_groove(pattern, track);
 	const Step *data = NULL;
 	bool plays = followsEarly;
-	if (!followsEarly && sc.main != 0 && (sc.added || seqc.host.stepOn(seqc.host.ctx, pattern, track, sc.src)))
+	const bool on = !followsEarly && sc.main != 0 && (sc.added || seqc_stepOn(pattern, track, sc.src));
+	if (!early && !followsEarly && !on && sc.add == 0)
+	{	//LICHOMAT v0.13: a 16th without a hit, which most are: nothing to read
+		seqc_noTrig(d);
+		return;
+	}
+	const TrackGroove g = seqc_groove(pattern, track);
+	if (on)
 	{
 		seqc_draw(d, &g);
-		data = seqc.host.step(seqc.host.ctx, pattern, track, sc.src);
+		data = seqc_step(pattern, track, sc.src);
 		plays = sc.added || seqc_plays(d, (uint8_t)(data->prob & STEP_PROB_MASK), pl);
 	}
 	else if (!followsEarly)
@@ -1963,12 +2136,12 @@ static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint
 		seqc_scat.score[track] = sc;
 		if (g.humTime > 0 || g.humVol > 0)
 			seqc_draw(d, &g);
-		data = seqc.host.step(seqc.host.ctx, pattern, track, sc.src);
+		data = seqc_step(pattern, track, sc.src);
 		plays = true;
 	}
 	if (!plays && !early)
 		return;
-	const StepTiming timing = seqc.host.timing(seqc.host.ctx, pattern, track, step);
+	const StepTiming timing = seqc_timing(pattern, track, step);
 	uint8_t hits = (sc.main != 0) ? seqc_hitCount(timing.flam) : 1u;
 	const bool rolled = sc.hits > hits;	//LICHOMAT v0.11: scatter's roll
 	if (rolled)
@@ -1998,7 +2171,7 @@ static void seqc_generate(uint8_t track, uint32_t absStep, uint8_t pattern, uint
 		len = d->len;
 	}
 	if (data == NULL)
-		data = seqc.host.step(seqc.host.ctx, pattern, track, sc.src);
+		data = seqc_step(pattern, track, sc.src);
 	const seqc_tick_t first = pl->base + offset;
 	uint8_t vel = seqc_humanVel(seqc_templateVel((uint8_t)(data->volume & 0x7f), vt, q), d);	//v0.7: the velocity template, then v0.2's humanize volume (V7-4)
 
@@ -2049,15 +2222,9 @@ void seqc_setRollRamp(bool on) { seqc_rollRamp.on = on; }
 /** the roll events of track t at its step boundary at tick (spec 6.6): at the swung grid
  * position of the step, with its note and p-locks; v0.2: in the track's own steps, without
  * delay or humanize; v0.3: SEQC_ROLL(span, hits), each hit with the step's swing */
-static void seqc_queueRoll(uint8_t t, uint8_t pattern, seqc_tick_t tick)
+static void seqc_rollHits(uint8_t t, uint8_t pattern, seqc_tick_t tick, uint8_t rate)
 {
-	const uint8_t rate = seqc.host.rollRate(seqc.host.ctx, t);
 	const uint32_t span = SEQC_ROLL_SPAN(rate);
-	if (rate == 0 || span == 0 || span > 16u)
-	{
-		seqc_rollRamp.steps[t] = 0;
-		return;
-	}
 	/* LICHOMAT v0.11: a held roll comes up from 45 to full over its first beat */
 	uint8_t vel = SEQC_ROLL_VELOCITY;
 	if (seqc_rollRamp.on)
@@ -2070,7 +2237,7 @@ static void seqc_queueRoll(uint8_t t, uint8_t pattern, seqc_tick_t tick)
 	const uint8_t step = (uint8_t)seqc_trk.index[t];
 	const uint32_t len = (uint32_t)seqc_trk.len[t];
 	const uint32_t from = (uint32_t)(step % span) * len;	/* this step's start in the span */
-	const Step *data = seqc.host.step(seqc.host.ctx, pattern, t, step);
+	const Step *data = seqc_step(pattern, t, step);
 	const uint32_t abs = (uint32_t)seqc_trk.abs[t];
 	const seqc_tick_t base = tick + ((abs & 1u) ? seqc_swingFor(seqc_gen.shuffle, seqc_trk.len[t]) : 0);
 	for (uint32_t j = 0; j < hits; j++)
@@ -2086,6 +2253,16 @@ static void seqc_queueRoll(uint8_t t, uint8_t pattern, seqc_tick_t tick)
 		};
 		seqc_queueStage(&ev);
 	}
+}
+/** v0.13: and first whether it has any, for every track at every 16th */
+static inline void seqc_queueRoll(uint8_t t, uint8_t pattern, seqc_tick_t tick)
+{
+	const uint8_t rate = seqc.host.rollRate(seqc.host.ctx, t);
+	const uint32_t span = SEQC_ROLL_SPAN(rate);
+	if (rate == 0 || span == 0 || span > 16u)
+		seqc_rollRamp.steps[t] = 0;
+	else
+		seqc_rollHits(t, pattern, tick, rate);
 }
 //------------------------------------------------------------------------------
 /** boundary step 4: the roll events of the tracks this master boundary steps (grid) */
@@ -2293,6 +2470,7 @@ static void seqc_clearRun(void)
 	seqc_queue.count = 0;
 	seqc_queue.chokeTracks = 0;
 	seqc_stage.count = 0;
+	seqc_ahead.wait = false;	/* v0.13 */
 	seqc_flushNoteOffs();
 	memset(seqc_gen.draw, 0, sizeof seqc_gen.draw);
 	memset(seqc_fire.fired, 0, sizeof seqc_fire.fired);
@@ -2441,9 +2619,11 @@ static void seqc_restartTracks(seqc_tick_t tick)
 }
 //------------------------------------------------------------------------------
 /** boundary steps 1 and 2: advance the counters, and call patternEnd() if the master
- * track wraps on the master grid. Returns false if the song ended there. */
-static bool seqc_advanceCounters(seqc_tick_t tick)
+ * track wraps on the master grid. Returns false if the song ended there. v0.13: *longest: the pattern's
+ * longest track if it is the same as before the boundary, else SEQC_NUM_TRACKS */
+static bool seqc_advanceCounters(seqc_tick_t tick, uint8_t *longest)
 {
+	*longest = SEQC_NUM_TRACKS;
 	seqc_trk.first = 0;
 	if (seqc_trk.seeked)
 	{
@@ -2474,7 +2654,10 @@ static bool seqc_advanceCounters(seqc_tick_t tick)
 	if (seqc_trk.restartAt <= tick)
 		seqc_trk.restartAt = SEQC_NO_TICK;	/* the predicted restart is due: over, whatever patternEnd() says */
 	if (!wrap)
+	{
+		*longest = master;
 		return true;
+	}
 	switch (seqc.host.patternEnd(seqc.host.ctx))
 	{
 	case SEQC_PAT_CHANGED:
@@ -2507,17 +2690,53 @@ static void seqc_readTempos(uint8_t pattern, uint8_t grid, seqc_tick_t tick)
 	}
 }
 //------------------------------------------------------------------------------
+/** v0.13: whether the early parts that a master boundary generates may come after its other events:
+ * all of them lie after its tick. That fails only where the next boundary may begin a pattern: a
+ * first step longer than 96 ticks reaches back to this one, and steps on a grid of their own that will
+ * not begin have hits to take back */
+static bool seqc_canWait(uint8_t pattern)
+{
+	const uint8_t m = seqc_trk.master;
+	if (seqc_nextIndex(seqc_trk.bar[m], seqc_trackLength(pattern, m)) != 0)
+		return true;
+	uint8_t next = pattern;
+	if (seqc_trk.own != 0)
+		return false;
+	if (!seqc.host.peekNextPattern(seqc.host.ctx, &next))
+		return true;
+	for (uint8_t t = 0; t < SEQC_NUM_TRACKS; t++)
+	{
+		const TrackGroove g = seqc_groove(next, t);
+		if (seqc_stepTicks(&g) > SEQC_TICKS_PER_STEP)
+			return false;
+	}
+	return true;
+}
+//------------------------------------------------------------------------------
+/** v0.13: the early parts that the last master boundary left (seqc_setSpread()) */
+static void seqc_catchUp(void)
+{
+	if (!seqc_ahead.wait)
+		return;
+	seqc_ahead.wait = false;
+	seqc_gen.bpm = seqc_ahead.bpm;
+	seqc_generateEarly(seqc_ahead.pattern, seqc_ahead.grid, seqc_ahead.tick);
+	seqc_queueMerge();
+}
+//------------------------------------------------------------------------------
 /** the master step boundary at tick (seq_core.h, "Processing order") */
 static void seqc_boundary(seqc_tick_t tick)
 {
-	seqc.pos = (double)tick;
-	if (!seqc_advanceCounters(tick))
+	seqc.pos = seqc_t2d(tick);
+	uint8_t longest;
+	if (!seqc_advanceCounters(tick, &longest))
 		return;
+	seqc_gen.bpm = seqc_tempoNow();
 	const uint32_t n = (uint32_t)seqc.absStep;
 	const uint8_t pattern = seqc.host.activePattern(seqc.host.ctx);
 	const uint8_t grid = (uint8_t)(~seqc_trk.own & SEQC_ALL_TRACKS);	/* the tracks this boundary steps */
 
-	seqc_trk.master = seqc_longestTrack(pattern);
+	seqc_trk.master = longest < SEQC_NUM_TRACKS ? longest : seqc_longestTrack(pattern);
 	seqc_gen.shuffle = seqc.host.shuffle(seqc.host.ctx);
 	seqc_gen.swing = seqc_swingTicks(seqc_gen.shuffle);
 	seqc_scatBoundary(n, pattern);
@@ -2525,14 +2744,32 @@ static void seqc_boundary(seqc_tick_t tick)
 	seqc_readTempos(pattern, grid, tick);
 	seqc_queueRolls(pattern, grid, tick);
 	seqc_generateLate(pattern, grid, tick);
-	seqc_generateEarly(pattern, grid, tick);
+	if (seqc_ahead.spread != 0 && seqc_canWait(pattern))
+	{	//LICHOMAT v0.13: the next 16th's early parts in a call to come (seqc_setSpread())
+		seqc_ahead.wait = true;
+		seqc_ahead.pattern = pattern;
+		seqc_ahead.grid = grid;
+		seqc_ahead.tick = tick;
+		/* the next step's first hit is at least an eighth of the step after this one (seqc_offset()):
+		 * the steps of a faster track that leaves the master grid here are the short ones */
+		uint32_t first = SEQC_TICKS_PER_STEP / 8u;
+		for (uint8_t left = (uint8_t)(grid & seqc_trk.own), t = 0; left != 0; left >>= 1, t++)
+			if ((left & 1u) && seqc_trk.len[t] / 8u < first)
+				first = seqc_trk.len[t] / 8u;
+		seqc_ahead.first = tick + first;
+		seqc_ahead.at = seqc.itemTime + seqc_ahead.spread;
+		seqc_ahead.bpm = seqc_gen.bpm;
+	}
+	else
+		seqc_generateEarly(pattern, grid, tick);
 	seqc_queueMerge();			/* the boundary's events join the queue together */
 }
 //------------------------------------------------------------------------------
 /** v0.2: the boundary of track t on its own grid at tick: its next step begins */
 static void seqc_trackBoundary(uint8_t t, seqc_tick_t tick)
 {
-	seqc.pos = (double)tick;
+	seqc.pos = seqc_t2d(tick);
+	seqc_gen.bpm = seqc_tempoNow();
 	const uint8_t pattern = seqc.host.activePattern(seqc.host.ctx);
 	const int8_t index = seqc_nextIndex(seqc_trk.index[t], seqc_trackLength(pattern, t));
 	const bool first = seqc_trk.index[t] < 0;
@@ -3262,45 +3499,44 @@ static void seqc_tempoClock(seqc_time_t stamp)
 //------------------------------------------------------------------------------
 // Processing
 //------------------------------------------------------------------------------
-/** keep the earlier of two candidates; at equal ticks the lower item */
-static void seqc_consider(seqc_item_t item, seqc_tick_t tick, uint8_t track,
-		seqc_item_t *best, seqc_tick_t *bestTick, uint8_t *bestTrack)
-{
-	if (tick < *bestTick || (tick == *bestTick && item < *best))
-	{
-		*best = item;
-		*bestTick = tick;
-		*bestTrack = track;
-	}
-}
-//------------------------------------------------------------------------------
 /** the next item of the timeline: its kind, tick and track (note-offs) */
 static seqc_item_t seqc_nextItem(seqc_tick_t *tick, uint8_t *track)
 {
-	seqc_item_t best = SEQC_ITEM_NONE;
-	*tick = SEQC_NO_TICK;
+	/* v0.13: every kind's tick, then the earliest, at equal ticks the lower item; the tracks' in one
+	 * loop where a track asks for it. Small: at a 16th this runs from a cache that has lost it */
+	seqc_tick_t at[SEQC_ITEM_MIDI_CLOCK + 1];
+	for (uint32_t i = SEQC_ITEM_NONE; i <= SEQC_ITEM_MIDI_CLOCK; i++)
+		at[i] = SEQC_NO_TICK;
 	*track = 0;
 	if (seqc.mode == SEQC_SYNC_INTERNAL)
 	{
-		seqc_consider(SEQC_ITEM_TEMPO_STEP, seqc_out.nextTempoStep, 0, &best, tick, track);
-		seqc_consider(SEQC_ITEM_MIDI_CLOCK, seqc_out.nextMidiClock, 0, &best, tick, track);
+		at[SEQC_ITEM_TEMPO_STEP] = seqc_out.nextTempoStep;
+		at[SEQC_ITEM_MIDI_CLOCK] = seqc_out.nextMidiClock;
 	}
 	if (seqc.state == SEQC_RUNNING && !seqc.startPending)
 	{
-		seqc_consider(SEQC_ITEM_BOUNDARY, (seqc_tick_t)seqc_nextBoundaryStep() * SEQC_TICKS_PER_STEP, 0,
-				&best, tick, track);
-		for (uint8_t t = 0; t < SEQC_NUM_TRACKS; t++)
-			if (seqc_trk.own & SEQC_BIT(t))
-				seqc_consider(SEQC_ITEM_TRACK, seqc_trk.next[t], t, &best, tick, track);	/* v0.2 */
-		for (uint8_t t = 0; t < SEQC_NUM_TRACKS; t++)
-			if (seqc_fire.offPending[t])
-				seqc_consider(SEQC_ITEM_NOTE_OFF, seqc_fire.offTick[t], t, &best, tick, track);
+		at[SEQC_ITEM_BOUNDARY] = (seqc_tick_t)seqc_nextBoundaryStep() * SEQC_TICKS_PER_STEP;
+		for (uint8_t t = 0, w = seqc_trk.own; w != 0; t++, w >>= 1)
+			if ((w & 1u) && seqc_trk.next[t] < at[SEQC_ITEM_TRACK])
+			{
+				at[SEQC_ITEM_TRACK] = seqc_trk.next[t];	/* v0.2 */
+				*track = t;
+			}
+		if (seqc_fire.off != 0)
+			at[SEQC_ITEM_NOTE_OFF] = seqc_fire.offAt;
 		const seqc_event_t *ev = seqc_queueFront();
 		if (ev != NULL)
-			seqc_consider(SEQC_ITEM_EVENT, ev->tick, 0, &best, tick, track);
-		seqc_consider(SEQC_ITEM_PULSE, seqc_out.nextPulse, 0, &best, tick, track);
+			at[SEQC_ITEM_EVENT] = ev->tick;
+		at[SEQC_ITEM_PULSE] = seqc_out.nextPulse;
 	}
-	return best;
+	uint32_t best = SEQC_ITEM_NONE;
+	for (uint32_t i = SEQC_ITEM_NONE + 1; i <= SEQC_ITEM_MIDI_CLOCK; i++)
+		if (at[i] < at[best])
+			best = i;
+	*tick = at[best];
+	if (best == SEQC_ITEM_NOTE_OFF)
+		*track = seqc_fire.offTrack;
+	return (seqc_item_t)best;
 }
 //------------------------------------------------------------------------------
 /** The last tick that counts as due at target, the timeline at the call.
@@ -3330,8 +3566,8 @@ static seqc_time_t seqc_dueTime(seqc_timing_t how, seqc_tick_t tick, seqc_time_t
 		t = seqc_internalTime(tick);
 	else if (how == SEQC_TIMING_SLAVE)
 	{
-		const double cycles = ((double)tick - seqc_sl.lastClockPos) * seqc_sl.cyclesPerTick;
-		t = seqc_sl.lastClockTime + (cycles > 0.0 ? (seqc_time_t)cycles : 0u);
+		const double cycles = (seqc_t2d(tick) - seqc_sl.lastClockPos) * seqc_sl.cyclesPerTick;
+		t = seqc_sl.lastClockTime + (cycles > 0.0 ? seqc_d2u(cycles) : 0u);
 	}
 	return t < limit ? t : limit;
 }
@@ -3340,19 +3576,29 @@ static seqc_time_t seqc_dueTime(seqc_timing_t how, seqc_tick_t tick, seqc_time_t
  * item's due time for seqc_itemTime(), as how says, at most limit */
 static void seqc_runTo(double target, seqc_timing_t how, seqc_time_t limit)
 {
+	const seqc_tick_t last = seqc_floor(seqc_dueLimit(target));	/* v0.13: a whole tick is due up to it */
+	seqc_tick_t timed = SEQC_NO_TICK;	/* v0.13: the items of a 16th share a tick and its time */
 	for (;;)
 	{
 		seqc_tick_t tick;
 		uint8_t track;
 		const seqc_item_t item = seqc_nextItem(&tick, &track);
-		if (item == SEQC_ITEM_NONE || (double)tick > seqc_dueLimit(target))
+		const bool due = item != SEQC_ITEM_NONE && tick <= last;
+		if (seqc_ahead.wait && (last >= seqc_ahead.first || (due && (tick > seqc_ahead.tick || item == SEQC_ITEM_TRACK))))
+		{	/* v0.13: the early parts that wait come first: they may have an event that is due, or one before this item */
+			seqc_catchUp();
+			continue;
+		}
+		if (!due)
 			break;
-		seqc.itemTime = seqc_dueTime(how, tick, limit);
+		if (tick != timed)
+			seqc.itemTime = seqc_dueTime(how, tick, limit);
+		timed = tick;
 		switch (item)
 		{
 		case SEQC_ITEM_TEMPO_STEP:
 			if (seqc.state == SEQC_RUNNING)
-				seqc.pos = (double)tick;
+				seqc.pos = seqc_t2d(tick);
 			seqc_out.nextTempoStep += SEQC_TICKS_PER_STEP;
 			seqc.host.tempoStep(seqc.host.ctx);
 			break;
@@ -3362,21 +3608,30 @@ static void seqc_runTo(double target, seqc_timing_t how, seqc_time_t limit)
 		case SEQC_ITEM_TRACK:
 			seqc_trackBoundary(track, tick);
 			break;
+		/* v0.13: the note-offs and the hits of one tick in a row: at that tick nothing of a lower
+		 * order is left, and none of them adds to it */
 		case SEQC_ITEM_NOTE_OFF:
-			seqc_noteOffDue(track);
+			do
+				seqc_noteOffDue(seqc_fire.offTrack);
+			while (seqc_fire.offAt == tick);
 			break;
 		case SEQC_ITEM_EVENT:
-			seqc_fireNext();
+		{
+			const seqc_event_t *ev;
+			do
+				seqc_fireNext();
+			while ((ev = seqc_queueFront()) != NULL && ev->tick == tick);
 			break;
+		}
 		case SEQC_ITEM_PULSE:
-			seqc.pos = (double)tick;
+			seqc.pos = seqc_t2d(tick);
 			seqc_out.nextPulse += SEQC_TICKS_PER_PULSE;
 			seqc.host.clockOutPulse(seqc.host.ctx,
 					(uint8_t)((tick % SEQC_TICKS_PER_STEP) / SEQC_TICKS_PER_PULSE));
 			break;
 		case SEQC_ITEM_MIDI_CLOCK:
 			if (seqc.state == SEQC_RUNNING)
-				seqc.pos = (double)tick;
+				seqc.pos = seqc_t2d(tick);
 			seqc_out.nextMidiClock += SEQC_TICKS_PER_MIDI_CLOCK;
 			seqc.host.midiClockOut(seqc.host.ctx);
 			break;
@@ -3443,6 +3698,8 @@ static void seqc_advance(seqc_time_t t)
 		seqc_runInternal();
 	else
 		seqc_runSlave();
+	if (seqc_ahead.wait && seqc.now >= seqc_ahead.at)
+		seqc_catchUp();
 }
 //------------------------------------------------------------------------------
 /** slave modes: the time at which the next item falls due, capped at the clamp
@@ -3453,12 +3710,12 @@ static seqc_time_t seqc_slaveDue(seqc_item_t item, seqc_tick_t tick)
 		return SEQC_NEVER;
 	seqc_time_t due = seqc_sl.lastClockTime + seqc_dropoutCycles();
 	double until = seqc_sl.lastClockPos + seqc_ticksPerClock();
-	if (item != SEQC_ITEM_NONE && (double)tick < until)
-		until = (double)tick;
+	if (item != SEQC_ITEM_NONE && seqc_t2d(tick) < until)
+		until = seqc_t2d(tick);
 	if (until > seqc.pos)
 	{
 		const double cycles = (until - seqc_sl.lastClockPos) * seqc_sl.cyclesPerTick;
-		const seqc_time_t t = seqc_sl.lastClockTime + (cycles > 0.0 ? (seqc_time_t)cycles : 0u);
+		const seqc_time_t t = seqc_sl.lastClockTime + (cycles > 0.0 ? seqc_d2u(cycles) : 0u);
 		if (t < due)
 			due = t;
 	}
@@ -3476,13 +3733,20 @@ static void seqc_schedule(void)
 	}
 	seqc_tick_t tick;
 	uint8_t track;
-	const seqc_item_t item = seqc_nextItem(&tick, &track);
+	seqc_item_t item = seqc_nextItem(&tick, &track);
+	if (seqc_ahead.wait && (item == SEQC_ITEM_NONE || tick > seqc_ahead.first))
+	{	/* v0.13: the early parts that wait may have an event there */
+		item = SEQC_ITEM_EVENT;
+		tick = seqc_ahead.first;
+	}
 	if (seqc.mode != SEQC_SYNC_INTERNAL)
 		seqc.nextDue = seqc_slaveDue(item, tick);
 	else if (item == SEQC_ITEM_NONE)
 		seqc.nextDue = SEQC_NEVER;
 	else
 		seqc.nextDue = seqc_internalTime(tick);
+	if (seqc_ahead.wait && seqc_ahead.at < seqc.nextDue)
+		seqc.nextDue = seqc_ahead.at;		/* v0.13 */
 }
 
 //------------------------------------------------------------------------------
@@ -3548,6 +3812,16 @@ static bool seqc_enter(void)
 	return true;
 }
 //------------------------------------------------------------------------------
+/** v0.13: the same for a call that is not about time passing: the early parts that wait are generated
+ * before it changes anything (seqc_setSpread()) */
+static bool seqc_enterNow(void)
+{
+	if (!seqc_enter())
+		return false;
+	seqc_catchUp();
+	return true;
+}
+//------------------------------------------------------------------------------
 /** end of such a call: the choked events leave the queue (seqc_queueChoke()) */
 static void seqc_leave(void)
 {
@@ -3574,6 +3848,9 @@ void seqc_init(const seqc_host_t *host, uint32_t cyclesPerSecond)
 	memset(&seqc_sl, 0, sizeof seqc_sl);
 	memset(&seqc_scat, 0, sizeof seqc_scat);	/* v0.11 */
 	memset(&seqc_rollRamp, 0, sizeof seqc_rollRamp);
+	memset(&seqc_ahead, 0, sizeof seqc_ahead);	/* v0.13 */
+	memset(&seqc_view, 0, sizeof seqc_view);
+	seqc_fire.offAt = SEQC_NO_TICK;
 
 	seqc.host = *host;
 	seqc.cyclesPerSecond = cyclesPerSecond != 0 ? cyclesPerSecond : SEQC_CPU_HZ;
@@ -3589,9 +3866,17 @@ void seqc_init(const seqc_host_t *host, uint32_t cyclesPerSecond)
 	seqc_setSlaveBpm(seqc.masterBpm);
 }
 //------------------------------------------------------------------------------
+void seqc_setSpread(uint32_t cycles)
+{
+	if (!seqc_enterNow())
+		return;
+	seqc_ahead.spread = cycles;
+	seqc_leave();
+}
+//------------------------------------------------------------------------------
 void seqc_setSyncMode(seqc_sync_t mode)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	if (mode != seqc.mode && (mode == SEQC_SYNC_INTERNAL || mode == SEQC_SYNC_ANALOG || mode == SEQC_SYNC_MIDI))
 	{
@@ -3647,7 +3932,7 @@ void seqc_setSyncMode(seqc_sync_t mode)
 //------------------------------------------------------------------------------
 void seqc_setTempo(float bpm)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	double b = bpm;
 	if (b < SEQC_MASTER_BPM_MIN)
@@ -3672,7 +3957,7 @@ void seqc_setTempo(float bpm)
 //------------------------------------------------------------------------------
 void seqc_setAnalogPpq(uint8_t ppq)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	if (seqc.mode == SEQC_SYNC_ANALOG)
 		seqc.pos = seqc_positionAt(seqc.now);	/* the clamp may shrink: keep the position reached */
@@ -3691,7 +3976,7 @@ void seqc_setAnalogPpq(uint8_t ppq)
 //------------------------------------------------------------------------------
 void seqc_start(void)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	if (seqc.state == SEQC_STOPPED)
 		seqc_localStart();
@@ -3700,7 +3985,7 @@ void seqc_start(void)
 //------------------------------------------------------------------------------
 void seqc_stop(void)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	if (seqc.state != SEQC_STOPPED)
 	{
@@ -3712,7 +3997,7 @@ void seqc_stop(void)
 //------------------------------------------------------------------------------
 void seqc_rewind(void)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	if (seqc.state != SEQC_RUNNING)
 		seqc_rewindTransport();
@@ -3730,6 +4015,8 @@ void seqc_syncEvent(seqc_sync_ev_t ev, seqc_time_t stamp)
 		seqc_sl.joinable = false;	/* and the last one takes no more clocks */
 	}
 	seqc_advance(stamp);
+	if (ev != SEQC_EV_CLOCK && ev != SEQC_EV_PULSE)
+		seqc_catchUp();		/* v0.13: before a change of the transport */
 
 	const bool midi = seqc.mode == SEQC_SYNC_MIDI;
 	const bool analog = seqc.mode == SEQC_SYNC_ANALOG;
@@ -3783,7 +4070,7 @@ void seqc_syncEvent(seqc_sync_ev_t ev, seqc_time_t stamp)
 //------------------------------------------------------------------------------
 void seqc_songPosition(uint16_t sixteenths)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	if (seqc.mode == SEQC_SYNC_INTERNAL || seqc.state == SEQC_RUNNING)
 		seqc.stats.syncIgnored++;
@@ -3792,15 +4079,20 @@ void seqc_songPosition(uint16_t sixteenths)
 	seqc_leave();
 }
 //------------------------------------------------------------------------------
+bool seqc_idle(seqc_time_t now)
+{
+	if (now >= seqc.nextDue)
+		return false;
+	/* N10: nothing is due; the time is kept for the queries */
+	if (now > seqc.now)
+		seqc.now = now;
+	return true;
+}
+//------------------------------------------------------------------------------
 void seqc_process(seqc_time_t now)
 {
-	if (now < seqc.nextDue)
-	{
-		/* N10: nothing is due; the time is kept for the queries */
-		if (now > seqc.now)
-			seqc.now = now;
+	if (seqc_idle(now))
 		return;
-	}
 	if (!seqc_enter())
 		return;
 	if (seqc_sl.transferOpen)
@@ -3813,6 +4105,7 @@ void seqc_skipOnce(uint8_t track, uint8_t step)
 {
 	if (seqc.state == SEQC_STOPPED || track >= SEQC_NUM_TRACKS || step >= SEQC_NUM_STEPS)
 		return;
+	seqc_catchUp();			/* v0.13: the hits to take back may still wait */
 	const uint8_t pattern = seqc.host.activePattern(seqc.host.ctx);
 	/* the track's next occurrence: on the master grid the next master boundary's (also
 	 * after a song position), on its own grid its own next (v0.2) */
@@ -3829,7 +4122,7 @@ void seqc_skipOnce(uint8_t track, uint8_t step)
 //------------------------------------------------------------------------------
 void seqc_setFill(bool on)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	seqc_gen.fill = on;
 	seqc_leave();
@@ -3837,7 +4130,7 @@ void seqc_setFill(bool on)
 //------------------------------------------------------------------------------
 void seqc_setScatter(const uint8_t amount[SEQC_SCAT_KNOBS])
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	for (uint8_t i = 0; i < SEQC_SCAT_KNOBS; i++)
 		seqc_scat.amount[i] = (amount[i] > 127u) ? 127u : amount[i];
@@ -3846,7 +4139,7 @@ void seqc_setScatter(const uint8_t amount[SEQC_SCAT_KNOBS])
 //------------------------------------------------------------------------------
 void seqc_landHold(void)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	const uint32_t next = (uint32_t)(seqc.absStep + 1);
 	seqc_scat.from = next + ((4u - (next + seqc_scat.phase) % 4u) % 4u);
@@ -3857,7 +4150,7 @@ void seqc_landHold(void)
 //------------------------------------------------------------------------------
 void seqc_landAt(uint32_t absStep, uint8_t hole)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	if (seqc_scat.land != SEQC_LAND_HELD)
 		seqc_scat.tight = 0;
@@ -3887,7 +4180,7 @@ uint32_t seqc_nextLine(uint8_t unit, uint8_t least)
 //------------------------------------------------------------------------------
 void seqc_landOff(void)
 {
-	if (!seqc_enter())
+	if (!seqc_enterNow())
 		return;
 	seqc_scat.land = SEQC_LAND_OFF;
 	seqc_leave();
@@ -4008,6 +4301,7 @@ bool seqc_recordPlace(uint8_t track, seqc_time_t t, seqc_recPlace_t *out)
 			: seqc_trk.next[track] - (seqc_tick_t)len;
 	const uint32_t abs = (uint32_t)seqc_trk.abs[track];
 	const TrackGroove g = seqc_groove(pattern, track);
+	seqc_gen.bpm = seqc_tempoNow();
 	const double x = seqc_recordPos(t);
 	const double r0 = (double)seqc_recordRef(track, pattern, c, abs, seqc_trk.loop[track], base, len, &g);
 	const double r1 = (double)seqc_recordRef(track, pattern, n, abs + 1u, seqc_nextLoop(track, n),

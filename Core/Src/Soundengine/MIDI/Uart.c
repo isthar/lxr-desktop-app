@@ -104,15 +104,22 @@ void uart_processMidi(uint8_t maxBytes)
 	}
 }
 
+//-----------------------------------------------------------------------------
+uint8_t uart_midiWaiting(void)
+{
+	return fifo_midiRx.read != fifo_midiRx.write;
+}
+//-----------------------------------------------------------------------------
 void uart_sendMidi(MidiMsg msg)
 {
-	uart_sendMidiByte(msg.status);
+	//LICHOMAT v0.13: the interrupt enabled once for the message's bytes: the register is on a slow bus
+	fifo_bufferIn(&fifo_midiTx, msg.status);
 	if(msg.bits.length) {
-		uart_sendMidiByte(msg.data1);
+		fifo_bufferIn(&fifo_midiTx, msg.data1);
 		if(msg.bits.length > 1)
-			uart_sendMidiByte(msg.data2);
+			fifo_bufferIn(&fifo_midiTx, msg.data2);
 	}
-
+	__HAL_UART_ENABLE_IT(&huart3, UART_IT_TXE);
 }
 //-----------------------------------------------------------------------------
 void uart_sendMidiByte(uint8_t data)

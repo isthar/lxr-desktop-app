@@ -25,6 +25,8 @@ void uart_sendMidi(MidiMsg msg);
 void uart_sendMidiByte(uint8_t data);
 //send up to maxBytes received bytes from the Rx buffer to the midi parser; only seq_tick() calls it
 void uart_processMidi(uint8_t maxBytes);
+//LICHOMAT v0.13: 1 if uart_processMidi() would find a byte
+uint8_t uart_midiWaiting(void);
 
 void initFrontpanelUart();
 //check if there is data in the front panel Rx buffer and send it to the front panel parser

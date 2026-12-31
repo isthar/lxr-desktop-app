@@ -55,6 +55,13 @@ void seqp_jackIn(seqc_sync_ev_t ev, uint32_t stamp)
 	seqq_push(&seqp_queues[SEQP_SRC_JACK], (uint8_t)ev, 0, stamp);
 }
 //------------------------------------------------------------------------------
+bool seqp_syncWaiting(void)
+{
+	return seqp_queues[SEQP_SRC_DIN].read != seqp_queues[SEQP_SRC_DIN].write
+			|| seqp_queues[SEQP_SRC_USB].read != seqp_queues[SEQP_SRC_USB].write
+			|| seqp_queues[SEQP_SRC_JACK].read != seqp_queues[SEQP_SRC_JACK].write;
+}
+//------------------------------------------------------------------------------
 bool seqp_syncPop(seqc_time_t now, seqp_src_t *source, seqq_entry_t *entry, seqc_time_t *stamp)
 {
 	unsigned src;

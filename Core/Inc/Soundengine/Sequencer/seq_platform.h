@@ -73,6 +73,9 @@ void seqp_usbMessageIn(uint8_t cin, uint8_t status, uint8_t data1, uint8_t data2
  * (SEQC_EV_RESET_ON, SEQC_EV_RESET_OFF) */
 void seqp_jackIn(seqc_sync_ev_t ev, uint32_t stamp);
 //------------------------------------------------------------------------------
+/** v0.13: true if a queue holds an entry. seq_tick() context only */
+bool seqp_syncWaiting(void);
+//------------------------------------------------------------------------------
 /** The queued entry with the earliest stamp of all sources, removed from its queue;
  * see seqq_popEarliest(). *stamp is the entry's stamp as 64-bit time, never later
  * than now. false if no entry is queued. seq_tick() context only. */

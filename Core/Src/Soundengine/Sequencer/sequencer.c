@@ -467,6 +467,10 @@ static void seq_parseAutomationNodes(uint8_t track, const Step* stepData)
 void seq_applyPlocks(uint8_t track, uint8_t p1Nr, uint8_t p1Val, uint8_t p2Nr, uint8_t p2Val)
 {
 	if(track >= NUM_TRACKS) return;
+	//LICHOMAT v0.13: no p-lock, and none to take back
+	if((p1Nr == NO_AUTOMATION) && (p2Nr == NO_AUTOMATION) && (seq_automationNodes[track][0].destination == NO_AUTOMATION)
+			&& (seq_automationNodes[track][1].destination == NO_AUTOMATION))
+		return;
 	const Step plocks = { .param1Nr = p1Nr, .param1Val = p1Val, .param2Nr = p2Nr, .param2Val = p2Val };
 	seq_parseAutomationNodes(track, &plocks);
 }
@@ -2406,6 +2410,22 @@ static TrackTemplate seq_cbVtmpl(void *ctx, uint8_t pattern, uint8_t track)
 	return seq_patternSet.vtpl[pattern][track];
 }
 //------------------------------------------------------------------------------
+/** LICHOMAT v0.13: the pattern data that the callbacks above read, in place (seqc_view_t) */
+static void seq_cbPatternView(void *ctx, uint8_t pattern, seqc_view_t *view)
+{
+	(void)ctx;
+	for(uint32_t bar = 0; bar < NUM_BARS; bar++)
+		view->on[bar] = seq_patternSet.seq_mainSteps[bar][pattern];
+	view->step = seq_patternSet.seq_subStepPattern[pattern][0];
+	view->timing = seq_patternSet.seq_stepTiming[pattern][0];
+	view->length = seq_patternSet.length[pattern];
+	view->groove = seq_patternSet.groove[pattern];
+	view->fine = seq_patternSet.seq_stepFine[pattern][0];
+	view->tmpl = seq_patternSet.tmpl[pattern];
+	view->vtmpl = seq_patternSet.vtpl[pattern];
+}
+_Static_assert((NUM_BARS == 4) && (NUM_TRACKS == SEQC_NUM_TRACKS) && (NUM_STEPS == SEQC_NUM_STEPS), "seqc_view_t lies over seq_patternSet");
+//------------------------------------------------------------------------------
 static const seqc_host_t seq_host =
 {
 	.ctx = NULL,
@@ -2436,7 +2456,14 @@ static const seqc_host_t seq_host =
 	.vtmpl = seq_cbVtmpl,	//LICHOMAT v0.7
 	.userTemplates = seq_userTemplates,
 	.silent = seq_cbSilent,	//LICHOMAT v0.12
+	.patternView = seq_cbPatternView,	//LICHOMAT v0.13
 };
+//------------------------------------------------------------------------------
+/** LICHOMAT v0.13: a master boundary leaves the early hits of the next 16th for two and a half audio
+ * blocks later (seqc_setSpread()): the block that starts the voices of a 16th is the one that needs
+ * the most time. A track at another tempo may have hits due before that: the core then makes all of
+ * them when the first is (seqc_ahead) */
+#define SEQ_SPREAD_CYCLES	((uint32_t)((uint64_t)SEQC_CPU_HZ * 160u / 44140u))
 //------------------------------------------------------------------------------
 static void seq_initCore(void)
 {
@@ -2448,6 +2475,7 @@ static void seq_initCore(void)
 	seqp_init();
 	seqc_init(&seq_host, SEQC_CPU_HZ);
 	seqc_setRollRamp(true);	//LICHOMAT v0.11: a held roll comes up over a beat
+	seqc_setSpread(SEQ_SPREAD_CYCLES);	//LICHOMAT v0.13
 	seq_coreReady = 1;
 }
 //------------------------------------------------------------------------------
@@ -2617,13 +2645,18 @@ static void seq_parseMidiInput(void)
 /** call periodically to check if the next step has to be processed (spec 4.3, N7).
  * Called from soundengine_process() with the TIM2 interrupt disabled, and from the
  * TIM2 interrupt; the two never overlap. Most calls find nothing to do: they read
- * the post flag and the queue indices, the core returns at once (N10), and the
- * copies are refreshed only where something changed. */
+ * the post flag, the queue indices and the core's next due time (N10), and end there.
+ * LICHOMAT v0.13: before the queues are drained, the copies refreshed and the MIDI input
+ * parsed for nothing, some ten times in every block. What comes in just after its place
+ * was read waits for the next call, as it did when it came after the drain's read */
 void seq_tick()
 {
 	//a kit autoload inside a core callback runs soundengine_process() and so seq_tick()
 	//again: the nested call must not touch the mailbox, the queues or the core
 	if(seq_inTick || !seq_coreReady)
+		return;
+	if(!seq_mailboxPosted && !seq_voiceOffPending && !seqp_syncWaiting() && !uart_midiWaiting() && !usb_midiWaiting()
+			&& seqc_idle(seqp_now()))
 		return;
 	seq_inTick = 1;
 

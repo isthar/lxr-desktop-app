@@ -101,6 +101,7 @@ static seqc_time_t hostNow = 1;		/* seqp_now(), in cycles */
 
 void seqp_init(void) {}
 seqc_time_t seqp_now(void) { return hostNow; }
+bool seqp_syncWaiting(void) { return true; }	/* so that every seq_tick() here does all of its work */
 bool seqp_syncPop(seqc_time_t now, seqp_src_t *source, seqq_entry_t *entry, seqc_time_t *stamp)
 {
 	(void)now; (void)source; (void)entry; (void)stamp;
@@ -181,6 +182,8 @@ void uart_sendMidi(MidiMsg msg)
 	midiOns++;
 }
 uint8_t usb_getMidi(MidiMsg *msg) { (void)msg; return 0; }
+uint8_t usb_midiWaiting(void) { return 1; }
+uint8_t uart_midiWaiting(void) { return 1; }
 void usb_sendMidi(MidiMsg msg) { (void)msg; }
 static int slideCalls;			/* Drum_setSlide() (LICHOMAT v0.3, plan P4) */
 static uint8_t slideVoice[64], slideOn[64];

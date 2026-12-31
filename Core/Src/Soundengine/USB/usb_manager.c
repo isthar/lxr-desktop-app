@@ -171,6 +171,10 @@ uint32_t usb_midiTxDropped(void)
 //------------------------------------------------------------------------------
 void usb_sendMidi(MidiMsg msg)
 {
+	//LICHOMAT v0.13: without a host and with nothing left from one there is nothing to queue, start or
+	//drop: the notes of a full 16th are fourteen of these calls
+	if(!usb_hostReady() && usb_txRing.read == usb_txRing.write)
+		return;
 	const usbtx_packet_t packet = usbtx_packet(msg.status, msg.data1, msg.data2);
 
 	const uint32_t primask = usb_txLock();
@@ -178,6 +182,11 @@ void usb_sendMidi(MidiMsg msg)
 		usbtx_push(&usb_txRing, packet);	//a full ring drops the packet and counts it
 	usb_startTransfer();
 	usb_txUnlock(primask);
+}
+//-------------------------------------------------------------------------------
+uint8_t usb_midiWaiting(void)
+{
+	return usb_MidiMessagesRead != usb_MidiMessagesWrite;
 }
 //-------------------------------------------------------------------------------
 //LICHOMAT (E2.8): USBD_CDC_DataOut() fills this queue in OTG_FS (priority 3), which can
