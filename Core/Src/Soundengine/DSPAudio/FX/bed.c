@@ -149,15 +149,15 @@ static const Kind bed_kinds[BED_KINDS] =
 	/* noise that swells up into the next line of eight bars and breaks there */
 	[BED_WASH] = { .hz = { 700.f, 1400.f }, .octaves = 1.f, .pipe = 1, .lives = 2, .at = { .78f, .86f },
 		.rise = { 1.1f, 1.9f }, .hold = { .1f, .4f }, .fall = { 2.5f, 4.5f },
-		.ring = .005f, .soft = 7000.f, .top = 1.5f, .hoarse = .1f, .air = 1.f, .wander = 1.5f, .level = 18.6f, .more = -14.f },
+		.ring = .005f, .soft = 7000.f, .top = 1.5f, .hoarse = .1f, .air = 1.f, .wander = 1.5f, .level = 17.1f, .more = -12.5f },
 	/* a tone far away: it stands still and has no beginning */
 	[BED_CALL] = { .hz = { 700.f, 1400.f }, .octaves = 1.2f, .pipe = 1, .tuned = 3, .lives = 5, .at = { 0.f, .85f },
 		.rise = { .5f, .9f }, .hold = { .4f, 1.f }, .fall = { .8f, 1.6f },
-		.ring = .7f, .soft = 6000.f, .top = 1.5f, .hoarse = .15f, .air = 1.f, .wander = .01f, .level = 44.f, .more = -10.f },
+		.ring = .7f, .soft = 6000.f, .top = 1.5f, .hoarse = .15f, .air = 1.f, .wander = .01f, .level = 40.4f, .more = -8.5f },
 	/* metal that the groove's hits keep ringing */
 	[BED_STEEL] = { .hz = { 380.f, 1200.f }, .octaves = 1.f, .tuned = 2, .lives = 1, .at = { 0.f, .2f },
 		.rise = { 3.f, 5.f }, .hold = { 10.f, 14.f }, .fall = { 4.f, 7.f },
-		.ring = 5.f, .soft = 5000.f, .air = .05f, .groove = 1.f, .wander = .004f, .level = 29.f, .more = -6.f },
+		.ring = 5.f, .soft = 5000.f, .air = .05f, .groove = 1.f, .wander = .004f, .level = 26.6f, .more = -4.5f },
 };
 
 /* the pitches they take, times the kick's: root and fifth; steel's own; a dark scale's */
@@ -610,7 +610,7 @@ static const struct { float hz, floor, top, air; } shade[3] =
 {
 	{ 2000.f, -0.5f, -18.f, -31.f },
 	{ 6500.f, -0.5f, -4.3f, -15.f },
-	{ 14000.f, -4.f, 1.f, 11.f },
+	{ 14000.f, -5.5f, -0.5f, 9.5f },
 };
 
 /* a value that goes from one place between -1 and 1 to another, smoothly, now sooner and now later */
