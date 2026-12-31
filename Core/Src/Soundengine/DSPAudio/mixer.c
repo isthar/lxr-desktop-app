@@ -27,6 +27,7 @@
 #include "Soundengine/DSPAudio/FX/perfFx.h"	//LICHOMAT v0.10
 #include "Soundengine/DSPAudio/FX/djfilter.h"	//LICHOMAT v0.4: the DJ filter (plan D39)
 #include "Soundengine/DSPAudio/FX/atmo.h"	//LICHOMAT v0.4: rumble's follower (plan D40)
+#include "Soundengine/Sequencer/seq_core.h"	//LICHOMAT v0.14: seqc_state()
 #include "Soundengine/vsched.h"	//LICHOMAT v0.5: sample-accurate triggering (plan v0.5)
 #include "Soundengine/DSPAudio/voices.h"
 #include "Soundengine/DSPAudio/mixerOut.h"
@@ -578,6 +579,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	for(uint8_t v = 0; v < VOICES_COUNT; v++)
 		mixer_voice(v, sampleData, &output[pos], &output2[pos], fxBusData);
 
+	perfFx_groove(voiceArray[0].osc.freq, seqc_state() == SEQC_RUNNING);	//LICHOMAT v0.14: what the bed is tuned to
 	FxBus_process(fxBusData,  &output[pos],&output[pos+1],&output2[pos],&output2[pos+1], OUTPUT_DMA_SIZE);
 	djFilter_process(&output[pos], &output2[pos], OUTPUT_DMA_SIZE);	//LICHOMAT v0.4: the DJ filter on both stereo outputs (plan D39)
 	//LICHOMAT v0.11: after the filter, so the echo and the space ring on while the mix goes under, and the

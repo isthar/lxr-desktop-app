@@ -5,9 +5,9 @@
  * seqc_process(), and seqc_host_t.patternView() lets the core read the pattern in place. Both
  * are about when the work is done, not about what plays: random patterns, with everything that a
  * step can have, play the same events at the same times with and without the two, while the tempo,
- * the scatter knobs, landings, skip-once, the kick out by hand, the song position, the transport and
- * the sync mode change at any moment and calls come late. What the core reads without being told (the pattern, mutes, rolls, the pending
- * pattern) changes in the boundary's own callback: later, it would reach the early hits (seq_core.h).
+ * skip-once, the song position, the transport and the sync mode change at any moment and calls come
+ * late. What the core reads without being told (the pattern, mutes, rolls, the pending pattern)
+ * changes in the boundary's own callback: later, it would reach the early hits (seq_core.h).
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -108,7 +108,6 @@ static void onBoundary(fake_host_t *h, uint32_t absStep)
 	switch (rn(24))
 	{
 	case 0: h->muted[t] = !h->muted[t]; break;
-	case 1: h->silent[t] = !h->silent[t]; break;
 	case 2: h->rollRate[t] = rn(2) ? SEQC_ROLL(1u << rn(5), 1u + rn(4)) : 0; break;
 	case 3: h->pendingPattern = p; h->reload = rn(2); break;
 	case 4: h->shuffle = (uint8_t)(rn(2) ? rn(128) : 0); break;
@@ -134,7 +133,6 @@ static fake_host_t *play(uint32_t seed, uint32_t spread, bool view, bool idle)
 		h->host.patternView = patternView;
 	seqc_init(&h->host, SEQC_CPU_HZ);
 	seqc_setSpread(spread);
-	seqc_setRollRamp(rn(2));
 	h->logMask = LOGGED;
 	fake_seed(h, seed);
 	for (uint8_t p = 0; p < PATTERNS; p++)
@@ -164,17 +162,6 @@ static fake_host_t *play(uint32_t seed, uint32_t spread, bool view, bool idle)
 		case 0: case 1: seqc_setTempo(40.f + (float)rn(260)); break;
 		case 2: case 3: seqc_skipOnce((uint8_t)rn(7), (uint8_t)rn(64)); break;
 		case 4: seqc_setFill(rn(2)); break;
-		case 5: case 6: case 7:
-		{
-			uint8_t amount[SEQC_SCAT_KNOBS];
-			for (int k = 0; k < SEQC_SCAT_KNOBS; k++)
-				amount[k] = (uint8_t)(rn(2) ? rn(128) : 0);
-			seqc_setScatter(amount);
-			break;
-		}
-		case 8: seqc_landHold(); break;
-		case 9: seqc_landAt(seqc_nextLine((uint8_t)(1u << rn(5)), (uint8_t)rn(8)), (uint8_t)rn(5)); break;
-		case 10: seqc_landOff(); break;
 		case 11: if (rn(2)) { seqc_stop(); fake_process(h, now); seqc_start(); } break;
 		case 12: if (rn(3) == 0) seqc_rewind(); break;
 		case 13:
@@ -189,9 +176,6 @@ static fake_host_t *play(uint32_t seed, uint32_t spread, bool view, bool idle)
 					seqc_start();
 			}
 			break;
-		case 14: case 15: case 16: case 17: seqc_kickHold(); break;
-		case 18: case 19: case 20: case 21: seqc_kickBack(); break;
-		case 22: seqc_kickHold(); seqc_kickBack(); break;
 		case 23: seqc_songPosition((uint16_t)rn(200)); break;
 		case 24: { seqc_recPlace_t pl; (void)seqc_recordPlace((uint8_t)rn(7), now - rn(200000), &pl); } break;
 		default: break;

@@ -63,6 +63,7 @@ void Reverb_init(Reverb *r)
 	r->reverbBufferSram = REVERB_RAM;	//LICHOMAT v0.4: own buffer (plan D31)
 
 	r->earlyVolume = 1.0f;
+	r->fine = 0;
 
 
 	setOnePoleCoef(&r->lpFeedback, 0.5f);
@@ -162,7 +163,7 @@ void Reverb_init(Reverb *r)
 
 		AllpassDelay_setDelay(&r->inputAllpass[0], 142);
 		AllpassDelay_setDelay(&r->inputAllpass[1], 107);
-		AllpassDelay_setDelay(&r->inputAllpass[2], 379);
+		AllpassDelay_setDelay(&r->inputAllpass[2], REVERB_INPUT_MOST);
 		AllpassDelay_setDelay(&r->inputAllpass[3], 277);
 
 		VerbDelay_setLength(&r->delay[0], 2047);
@@ -275,7 +276,7 @@ static void Reverb_delay(VerbDelay *d, float g, float *x, uint32_t n)
 //a modulated allpass, its smoothed length for each tick in len[]. The length moves by a small part of
 //a sample per tick, so nearly always it keeps its whole part over the chunk, and then the unit is an
 //allpass of that length. The margins are wider than the rounding of the position below
-static void Reverb_allpassMod(AllpassModDelay *d, const float *len, float *x, uint32_t n)
+static void Reverb_allpassMod(AllpassModDelay *d, const float *len, float *x, uint32_t n, uint8_t fine)
 {
 	__fp16 *const buf = (__fp16 *)d->delay.ramBuffer;
 	const uint32_t w = d->delay.writePtr;
@@ -283,7 +284,18 @@ static void Reverb_allpassMod(AllpassModDelay *d, const float *len, float *x, ui
 	const uint32_t whole = (uint32_t)len[0];
 	const float a = len[0] - (float)whole, b = len[n - 1] - (float)whole;
 	d->delay.writePtr = (w + n) & VERB_MASK;
-	if((fminf(a, b) > 0.001f) && (fmaxf(a, b) < 0.999f))
+	if(fine)
+	{	//LICHOMAT v0.14: between two samples: whole ones leave a grain 29 dB under a tone that stands in the room
+		for(uint32_t i = 0; i < n; i++)
+		{
+			const uint32_t wi = w + i, k = (uint32_t)len[i];
+			const float p = (float)buf[(wi - k) & VERB_MASK], q = (float)buf[(wi - k - 1u) & VERB_MASK];
+			const float o = p + (len[i] - (float)k) * (q - p), in = x[i] + g * o;
+			buf[wi & VERB_MASK] = (__fp16)in;
+			x[i] = o - g * in;
+		}
+	}
+	else if((fminf(a, b) > 0.001f) && (fmaxf(a, b) < 0.999f))
 		verb_allpass(buf, (w - whole - 1) & VERB_MASK, w, g, x, n);
 	else if((a == 0.f) && (b == 0.f))
 		verb_allpass(buf, (w - whole) & VERB_MASK, w, g, x, n);
@@ -406,7 +418,7 @@ static void Reverb_chunk(Reverb *r, const int16_t *in, uint32_t half, float *out
 		a[0] = first;
 		r->lastOut2 = (float)ring[(d->readPtr + n - 1u) & VERB_MASK] * fb;
 	}
-	Reverb_allpassMod(&r->apModDelay[0], len0, a, n);
+	Reverb_allpassMod(&r->apModDelay[0], len0, a, n, r->fine);
 	Reverb_delay(&r->delay[0], fb, a, n);
 	Reverb_allpass(&r->apDelay[0], a, n);	//LICHOMAT v0.4: loop 1's own allpass; fw 1.7 used apDelay[1], loop 2's (plan AF1)
 	{
@@ -416,7 +428,7 @@ static void Reverb_chunk(Reverb *r, const int16_t *in, uint32_t half, float *out
 		Reverb_advance(d, n);
 	}
 	//loop 2: in2 + loop 1 -> apMod[1] -> del[2] * fb -> ap[1] -> del[3] * fb -> loop 1
-	Reverb_allpassMod(&r->apModDelay[1], len1, b, n);
+	Reverb_allpassMod(&r->apModDelay[1], len1, b, n, r->fine);
 	Reverb_delay(&r->delay[2], fb, b, n);
 	Reverb_allpass(&r->apDelay[1], b, n);
 	verb_write(Reverb_ring(&r->delay[3]), r->delay[3].writePtr, b, n);

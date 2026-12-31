@@ -19,6 +19,7 @@
 
 #include "Preset/PresetManager.h"
 #include "menu/menuPages.h"
+#include "Soundengine/DSPAudio/FX/bed.h"	// LICHOMAT v0.14: the PLAY screen; before the texts
 #include "menu/MenuText.h"
 //#include "../Hardware/timebase.h"
 //#include "../Hardware/SD/SPI_routines.h"
@@ -46,7 +47,6 @@ uint8_t saveScreenPots[4]; //hold absolute pot position for save page name editi
 
 #include "Soundengine/DSPAudio/modulationNode.h"
 #include "Soundengine/DSPAudio/FX/atmo.h"	// LICHOMAT v0.4: atmo_setParam() (plan D34)
-#include "Soundengine/Sequencer/seq_core.h"	//LICHOMAT v0.11: SEQC_SCAT_GHOST ..
 #include "Soundengine/DSPAudio/FX/perfFx.h"	// LICHOMAT v0.10: the PLAY screen
 
 // uppercase 3 letters in buf
@@ -292,17 +292,15 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_GEN_SRC, CAT_PATTERN, LONG_GEN_SRC},/*TEXT_GEN_SRC*/
 		{SHORT_GEN_SHF, CAT_PATTERN, LONG_GEN_SHF},/*TEXT_GEN_SHF*/
 		{SHORT_FX_DUB, CAT_FX, LONG_FX_DUB},/*TEXT_FX_DUB, LICHOMAT v0.10*/
-		{SHORT_SCT_GHOST, CAT_PATTERN, LONG_SCT_GHOST},/*TEXT_SCT_GHOST, LICHOMAT v0.11*/
-		{SHORT_SCT_ROLL, CAT_PATTERN, LONG_SCT_ROLL},/*TEXT_SCT_ROLL*/
-		{SHORT_FX_WARP, CAT_FX, LONG_FX_WARP},/*TEXT_FX_WARP, LICHOMAT v0.10*/
 		{SHORT_FX_VOID, CAT_FX, LONG_FX_VOID},/*TEXT_FX_VOID*/
 		{SHORT_FX_DIRT, CAT_FX, LONG_FX_DIRT},/*TEXT_FX_DIRT*/
-		{SHORT_SCT_TRI, CAT_PATTERN, LONG_SCT_TRI},/*TEXT_SCT_TRI, LICHOMAT v0.11*/
-		{SHORT_SCT_GAP, CAT_PATTERN, LONG_SCT_GAP},/*TEXT_SCT_GAP*/
+		{SHORT_BED_COLOUR, CAT_FX, LONG_BED_COLOUR},/*TEXT_BED_COLOUR, LICHOMAT v0.14*/
+		{SHORT_BED_MOVE, CAT_FX, LONG_BED_MOVE},/*TEXT_BED_MOVE*/
+		{SHORT_BED_SOUND, CAT_FX, LONG_BED_SOUND},/*TEXT_BED_SOUND*/
+		{SHORT_BED_KIND, CAT_FX, LONG_BED_KIND},/*TEXT_BED_KIND*/
 		{SHORT_RHY_CLAVE, CAT_PATTERN, LONG_RHY_CLAVE},/*TEXT_RHY_CLAVE*/
 		{SHORT_RHY_HITS, CAT_PATTERN, LONG_RHY_HITS},/*TEXT_RHY_HITS*/
 		{SHORT_RHY_SWING, CAT_PATTERN, LONG_RHY_SWING},/*TEXT_RHY_SWING*/
-		{SHORT_VOID_KIND, CAT_FX, LONG_VOID_KIND},/*TEXT_VOID_KIND, LICHOMAT v0.13*/
 
 
 };
@@ -643,16 +641,14 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_GEN_SRC*/	DTYPE_MENU | (MENU_GEN_SRC<<8),
 		/*PAR_GEN_SHF*/	DTYPE_MENU | (MENU_GEN_SHF<<8),
 		/*PAR_FX_DUB*/	DTYPE_0B127,	// LICHOMAT v0.10
-		/*PAR_SCT_GHOST*/	DTYPE_0B127,	// LICHOMAT v0.11
-		/*PAR_SCT_ROLL*/	DTYPE_0B127,
-		/*PAR_FX_WARP*/	DTYPE_0B127,	// LICHOMAT v0.10
 		/*PAR_FX_VOID*/	DTYPE_0B127,
 		/*PAR_FX_DIRT*/	DTYPE_0B127,
-		/*PAR_SCT_TRI*/	DTYPE_0B127,	// LICHOMAT v0.11
-		/*PAR_SCT_GAP*/	DTYPE_0B127,
+		/*PAR_BED_COLOUR*/	DTYPE_0B127,	// LICHOMAT v0.14
+		/*PAR_BED_MOVE*/	DTYPE_0B127,
+		/*PAR_BED_SOUND*/	DTYPE_0B127,
+		/*PAR_BED_KIND*/	DTYPE_0B127,
 		/*PAR_RHY_CLAVE*/	DTYPE_MENU | (MENU_CLAVE<<8),	// LICHOMAT v0.11
 		/*PAR_RHY_SWING*/	DTYPE_0B100,
-		/*PAR_VOID_KIND*/	DTYPE_MENU | (MENU_VOID_KIND<<8),	// LICHOMAT v0.13
 };
 
 
@@ -780,14 +776,13 @@ static uint8_t lastEncoderButton = 0;		/**< stores the state of the encoder butt
 static uint32_t menu_cpuPageTimer = 0;		/**< LICHOMAT: systick_ticks of the last CPU page repaint */
 /** LICHOMAT v0.13: the words on the PLAY screen (menu_say(), menu_help()); times in systick_ticks, 4 kHz */
 #define HELP_WAIT (400u * 4u)		/**< SHIFT held this long without another key */
-#define HELP_PAGE (2000u * 4u)		/**< then the ways back, and in turn the other four keys */
-enum { HELP_OFF, HELP_WAITS, HELP_BACK, HELP_MORE };
+enum { HELP_OFF, HELP_WAITS, HELP_SHOWN };
 static struct
 {
 	char text[17];
 	volatile uint8_t on, help;	/**< the text shows, HELP_*; menu_tick() paints from an interrupt */
 	uint8_t drawn;			/**< the last repaint wrote over the columns' gaps too */
-	uint32_t until, helpAt;		/**< the text goes, the help's next page comes */
+	uint32_t until, helpAt;		/**< the text goes, the help comes */
 } menu_words;
 
 /** LICHOMAT: true while the read-only CPU meter sub-page of the global menu is shown */
@@ -865,7 +860,7 @@ void menu_init()
 
 	activeParameters[PAR_BPM] = 120;
 
-	activeParameters[PAR_FX_WARP] = PERFFX_WARP_OFF;	//LICHOMAT v0.10
+	activeParameters[PAR_BED_COLOUR] = BED_COLOUR_HOME;	//LICHOMAT v0.14
 
 
 	// todo I tried to move everything below here to main.c before the call
@@ -1778,11 +1773,6 @@ void menu_repaintGeneric()
 					const char *n = claveLongNames[(curParmVal < claveNames[0][0]) ? curParmVal : 0];
 					memcpy(&editDisplayBuffer[1][0], n, strlen(n));
 				}
-				else if(menuId == MENU_VOID_KIND)	// LICHOMAT v0.13: the kind's long name
-				{
-					const char *n = voidKindLongNames[(curParmVal < voidKindNames[0][0]) ? curParmVal : 0];
-					memcpy(&editDisplayBuffer[1][0], n, strlen(n));
-				}
 				else if((menuId == MENU_GEN_UND) && (curParmVal == 1))	// LICHOMAT v0.8 (G13)
 				{
 					const char *n = (menu_getViewedPattern() == seq_activePattern) ? "push: undo" : "not playing";
@@ -1843,6 +1833,12 @@ void menu_repaintGeneric()
 					{
 						numtostrpu(&editDisplayBuffer[1][13],(uint8_t)(curParmVal),' ');
 					}
+				}
+				else if(parNr == PAR_BED_KIND)	// LICHOMAT v0.14: the pot glides, the word says where it is
+				{
+					const char *n = bedKindLongNames[bed_kindAt(curParmVal)];
+					memcpy(&editDisplayBuffer[1][0], n, strlen(n));
+					numtostrpu(&editDisplayBuffer[1][13],(uint8_t)(curParmVal),' ');
 				}
 				else
 				{
@@ -1979,6 +1975,8 @@ void menu_repaintGeneric()
 							numtostrpu(valueAsText,curParmVal,' ');
 						}
 					}
+					else if(parNr == PAR_BED_KIND)	// LICHOMAT v0.14
+						memcpy(valueAsText, bedKindNames[bed_kindAt(curParmVal)], 3);
 					else
 					{
 						// fallthrough for the rest of the unsigned values
@@ -2034,8 +2032,8 @@ static void menu_repaintCpuPage(void)
 }
 
 //-----------------------------------------------------------------
-/** LICHOMAT v0.13: the words show only where SHIFT + steps 1-8 are the PLAY screen's keys: there and
- * on a voice page opened from it by a select button */
+/** LICHOMAT v0.13: the words show only where SHIFT + a step is the PLAY screen's key: there and on a
+ * voice page opened from it by a select button */
 static uint8_t menu_wordsShown(void)
 {
 	return (buttonHandler_getMode() == SELECT_MODE_PERF) && ((menu_activePage == PERF_PAGE) || (menu_activePage < 7))
@@ -2045,16 +2043,12 @@ static uint8_t menu_wordsShown(void)
 /** LICHOMAT v0.13: over the page as it is painted: the help in both rows, or the text in the first */
 static void menu_paintWords(void)
 {
-	static const char help[2][2][17] = {
-		{ "5home   6land   ", "7morph  8undo   " },
-		{ "1void   2kick   ", "3freeze 4throw  " },
-	};
 	if(!menu_wordsShown())
 		return;
-	if(menu_words.help >= HELP_BACK)
-	{
-		memcpy(&editDisplayBuffer[0][0], help[menu_words.help - HELP_BACK][0], 16);
-		memcpy(&editDisplayBuffer[1][0], help[menu_words.help - HELP_BACK][1], 16);
+	if(menu_words.help == HELP_SHOWN)
+	{	/* the ways back, all that SHIFT holds there */
+		memcpy(&editDisplayBuffer[0][0], "5home   7morph  ", 16);
+		memcpy(&editDisplayBuffer[1][0], "8undo   13reload", 16);
 	}
 	else if(menu_words.on)
 	{
@@ -2082,7 +2076,7 @@ void menu_say(const char *text, uint16_t ms)
 //-----------------------------------------------------------------
 void menu_help(uint8_t on)
 {
-	const uint8_t shown = menu_words.help >= HELP_BACK;
+	const uint8_t shown = menu_words.help == HELP_SHOWN;
 	menu_words.helpAt = systick_ticks + HELP_WAIT;
 	menu_words.help = on ? HELP_WAITS : HELP_OFF;
 	if(shown)
@@ -2091,7 +2085,7 @@ void menu_help(uint8_t on)
 //-----------------------------------------------------------------
 void menu_quiet(void)
 {
-	const uint8_t shown = menu_words.on || (menu_words.help >= HELP_BACK);
+	const uint8_t shown = menu_words.on || (menu_words.help == HELP_SHOWN);
 	menu_words.on = 0;
 	menu_words.help = HELP_OFF;
 	if(shown)
@@ -2106,29 +2100,13 @@ void menu_wordsTick(void)
 		menu_words.on = 0;
 		menu_repaint();
 	}
-	if((menu_words.help != HELP_OFF) && ((int32_t)(now - menu_words.helpAt) >= 0))
+	if((menu_words.help == HELP_WAITS) && ((int32_t)(now - menu_words.helpAt) >= 0))
 	{
-		menu_words.help = (menu_words.help == HELP_BACK) ? HELP_MORE : HELP_BACK;
-		menu_words.helpAt = now + HELP_PAGE;
+		menu_words.help = HELP_SHOWN;
 		menu_repaint();
 	}
 }
 //-----------------------------------------------------------------
-/** LICHOMAT v0.13: the kind's whole name over the row, three letters are few */
-static void menu_sayVoidKind(uint8_t kind)
-{
-	char text[17] = "void: ";
-	strcpy(&text[6], voidKindLongNames[(kind < voidKindNames[0][0]) ? kind : 0]);
-	menu_say(text, 1000);
-}
-//-----------------------------------------------------------------
-void menu_nextVoidKind(void)
-{
-	activeParameters[PAR_VOID_KIND] = (uint8_t)((activeParameters[PAR_VOID_KIND] + 1) % PERFFX_VOID_KINDS);
-	menu_parseGlobalParam(PAR_VOID_KIND, activeParameters[PAR_VOID_KIND]);
-	if(editModeActive)	// a key says it there too, over whatever is being edited
-		menu_sayVoidKind(activeParameters[PAR_VOID_KIND]);
-}
 
 //-----------------------------------------------------------------
 // repaint the screen
@@ -2981,7 +2959,6 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_GEN_SHF: return 2 * PG_SHF_MAX + 1;
 	case MENU_CLAVE: return claveNames[0][0];	// LICHOMAT v0.11
 	case MENU_HITS: return NUM_STEPS + 1;
-	case MENU_VOID_KIND: return voidKindNames[0][0];	// LICHOMAT v0.13
 
 	default:
 		return 0;
@@ -3158,7 +3135,6 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 	case MENU_GEN_TYP: p = MENU_NAME(genTypeNames); break;	// LICHOMAT v0.8 (G2): past prp ---, as patternGen_checked()
 	case MENU_GEN_UND: p = MENU_NAME(genUndoNames); break;
 	case MENU_CLAVE: p = MENU_NAME(claveNames); break;	// LICHOMAT v0.11
-	case MENU_VOID_KIND: p = MENU_NAME(voidKindNames); break;	// LICHOMAT v0.13
 	case MENU_HITS:
 	case MENU_GEN_STY:
 	case MENU_GEN_DEN:
@@ -3742,6 +3718,18 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 }
 
 //-----------------------------------------------------------------
+/** LICHOMAT v0.14: the PLAY page's screens of four pots in a row: 0 and 1 are the two halves of its first
+ * sub-page, 2 is the first of the next, fw 1.7's tempo and what was beside it */
+uint8_t menu_playScreen(void)
+{
+	return (uint8_t)(((menuIndex & MASK_PAGE) >> PAGE_SHIFT) * 2u + ((menuIndex & MASK_PARAMETER) > 3u));
+}
+void menu_showPlayScreen(uint8_t n)
+{
+	editModeActive = 0;
+	menuIndex = (uint8_t)(((n >> 1) << PAGE_SHIFT) | ((n & 1u) ? 4u : 0u));
+}
+//-----------------------------------------------------------------
 /** LICHOMAT v0.11: the first screen of the sub-page shown */
 void menu_firstScreen(void)
 {
@@ -3866,19 +3854,10 @@ void menu_switchPage(uint8_t pageNr)
 
 	case PERF_PAGE:
 	{
-		uint8_t toggle = (menu_activePage == PERF_PAGE);
-
-		// **GMENU TODO do we need to clear any leds?
-		if (toggle) // if we are on the settings page already, toggle between all pages
-		{
-			menu_switchSubPage(menu_getSubPage(),1);
-		}
-		else
-		{	//LICHOMAT v0.13: always djf dub voi drt. From the second half of a page's parameters it was
-			//gst rol tri gap, where in the dark the third knob is not the void
-			menu_switchSubPage(0,0);
-			menu_firstScreen();
-		}
+		//LICHOMAT v0.14: PLAY goes between its two screens of pots; from another page always to the first:
+		//in the dark the hand has to know what it holds. The third is the tempo's, BAR> or the encoder
+		//goes there, and PLAY comes back from it to the first
+		menu_showPlayScreen((menu_activePage == PERF_PAGE) && (menu_playScreen() == 0));
 	}
 
 	case MENU_LAST_STEP_PAGE:
@@ -4105,32 +4084,17 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_FX_DUB:	// LICHOMAT v0.10: the macro effects on the whole mix (perfFx.h)
 		perfFx_set(PERFFX_DUB, value);
 		break;
-	case PAR_FX_WARP:
-		perfFx_set(PERFFX_WARP, value);
-		break;
 	case PAR_FX_VOID:
 		atmo_setVoid(value);
 		break;
 	case PAR_FX_DIRT:
 		perfFx_set(PERFFX_DIRT, value);
 		break;
-	case PAR_VOID_KIND:	// LICHOMAT v0.13
-		perfFx_setVoidKind(value);
-		if(!editModeActive)	// the encoder's edit has the name in the second row
-			menu_sayVoidKind(value);
-		break;
-
-	case PAR_SCT_GHOST:	// LICHOMAT v0.11: the four scatter parts
-		seq_setScatter(SEQC_SCAT_GHOST, value);
-		break;
-	case PAR_SCT_ROLL:
-		seq_setScatter(SEQC_SCAT_ROLL, value);
-		break;
-	case PAR_SCT_TRI:
-		seq_setScatter(SEQC_SCAT_TRI, value);
-		break;
-	case PAR_SCT_GAP:
-		seq_setScatter(SEQC_SCAT_GAP, value);
+	case PAR_BED_COLOUR:	// LICHOMAT v0.14: the bed under the groove (bed.h)
+	case PAR_BED_MOVE:
+	case PAR_BED_SOUND:
+	case PAR_BED_KIND:
+		bed_set((bed_knob_t)(paramNr - PAR_BED_COLOUR), value);
 		break;
 
 	case PAR_REV_SIZE:	// LICHOMAT v0.4: the kit block's settings go to the FX bus directly (plan D34)

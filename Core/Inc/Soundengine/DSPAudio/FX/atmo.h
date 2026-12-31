@@ -38,6 +38,10 @@ uint8_t atmo_active(void);
  * LICHOMAT v0.12: out1, out2: the voices beside the bus, which the void hears (perfFx.h) */
 void atmo_process(int16_t *bus, const int16_t *out1, const int16_t *out2, uint32_t frames);
 
+/** LICHOMAT v0.14: the ring of the reverb's input allpass i (0..3), MAX_ALLPASS_SIZE long, and in w where it writes
+ * next, 32 samples in a block. It reads back REVERB_INPUT_MOST samples at most; the bed lives in the rest (bed.c) */
+__fp16 *atmo_spare(uint32_t i, uint32_t *w);
+
 /** plan D40, rumble: the peak follower of voice voiceNr's block of OUTPUT_DMA_SIZE samples (only the
  * chosen source's counts), the wet gain 1 - depth min(1, 2 env), and the follower's value */
 void atmo_duckSense(uint8_t voiceNr, const int16_t *block);
@@ -51,6 +55,8 @@ void atmo_setParam(uint16_t paramNr, float v);
 void atmo_toggleFreeze(void);
 /** LICHOMAT v0.10: the void knob 0..127, with the reverb's decay that goes with it (main loop) */
 void atmo_setVoid(uint8_t value);
+/** LICHOMAT v0.14: the knob of the bed's sounds 0..127, with the decay they need (main loop) */
+void atmo_setSounds(uint8_t value);
 /** the defaults of the kit block, and a value of it checked (plan D35) */
 void atmo_kitBlockDefaults(uint8_t *values);
 uint8_t atmo_kitBlockChecked(uint8_t idx, uint8_t value);

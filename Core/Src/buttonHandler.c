@@ -27,8 +27,6 @@
 #include "Preset/PresetManager.h"
 #include "Soundengine/FxBus.h"
 #include "perfHome.h"	//LICHOMAT v0.11
-#include "Soundengine/DSPAudio/FX/atmo.h"	//LICHOMAT v0.4: atmo_toggleFreeze() (plan D37)
-#include "Soundengine/DSPAudio/FX/perfFx.h"	//LICHOMAT v0.10: the throw and the drop
 
 //used to remember the last active page when entering the sequencer mode
 //needed to return to the previously shown page when seq mode button is released
@@ -69,10 +67,6 @@ static void buttonHandler_showTrack(void)
 	if(menu_activePage == EUKLID_PAGE)
 		menu_repaint();
 }
-//LICHOMAT v0.9: SHIFT + step 4 in the performance mode throws into the delay while step 4 is held (plan v0.9 S3)
-static uint8_t buttonHandler_throwHeld = 0;
-static uint8_t buttonHandler_landHeld = 0;	//LICHOMAT v0.11: SHIFT + step 6
-static uint8_t buttonHandler_kickHeld = 0;	//LICHOMAT v0.13: SHIFT + step 2, the kick out
 static uint8_t buttonHandler_shiftLeds = 0;	//LICHOMAT v0.13: the LEDs of steps 1-8 show SHIFT's keys
 //LICHOMAT v0.3: the step LED of a recalled mute scene that waits, and the applied scenes seen (plan D17)
 static uint8_t buttonHandler_sceneLed = 0;
@@ -331,23 +325,21 @@ static void buttonHandler_setTimeraction(uint8_t buttonNr) {
 
 
 //--------------------------------------------------------
-/** LICHOMAT v0.13: while SHIFT is held in the performance mode the LEDs of steps 1-8 are lit, since each
- * does something there; one blinks while its key is held, the freeze's while it is on, and the ways
- * home, 5 and 7, while a knob is away from home. From every tick, so that a knob, a released step or a
- * bar change that clears the LEDs is followed at once */
+/** LICHOMAT v0.13: while SHIFT is held in the performance mode the LEDs of the steps that do something there
+ * are lit, v0.14: 5, 7 and 8, the ways back; 5 and 7 blink while a knob is away from home. From every tick,
+ * so that a knob, a released step or a bar change that clears the LEDs is followed at once */
 static void buttonHandler_showShiftLeds(void)
 {
 	if((buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF) || !buttonHandler_getShift())
 		return;
-	const uint8_t blink = (uint8_t)((buttonHandler_kickHeld << 1) | ((activeParameters[PAR_REV_FREEZE] != 0) << 2)
-			| (buttonHandler_throwHeld << 3) | (buttonHandler_landHeld << 5)
-			| (perfHome_away() ? ((1 << 4) | (1 << 6)) : 0));
+	const uint8_t lit = (1 << 4) | (1 << 6) | (1 << 7);
+	const uint8_t blink = perfHome_away() ? ((1 << 4) | (1 << 6)) : 0;
 	buttonHandler_shiftLeds = 1;
 	for(uint8_t i=0;i<8;i++)
 	{
 		const uint8_t ledNr = led_idx2StepLed(i);
 		const uint8_t on = (blink >> i) & 1;
-		if(!led_isOn(ledNr)) led_setValue(1, ledNr);
+		if(((lit >> i) & 1) && !led_isOn(ledNr)) led_setValue(1, ledNr);
 		if(led_isBlinking(ledNr) != on)
 		{
 			led_setBlinkLed(ledNr, on);
@@ -363,14 +355,42 @@ static void buttonHandler_shiftLedsOff(void)
 	buttonHandler_shiftLeds = 0;
 	if(buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF)
 		return;
-	const uint8_t held = (uint8_t)((buttonHandler_stepRolls & 0x7F) | (buttonHandler_fillHeld << 7)
-			| (buttonHandler_kickHeld << 1) | (buttonHandler_throwHeld << 3) | (buttonHandler_landHeld << 5));
+	const uint8_t held = (uint8_t)((buttonHandler_stepRolls & 0x7F) | (buttonHandler_fillHeld << 7));
 	for(uint8_t i=0;i<8;i++)
 	{
 		const uint8_t ledNr = led_idx2StepLed(i);
 		if(led_isBlinking(ledNr)) led_setBlinkLed(ledNr, 0);
 		led_setValue((held >> i) & 1, ledNr);
 	}
+}
+/** LICHOMAT v0.14: on the PLAY page the BAR LEDs tell which four pots it shows: left, right, both for the
+ * tempo's; on a voice page opened from it the bar, as elsewhere. From every tick, whatever went there */
+static void buttonHandler_showPlayScreen(void)
+{
+	if(buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF)
+		return;
+	if(menu_activePage != PERF_PAGE)
+	{
+		led_updateBarLeds();
+		return;
+	}
+	const uint8_t n = menu_playScreen();
+	led_setValue(n != 1, LED_PAGE_DOWN);
+	led_setValue(n != 0, LED_PAGE_UP);
+}
+/** and BAR< and BAR> go from one to the next; from a voice page to the first and the second */
+static void buttonHandler_turnPlayScreen(int8_t way)
+{
+	int8_t n = (way > 0) ? 1 : 0;
+	if(menu_activePage == PERF_PAGE)
+		n = (int8_t)(menu_playScreen() + way);
+	else
+	{
+		led_clearSelectLeds();
+		menu_switchPage(PERF_PAGE);
+	}
+	menu_showPlayScreen((uint8_t)((n < 0) ? 0 : (n >= PLAY_SCREENS) ? PLAY_SCREENS - 1 : n));
+	menu_repaintAll();
 }
 //--------------------------------------------------------
 //periodically called handler for timed actions
@@ -379,6 +399,7 @@ void buttonHandler_tick() {
 	perfHome_tick();	//LICHOMAT v0.11
 	menu_wordsTick();	//LICHOMAT v0.13
 	buttonHandler_showShiftLeds();
+	buttonHandler_showPlayScreen();	//LICHOMAT v0.14
 	if ((systick_ticks > buttonHandler_buttonTimer)) {
 		if (buttonHandler_buttonTimerStepNr >= 0) //!=NO_STEP_SELECTED)
 		{
@@ -954,64 +975,25 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 		case SEQ_DRUM1:
 			//LICHOMAT v0.2: SHIFT + step 1 moves the selected track's steps one step earlier
 			//LICHOMAT v0.11: not while playing on the PLAY screen, where a slip would wreck the groove unseen
-			//LICHOMAT v0.13: there it steps through the void's kinds
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-			{
-				menu_nextVoidKind();
 				break;
-			}
 			seq_rotateTrack(menu_getActiveVoice(), menu_getViewedPattern(), -1);
 			buttonHandler_showTrack();
 			break;
 		case SEQ_DRUM2:
 			//LICHOMAT v0.2: SHIFT + step 2 one step later (both within the track length)
-			//LICHOMAT v0.13: held on the PLAY screen: the kick is out, and back on the line after the release
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-			{
-				if(seq_isRunning())
-				{
-					buttonHandler_kickHeld = 1;
-					seq_kickOut(1);
-					menu_say("kick out", 1000);
-				}
-				else
-					menu_say("not playing", 1000);
 				break;
-			}
 			seq_rotateTrack(menu_getActiveVoice(), menu_getViewedPattern(), 1);
 			buttonHandler_showTrack();
 			break;
-		case SEQ_DRUM3:
-			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-			{
-				//LICHOMAT v0.4: SHIFT + step 3 toggles the reverb's freeze (plan D37)
-				atmo_toggleFreeze();
-				menu_say(activeParameters[PAR_REV_FREEZE] ? "freeze on" : "freeze off", 1000);
-			}
-			break;
+		case SEQ_DRUM3:	//LICHOMAT v0.14: free
 		case SEQ_SNARE:
-			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-			{
-				//LICHOMAT v0.9: SHIFT + step 4 throws the mix into the dub echo until step 4 is up
-				buttonHandler_throwHeld = 1;
-				perfFx_throw(1);
-				led_setValue(1, ledNr);
-				menu_say("throw", 1000);
-			}
+		case SEQ_CL_HH:
 			break;
 		case SEQ_CLP:
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
 				perfHome_now();	//LICHOMAT v0.10: SHIFT + step 5
-			break;
-		case SEQ_CL_HH:
-			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-			{
-				//LICHOMAT v0.11: SHIFT + step 6 held: the groove tightens without the kick, and the
-				//release lands it on the one (perfHome.h)
-				buttonHandler_landHeld = 1;
-				perfHome_hold();
-				led_setValue(1, ledNr);
-			}
 			break;
 		case SEQ_OP_HH:
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
@@ -1499,36 +1481,6 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 	}
 	buttonHandler_stepRolls &= (uint16_t)~stepBit;
 
-	//LICHOMAT v0.13: the release of step 2 brings the kick back on the one, or just after it on the 2,
-	//whatever is held now
-	if((seqButtonPressed == SEQ_DRUM2) && buttonHandler_kickHeld)
-	{
-		buttonHandler_kickHeld = 0;
-		const uint8_t beat = seq_kickOut(0);
-		if(seq_isRunning())
-			menu_say((beat == 2) ? "kick on the 2" : "kick on the 1", 1000);
-		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-			led_setValue(0, ledNr);
-	}
-
-	//LICHOMAT v0.9: the release of step 4 ends the throw whatever is held now (plan v0.9 S3)
-	if((seqButtonPressed == SEQ_SNARE) && buttonHandler_throwHeld)
-	{
-		buttonHandler_throwHeld = 0;
-		perfFx_throw(0);
-		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-			led_setValue(0, ledNr);
-	}
-
-	//LICHOMAT v0.11: and that of step 6 lands
-	if((seqButtonPressed == SEQ_CL_HH) && buttonHandler_landHeld)
-	{
-		buttonHandler_landHeld = 0;
-		perfHome_release();
-		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-			led_setValue(0, ledNr);
-	}
-
 	//LICHOMAT v0.3: the release of step 8 ends fill mode whatever is held now (plan D16)
 	if((seqButtonPressed == 7) && buttonHandler_fillHeld)
 	{
@@ -1876,7 +1828,9 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 		break;
 
 	case BUT_PAGE_UP:
-		if((buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PATTERN) || (buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_SONG))
+		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+			buttonHandler_turnPlayScreen(1);	//LICHOMAT v0.14: no bar there to go to, and none to copy or lengthen unseen
+		else if((buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PATTERN) || (buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_SONG))
 		{
 			//pattern bank mode
 			if(menu_activePatternBank < 3)
@@ -1960,7 +1914,9 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 		break;
 
 	case BUT_PAGE_DOWN:
-		if((buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PATTERN) || (buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_SONG))
+		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+			buttonHandler_turnPlayScreen(-1);
+		else if((buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PATTERN) || (buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_SONG))
 		{
 			//pattern bank mode
 			if(menu_activePatternBank > 0)

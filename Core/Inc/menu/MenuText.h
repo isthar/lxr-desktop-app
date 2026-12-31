@@ -69,7 +69,6 @@
 #define MENU_GEN_SHF		50
 #define MENU_CLAVE		51	// LICHOMAT v0.11: the rhythm page
 #define MENU_HITS		52
-#define MENU_VOID_KIND	53	// LICHOMAT v0.13
 
 //-----------------------------------------------------------------
 // Shared texts. Reduce mem usage by pooling common text
@@ -207,15 +206,14 @@ const char claveLongNames[][12] =
 	{"3 over 4"}, {"tresillo"}, {"cinquillo"}, {"son 3-2"}, {"son 2-3"}, {"rumba 3-2"}, {"rumba 2-3"},
 	{"bossa"}, {"shiko"}, {"soukous"}, {"gahu"}, {"samba"}, {"dembow"}, {"hard groove"},
 };
-// LICHOMAT v0.13: what the void is made of (PAR_VOID_KIND), in the order of perfFx_void_t
-const char voidKindNames[][4] =
+// LICHOMAT v0.14: what the bed's sounds are (PAR_BED_KIND), in the order of bed_kind_t
+const char bedKindNames[BED_KINDS][4] =
 {
-	{4},		//number of entries
-	{"rom"}, {"scr"}, {"met"}, {"roa"},
+	{"hum"}, {"wnd"}, {"cal"}, {"stl"}, {"stm"},
 };
-const char voidKindLongNames[][8] =
+const char bedKindLongNames[BED_KINDS][8] =
 {
-	{"room"}, {"screech"}, {"metal"}, {"roar"},
+	{"hum"}, {"wind"}, {"calls"}, {"steel"}, {"steam"},
 };
 const char genUndoNames[][4] =
 {
@@ -623,9 +621,9 @@ const char shortNames[][4]  =
 	{"mic"}, {"tpl"}, {"amt"}, {"rqn"},	// LICHOMAT v0.6
 	{"vtp"}, {"vdp"}, {"sav"},	// LICHOMAT v0.7
 	{"typ"}, {"sty"}, {"den"}, {"lev"}, {"var"}, {"not"}, {"sed"}, {"und"}, {"src"}, {"shf"},	// LICHOMAT v0.8
-	{"dub"}, {"gst"}, {"rol"}, {"wrp"}, {"voi"}, {"drt"}, {"tri"}, {"gap"},	// LICHOMAT v0.9
+	{"dub"}, {"voi"}, {"drt"},	// LICHOMAT v0.9
+	{"col"}, {"mov"}, {"snd"}, {"knd"},	// LICHOMAT v0.14
 	{"clv"}, {"dst"}, {"swg"},	// LICHOMAT v0.11
-	{"vkd"},	// LICHOMAT v0.13
 
 };
 //-----------------------------------------------------------------
@@ -765,9 +763,9 @@ const char longNames[][16] =
 	{"Micro"}, {"Template"}, {"Tpl amt"}, {"RecQuant"},	// LICHOMAT v0.6
 	{"Vel tpl"}, {"Vel dpth"}, {"Save tpl"},	// LICHOMAT v0.7
 	{"Gen type"}, {"Style"}, {"Density"}, {"Ghost dB"}, {"Variant"}, {"Note ofs"}, {"Seed"}, {"Undo"}, {"Source"}, {"Copy shf"},	// LICHOMAT v0.8
-	{"Dub echo"}, {"Ghosts"}, {"Roll in"}, {"Warp"}, {"Void"}, {"Dirt"}, {"3 over 4"}, {"Gaps"},	// LICHOMAT v0.9
+	{"Dub echo"}, {"Void"}, {"Dirt"},	// LICHOMAT v0.9
+	{"Colour"}, {"Movement"}, {"Sounds"}, {"Kind"},	// LICHOMAT v0.14
 	{"Clave"}, {"Hits"}, {"Swing"},	// LICHOMAT v0.11
-	{"VoidKind"},	// LICHOMAT v0.13
 };
 
 

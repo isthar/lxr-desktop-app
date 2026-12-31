@@ -459,22 +459,19 @@ enum ParamEnums
 	PAR_GEN_UND,
 	PAR_GEN_SRC,
 	PAR_GEN_SHF,
-	// LICHOMAT v0.9: the performance page's first screen, menu only, not saved: the macro effects
-	// (perfFx.h) and v0.11's four scatter parts (seqc_setScatter())
+	// LICHOMAT v0.9: the PLAY screen, menu only, not saved: the macro effects (perfFx.h) and v0.14 the bed
+	// under the groove (bed.h), its four in the order of bed_knob_t
 	PAR_FX_DUB,		/*324*/
-	PAR_SCT_GHOST,
-	PAR_SCT_ROLL,
-	PAR_FX_WARP,		// LICHOMAT v0.10
-	PAR_FX_VOID,
+	PAR_FX_VOID,		// LICHOMAT v0.10
 	PAR_FX_DIRT,
-	PAR_SCT_TRI,		// LICHOMAT v0.11
-	PAR_SCT_GAP,
+	PAR_BED_COLOUR,		// LICHOMAT v0.14
+	PAR_BED_MOVE,
+	PAR_BED_SOUND,
+	PAR_BED_KIND,
 	// LICHOMAT v0.11: the rhythm page, menu only; its len, dst and rot are PAR_EUKLID_LENGTH..ROTATION
-	PAR_RHY_CLAVE,		/*332*/
+	PAR_RHY_CLAVE,		/*331*/
 	PAR_RHY_SWING,
-	// LICHOMAT v0.13: what the void is made of (perfFx_void_t), menu only, not saved, as its knob
-	PAR_VOID_KIND,		/*334*/
-	NUM_PARAMS	/*335*/
+	NUM_PARAMS	/*333*/
 };
 
 extern uint8_t parameterOrder[END_OF_SOUND_PARAMETERS];

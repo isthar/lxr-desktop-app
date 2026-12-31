@@ -117,16 +117,16 @@ static int forgetCalls;
 void seq_forgetTrackRhythm(uint8_t trackNr, uint8_t pattern) { (void)trackNr; (void)pattern; forgetCalls++; }
 void menu_repaintAll(void) {}
 void menu_resetActiveParameter(void) {}
-/* LICHOMAT v0.13: the words on the display, the void's kind, the kick out */
+/* LICHOMAT v0.13: the words on the display */
 static char said[17];			/* the last menu_say(), "" after a look */
-static int saidMs, helpState = -1, kindCalls, kickState = -1, kickCalls, running = 1;
+static int saidMs, helpState = -1;
 void menu_say(const char *text, uint16_t ms) { snprintf(said, sizeof said, "%s", text); saidMs = ms; }
 void menu_help(uint8_t on) { helpState = on; }
 void menu_wordsTick(void) {}
-void menu_nextVoidKind(void) { kindCalls++; }
-static uint8_t kickBeat = 1;		/* what seq_kickOut() says of a release */
-uint8_t seq_kickOut(uint8_t held) { kickCalls++; kickState = held; return kickBeat; }
-uint8_t seq_isRunning(void) { return (uint8_t)running; }
+static uint8_t playScreen;		/* LICHOMAT v0.14: the PLAY page's screen */
+uint8_t menu_playScreen(void) { return playScreen; }
+void menu_showPlayScreen(uint8_t n) { playScreen = n; }
+uint8_t seq_isRunning(void) { return 1; }
 static uint8_t away;			/* perfHome_away() */
 uint8_t perfHome_away(void) { return away; }
 
@@ -167,7 +167,8 @@ static const char *steps1to8(void)
 	}
 	return s;
 }
-void led_updateBarLeds(void) {}
+static int barLeds;			/* LICHOMAT v0.14 */
+void led_updateBarLeds(void) { barLeds++; }
 
 static int rollCalls;			/* LICHOMAT v0.4: SEQ_ROLL_ON_OFF sent */
 static uint8_t lastRoll;		/* its data byte: voice, bit 4 on */
@@ -753,157 +754,142 @@ void atmo_toggleFreeze(void)
 	activeParameters[PAR_REV_FREEZE] = !activeParameters[PAR_REV_FREEZE];
 }
 
-TEST(buttons_perf_shift_step3_freezes)
+TEST(buttons_perf_shift_tap_keeps_a_rolls_led)
 {
+	/* v0.4 review: step 3 held (its roll on, its LED on), SHIFT tapped: v0.14: SHIFT's keys are lit beside
+	 * it, and on SHIFT's release it shows the roll again while step 3 is held, and its usual 0 once it is up */
 	enterPerf();
-	freezeCalls = 0;
-	rollCalls = 0;
-	activeParameters[PAR_REV_FREEZE] = 0;
-	down(BUT_SHIFT);
-	press(BUT_SEQ3);
-	ASSERT_EQ(freezeCalls, 1);
-	ASSERT_EQ(strcmp(said, "freeze on"), 0);
-	ASSERT_EQ(strcmp(steps1to8(), "oo*ooooo"), 0);	/* v0.13: it blinks, while SHIFT is held */
-	press(BUT_SEQ3);
-	ASSERT_EQ(freezeCalls, 2);
-	ASSERT_EQ(strcmp(said, "freeze off"), 0);
-	ASSERT_EQ(strcmp(steps1to8(), "oooooooo"), 0);
-	up(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
-	ASSERT_EQ(activeParameters[PAR_REV_FREEZE], 0);
-	/* without SHIFT, step 3 rolls voice 3 as before */
 	rollCalls = 0;
 	down(BUT_SEQ3);
 	ASSERT_EQ(rollCalls, 1);
 	ASSERT_EQ(lastRoll, 0x12);
 	ASSERT_EQ(ledValue[LED_STEP3], 1);
-	up(BUT_SEQ3);
-	ASSERT_EQ(lastRoll, 0x02);
-	ASSERT_EQ(freezeCalls, 2);
-	/* frozen: SHIFT alone shows it on step 3, and its release gives the LED back to the roll */
-	activeParameters[PAR_REV_FREEZE] = 1;
 	down(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "oo*ooooo"), 0);
-	up(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
-	activeParameters[PAR_REV_FREEZE] = 0;
-	/* SHIFT + step 3 in voice mode does not freeze */
-	reset();
-	pressWith(BUT_SHIFT, BUT_SEQ3);
-	ASSERT_EQ(freezeCalls, 2);
-}
-
-TEST(buttons_perf_shift_tap_keeps_step3_roll_led)
-{
-	/* v0.4 review: step 3 held (its roll on, its LED on), SHIFT tapped: while SHIFT is held the
-	 * LED shows SHIFT's key, blinking when frozen (v0.13); on its release it shows the roll again
-	 * while step 3 is held, and its usual 0 once step 3 is up */
-	enterPerf();
-	freezeCalls = 0;
-	rollCalls = 0;
-	activeParameters[PAR_REV_FREEZE] = 0;
-	down(BUT_SEQ3);
-	ASSERT_EQ(lastRoll, 0x12);
-	ASSERT_EQ(ledValue[LED_STEP3], 1);
-	down(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "oooooooo"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "--o-o-oo"), 0);
 	up(BUT_SHIFT);
 	ASSERT_EQ(strcmp(steps1to8(), "--o-----"), 0);	/* the roll goes on */
 	ASSERT_EQ(lastRoll, 0x12);
 	up(BUT_SEQ3);
 	ASSERT_EQ(lastRoll, 0x02);
 	ASSERT_EQ(ledValue[LED_STEP3], 0);
-	/* frozen: the same, and after step 3's release SHIFT's tap leaves it at 0 */
-	activeParameters[PAR_REV_FREEZE] = 1;
-	down(BUT_SEQ3);
-	down(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "oo*ooooo"), 0);	/* the freeze, on */
-	up(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "--o-----"), 0);	/* the roll */
-	up(BUT_SEQ3);
-	ASSERT_EQ(ledValue[LED_STEP3], 0);
-	down(BUT_SHIFT);
-	up(BUT_SHIFT);
-	ASSERT_EQ(ledValue[LED_STEP3], 0);
-	/* step 3 released while SHIFT is held: the roll ends there, and SHIFT's release gives 0 */
-	down(BUT_SEQ3);
+	/* a key of SHIFT's held as a roll and let go under SHIFT: the roll ends there, the LED is SHIFT's */
+	down(BUT_SEQ5);
 	down(BUT_SHIFT);
 	steps1to8();
-	up(BUT_SEQ3);
-	ASSERT_EQ(lastRoll, 0x02);
-	ASSERT_EQ(strcmp(steps1to8(), "oo*ooooo"), 0);	/* and the LED is SHIFT's again */
+	up(BUT_SEQ5);
+	ASSERT_EQ(lastRoll, 0x04);
+	ASSERT_EQ(strcmp(steps1to8(), "----o-oo"), 0);
 	up(BUT_SHIFT);
 	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
-	activeParameters[PAR_REV_FREEZE] = 0;
-	ASSERT_EQ(freezeCalls, 0);
 }
 
 //------------------------------------------------------------------------------
-// LICHOMAT v0.9 (plan v0.9 S3, S4): SHIFT + step 4 in the performance mode throws into the delay
-// while step 4 is held; SHIFT + step 8 puts everything back
+// LICHOMAT v0.9 (plan v0.9 S4), v0.11: SHIFT + steps 5, 7 and 8 in the performance mode, the ways back;
+// v0.14: and nothing else behind SHIFT there
 //------------------------------------------------------------------------------
-static int throwState = -1, throwCalls, undoCalls;
+static int undoCalls;
 /* LICHOMAT v0.11: the way home, tested in test_perfhome.c */
-static int homeCalls, morphCalls, holdCalls, releaseCalls;
+static int homeCalls, morphCalls;
 void perfHome_now(void) { homeCalls++; }
 void perfHome_morph(void) { morphCalls++; }
-void perfHome_hold(void) { holdCalls++; }
-void perfHome_release(void) { releaseCalls++; }
 void perfHome_tick(void) {}
-void perfFx_throw(uint8_t on) { throwCalls++; throwState = on; }
 uint8_t seq_undoAll(void) { undoCalls++; return 7; }
 
-TEST(buttons_perf_shift_step4_throws_while_held)
+TEST(buttons_perf_shift_steps_5_and_7_go_home)
 {
+	/* LICHOMAT v0.11: SHIFT + step 5 at once, + step 7 gliding */
 	enterPerf();
-	throwCalls = 0;
-	down(BUT_SHIFT);
-	down(BUT_SEQ4);
-	ASSERT_EQ(throwState, 1);
-	ASSERT_EQ(ledValue[LED_STEP4], 1);
-	up(BUT_SHIFT);				/* SHIFT up first: the throw lasts while step 4 is held */
-	ASSERT_EQ(throwState, 1);
-	up(BUT_SEQ4);
-	ASSERT_EQ(throwState, 0);
-	ASSERT_EQ(ledValue[LED_STEP4], 0);
-	ASSERT_EQ(throwCalls, 2);
-	/* SHIFT + step 4 outside the performance mode does not throw */
-	reset();
-	pressWith(BUT_SHIFT, BUT_SEQ4);
-	ASSERT_EQ(throwCalls, 2);
-}
-
-TEST(buttons_perf_shift_steps_5_to_7_go_home)
-{
-	/* LICHOMAT v0.11: SHIFT + step 5 at once, + step 7 gliding, + step 6 held: the landing */
-	enterPerf();
-	homeCalls = morphCalls = holdCalls = releaseCalls = undoCalls = 0;
+	homeCalls = morphCalls = undoCalls = 0;
 	pressWith(BUT_SHIFT, BUT_SEQ5);
 	ASSERT_EQ(homeCalls, 1);
 	ASSERT_EQ(undoCalls, 0);		/* the pattern stays */
 	pressWith(BUT_SHIFT, BUT_SEQ7);
 	ASSERT_EQ(morphCalls, 1);
 	ASSERT_EQ(homeCalls, 1);
-	down(BUT_SHIFT);
-	down(BUT_SEQ6);
-	ASSERT_EQ(holdCalls, 1);
-	ASSERT_EQ(ledValue[LED_STEP6], 1);
-	up(BUT_SHIFT);				/* SHIFT up first: it lasts while step 6 is held */
-	ASSERT_EQ(releaseCalls, 0);
-	up(BUT_SEQ6);
-	ASSERT_EQ(releaseCalls, 1);
-	ASSERT_EQ(ledValue[LED_STEP6], 0);
-	/* without SHIFT they are the rolls, and outside the performance mode none of this happens */
-	down(BUT_SEQ6);
-	up(BUT_SEQ6);
+	/* outside the performance mode none of this happens */
 	reset();
 	pressWith(BUT_SHIFT, BUT_SEQ5);
-	pressWith(BUT_SHIFT, BUT_SEQ6);
 	pressWith(BUT_SHIFT, BUT_SEQ7);
 	ASSERT_EQ(homeCalls, 1);
 	ASSERT_EQ(morphCalls, 1);
-	ASSERT_EQ(holdCalls, 1);
-	ASSERT_EQ(releaseCalls, 1);
+}
+
+TEST(buttons_perf_shift_holds_nothing_else)
+{
+	/* LICHOMAT v0.14: steps 1 to 4 and 6 with SHIFT do nothing on PLAY: no freeze, no roll, no rotation */
+	static const uint8_t free_[] = { BUT_SEQ1, BUT_SEQ2, BUT_SEQ3, BUT_SEQ4, BUT_SEQ6 };
+	enterPerf();
+	freezeCalls = rollOns = rotateCalls = homeCalls = morphCalls = undoCalls = fillCalls = 0;
+	for (size_t i = 0; i < sizeof free_; i++) {
+		said[0] = 0;
+		down(BUT_SHIFT);
+		down(free_[i]);
+		ASSERT_EQ(strcmp(steps1to8(), "----o-oo"), 0);
+		up(free_[i]);
+		up(BUT_SHIFT);
+		ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
+		ASSERT_EQ(said[0], 0);
+	}
+	ASSERT_EQ(freezeCalls + rollOns + rotateCalls + homeCalls + morphCalls + undoCalls + fillCalls, 0);
+	/* without SHIFT they are the rolls */
+	for (size_t i = 0; i < sizeof free_; i++)
+		press(free_[i]);
+	ASSERT_EQ(rollOns, 5);
+}
+
+/** the BAR LEDs after a turn of the main loop: left, right */
+static int barLedsNow(void)
+{
+	buttonHandler_tick();
+	return ledValue[LED_PAGE_DOWN] * 2 + ledValue[LED_PAGE_UP];
+}
+
+TEST(buttons_perf_bar_turns_the_screens)
+{
+	/* LICHOMAT v0.14: BAR< and BAR> are the PLAY page's screens and their LEDs tell which: left, right, both */
+	enterPerf();
+	playScreen = 0;
+	menu_activeBar = 1;
+	ASSERT_EQ(barLedsNow(), 2);
+	press(BUT_PAGE_UP);
+	ASSERT_EQ(playScreen, 1);
+	ASSERT_EQ(barLedsNow(), 1);
+	press(BUT_PAGE_UP);
+	ASSERT_EQ(playScreen, 2);
+	ASSERT_EQ(barLedsNow(), 3);
+	press(BUT_PAGE_UP);			/* the end */
+	ASSERT_EQ(playScreen, 2);
+	press(BUT_PAGE_DOWN);
+	press(BUT_PAGE_DOWN);
+	press(BUT_PAGE_DOWN);
+	ASSERT_EQ(playScreen, 0);
+	ASSERT_EQ(barLedsNow(), 2);
+	/* no bar is chosen, copied or added there unseen */
+	setTrackLengthCalls = forgetCalls = 0;
+	pressWith(BUT_SHIFT, BUT_PAGE_UP);
+	pressWith(BUT_COPY, BUT_PAGE_UP);
+	pressWith(BUT_SHIFT, BUT_PAGE_DOWN);
+	ASSERT_EQ(setTrackLengthCalls + forgetCalls, 0);
+	ASSERT_EQ(menu_activeBar, 1);
+	/* on a voice page opened from PLAY the LEDs are the bar's, and BAR goes back to the pots */
+	press(BUT_SELECT1);
+	ASSERT_TRUE(menu_activePage != PERF_PAGE);
+	barLeds = 0;
+	buttonHandler_tick();
+	ASSERT_EQ(barLeds, 1);
+	press(BUT_PAGE_UP);
+	ASSERT_EQ(menu_activePage, PERF_PAGE);
+	ASSERT_EQ(playScreen, 1);
+	press(BUT_SELECT1);
+	press(BUT_PAGE_DOWN);
+	ASSERT_EQ(menu_activePage, PERF_PAGE);
+	ASSERT_EQ(playScreen, 0);
+	/* elsewhere BAR is the bar */
+	reset();
+	press(BUT_PAGE_UP);
+	ASSERT_EQ(menu_activeBar, 1);
+	pressWith(BUT_SHIFT, BUT_PAGE_UP);
+	ASSERT_EQ(setTrackLengthCalls, 1);
 }
 
 TEST(buttons_perf_shift_steps_1_and_2_do_not_rotate)
@@ -941,31 +927,30 @@ TEST(buttons_perf_shift_step8_undoes)
 }
 
 //------------------------------------------------------------------------------
-// LICHOMAT v0.13: SHIFT shows its keys; SHIFT + step 1 the void's kind, SHIFT + step 2 the kick out
+// LICHOMAT v0.13: SHIFT shows its keys
 //------------------------------------------------------------------------------
 TEST(buttons_perf_shift_lights_its_keys)
 {
 	enterPerf();
 	away = 0;
-	activeParameters[PAR_REV_FREEZE] = 0;
 	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
 	down(BUT_SHIFT);
 	ASSERT_EQ(helpState, 1);
-	ASSERT_EQ(strcmp(steps1to8(), "oooooooo"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "----o-oo"), 0);
 	/* a knob leaves home while SHIFT is held, and is back: the ways home blink meanwhile. Once set
 	 * nothing is written again and again: a blink would start anew */
 	away = 1;
-	ASSERT_EQ(strcmp(steps1to8(), "oooo*o*o"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "----*-*o"), 0);
 	ASSERT_EQ(shown[LED_STEP5] + shown[LED_STEP7], 2);	/* lit until the blink turns, which takes a clock */
 	blinkCalls = 0;
 	for (int i = 0; i < 100; i++)
 		buttonHandler_tick();
 	ASSERT_EQ(blinkCalls, 0);
 	/* what else clears the LEDs, a bar that follows, is set right */
-	ledValue[LED_STEP2] = 0;
-	ASSERT_EQ(strcmp(steps1to8(), "oooo*o*o"), 0);
+	ledValue[LED_STEP8] = 0;
+	ASSERT_EQ(strcmp(steps1to8(), "----*-*o"), 0);
 	away = 0;
-	ASSERT_EQ(strcmp(steps1to8(), "oooooooo"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "----o-oo"), 0);
 	up(BUT_SHIFT);
 	ASSERT_EQ(helpState, 0);
 	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
@@ -973,13 +958,13 @@ TEST(buttons_perf_shift_lights_its_keys)
 	down(BUT_SHIFT);
 	press(BUT_SEQ5);
 	ASSERT_EQ(helpState, 0);
-	ASSERT_EQ(strcmp(steps1to8(), "oooooooo"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "----o-oo"), 0);
 	up(BUT_SHIFT);
 	/* a held roll and the fill are lit again after it */
 	down(BUT_SEQ4);
 	down(BUT_SEQ8);
 	down(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "oooooooo"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "---oo-oo"), 0);
 	up(BUT_SHIFT);
 	ASSERT_EQ(strcmp(steps1to8(), "---o---o"), 0);
 	up(BUT_SEQ8);
@@ -988,7 +973,7 @@ TEST(buttons_perf_shift_lights_its_keys)
 	/* SHIFT opens another page: its LEDs are its own, nothing blinks on */
 	away = 1;
 	down(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "oooo*o*o"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "----*-*o"), 0);
 	press(BUT_SEQ15);
 	ASSERT_TRUE(buttonHandler_getMode() != SELECT_MODE_PERF);
 	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
@@ -1032,88 +1017,6 @@ TEST(buttons_a_roll_let_go_under_load_is_dark)
 		up(mod[m]);
 		reset();
 	}
-}
-
-TEST(buttons_perf_shift_step1_steps_the_voids_kind)
-{
-	enterPerf();
-	kindCalls = rotateCalls = rollOns = 0;
-	pressWith(BUT_SHIFT, BUT_SEQ1);
-	pressWith(BUT_SHIFT, BUT_SEQ1);
-	ASSERT_EQ(kindCalls, 2);
-	ASSERT_EQ(rollOns + rotateCalls, 0);
-	press(BUT_SEQ1);			/* without SHIFT it is the kick's roll */
-	ASSERT_EQ(kindCalls, 2);
-	ASSERT_EQ(rollOns, 1);
-	reset();
-	pressWith(BUT_SHIFT, BUT_SEQ1);
-	ASSERT_EQ(kindCalls, 2);
-}
-
-TEST(buttons_perf_shift_step2_takes_the_kick_out)
-{
-	enterPerf();
-	kickCalls = rollOns = rotateCalls = 0;
-	running = 1;
-	down(BUT_SHIFT);
-	down(BUT_SEQ2);
-	ASSERT_EQ(kickState, 1);
-	ASSERT_EQ(strcmp(said, "kick out"), 0);
-	ASSERT_EQ(saidMs, 1000);
-	ASSERT_EQ(strcmp(steps1to8(), "o*oooooo"), 0);
-	up(BUT_SHIFT);				/* SHIFT up first: it lasts while step 2 is held */
-	ASSERT_EQ(kickState, 1);
-	ASSERT_EQ(strcmp(steps1to8(), "-o------"), 0);
-	up(BUT_SEQ2);
-	ASSERT_EQ(kickState, 0);
-	ASSERT_EQ(strcmp(said, "kick on the 1"), 0);
-	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
-	ASSERT_EQ(kickCalls, 2);
-	ASSERT_EQ(rollOns + rotateCalls, 0);
-	/* another page meanwhile: the release still brings it back */
-	down(BUT_SHIFT);
-	down(BUT_SEQ2);
-	press(BUT_SEQ15);
-	up(BUT_SHIFT);
-	ASSERT_EQ(kickState, 1);
-	up(BUT_SEQ2);
-	ASSERT_EQ(kickState, 0);
-	ASSERT_EQ(kickCalls, 4);
-	/* let go just after the one it says so: back on the 2. Stopped meanwhile it says nothing */
-	enterPerf();
-	for (int stopped = 0; stopped < 2; stopped++) {
-		kickBeat = 2;
-		down(BUT_SHIFT);
-		down(BUT_SEQ2);
-		ASSERT_EQ(strcmp(said, "kick out"), 0);
-		running = !stopped;
-		up(BUT_SEQ2);
-		up(BUT_SHIFT);
-		ASSERT_EQ(strcmp(said, stopped ? "kick out" : "kick on the 2"), 0);
-		ASSERT_EQ(kickState, 0);
-		running = 1;
-	}
-	kickBeat = 1;
-	kickCalls = 4;
-	/* a plain press after it is the roll again, in PLAY */
-	enterPerf();
-	press(BUT_SEQ2);
-	ASSERT_EQ(rollOns, 1);
-	ASSERT_EQ(kickCalls, 4);
-	/* stopped: nothing to take out, and it says so */
-	running = 0;
-	down(BUT_SHIFT);
-	down(BUT_SEQ2);
-	ASSERT_EQ(strcmp(said, "not playing"), 0);
-	ASSERT_EQ(strcmp(steps1to8(), "oooooooo"), 0);
-	up(BUT_SEQ2);
-	up(BUT_SHIFT);
-	ASSERT_EQ(kickCalls, 4);
-	running = 1;
-	reset();
-	pressWith(BUT_SHIFT, BUT_SEQ2);
-	ASSERT_EQ(kickCalls, 4);
-	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
 }
 
 TEST_MAIN()

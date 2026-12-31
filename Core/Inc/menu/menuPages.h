@@ -417,14 +417,13 @@ const Page menuPages[NUM_PAGES][NUM_SUB_PAGES] =
 	//there is only one page with subpages shown for the whole mode
 	{
 		{		
-				//LICHOMAT v0.10: PLAY, the DJ filter and the macro effects on the whole mix (perfFx.h); v0.11: then the
-				//four scatter parts, one knob each; then the tempo, the held rolls' rate, warp and the rest of fw 1.7's screen;
-				//v0.13: and the void's kind
-				TEXT_DJ_FILTER,	TEXT_FX_DUB,	TEXT_FX_VOID,	TEXT_FX_DIRT,	TEXT_SCT_GHOST,	TEXT_SCT_ROLL,	TEXT_SCT_TRI,	TEXT_SCT_GAP,
-				PAR_DJ_FILTER,	PAR_FX_DUB,		PAR_FX_VOID,	PAR_FX_DIRT,	PAR_SCT_GHOST,	PAR_SCT_ROLL,	PAR_SCT_TRI,	PAR_SCT_GAP
+				//LICHOMAT v0.14: PLAY: the DJ filter, the echo and the bed under the groove, how much and its colour
+				//(perfFx.h, bed.h); then its sounds and how it moves, and the dirt; one step further fw 1.7's screen
+				TEXT_DJ_FILTER,	TEXT_FX_DUB,	TEXT_FX_VOID,	TEXT_BED_COLOUR,	TEXT_BED_SOUND,	TEXT_BED_KIND,	TEXT_BED_MOVE,	TEXT_FX_DIRT,
+				PAR_DJ_FILTER,	PAR_FX_DUB,		PAR_FX_VOID,	PAR_BED_COLOUR,		PAR_BED_SOUND,	PAR_BED_KIND,	PAR_BED_MOVE,	PAR_FX_DIRT
 		},{
-			TEXT_BPM,	TEXT_ROLL_SPEED,	TEXT_FX_WARP,	TEXT_X_FADE,	TEXT_SAMPLE_RATE,TEXT_VOID_KIND,TEXT_EMPTY,TEXT_EMPTY,
-			PAR_BPM,	PAR_ROLL,	PAR_FX_WARP,	PAR_MORPH,	PAR_VOICE_DECIMATION_ALL,PAR_VOID_KIND,PAR_NONE,PAR_NONE
+			TEXT_BPM,	TEXT_ROLL_SPEED,	TEXT_X_FADE,	TEXT_SAMPLE_RATE,	TEXT_EMPTY,TEXT_EMPTY,TEXT_EMPTY,TEXT_EMPTY,
+			PAR_BPM,	PAR_ROLL,	PAR_MORPH,	PAR_VOICE_DECIMATION_ALL,	PAR_NONE,PAR_NONE,PAR_NONE,PAR_NONE
 		},{
 			TEXT_EMPTY,TEXT_EMPTY,TEXT_EMPTY,TEXT_EMPTY,TEXT_EMPTY,TEXT_EMPTY,TEXT_EMPTY,TEXT_EMPTY,
 			PAR_NONE,PAR_NONE,PAR_NONE,PAR_NONE,PAR_NONE,PAR_NONE,PAR_NONE,PAR_NONE

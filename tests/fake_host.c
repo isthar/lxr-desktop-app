@@ -160,13 +160,6 @@ static bool cb_stepOn(void *ctx, uint8_t pattern, uint8_t track, uint8_t step)
 	return ((h->mainSteps[pattern][track] >> step) & 1u) != 0;
 }
 //------------------------------------------------------------------------------
-static uint64_t cb_trackSteps(void *ctx, uint8_t pattern, uint8_t track)
-{
-	fake_host_t *h = ctx;
-	h->reads[FAKE_READ_TRACK_STEPS]++;
-	return fake_validStep(h, "trackSteps", pattern, track, 0) ? h->mainSteps[pattern][track] : 0;
-}
-//------------------------------------------------------------------------------
 static const Step *cb_step(void *ctx, uint8_t pattern, uint8_t track, uint8_t step)
 {
 	static const Step invalid = { 0, 0, FAKE_DEFAULT_NOTE, FAKE_NO_AUTOMATION, 0, FAKE_NO_AUTOMATION, 0 };
@@ -209,12 +202,6 @@ static bool cb_muted(void *ctx, uint8_t track)
 	if (!fake_validTrack(h, "muted", track))
 		return false;
 	return h->muted[track];
-}
-//------------------------------------------------------------------------------
-static bool cb_silent(void *ctx, uint8_t track)
-{
-	fake_host_t *h = ctx;
-	return fake_validTrack(h, "silent", track) && h->silent[track];
 }
 //------------------------------------------------------------------------------
 static uint8_t cb_rollRate(void *ctx, uint8_t track)
@@ -573,13 +560,11 @@ void fake_reset(fake_host_t *h)
 	h->host = (seqc_host_t){
 		.ctx = h,
 		.stepOn = cb_stepOn,
-		.trackSteps = cb_trackSteps,
 		.step = cb_step,
 		.timing = cb_timing,
 		.trackLength = cb_trackLength,
 		.shuffle = cb_shuffle,
 		.muted = cb_muted,
-		.silent = cb_silent,
 		.rollRate = cb_rollRate,
 		.activePattern = cb_activePattern,
 		.patternEnd = cb_patternEnd,

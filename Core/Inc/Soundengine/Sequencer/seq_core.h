@@ -543,9 +543,6 @@ typedef struct seqc_host
 	 * track's tempo is read and its step generated, as stepBoundary() is for the tracks
 	 * on the master grid. NULL: not called */
 	void		(*trackStep)(void *ctx, uint8_t track);
-	/** v0.11: all of a track's stepOn() at once, bit s step s, for scatter: it looks at whole
-	 * tracks at every boundary. NULL: the core asks stepOn() for each step */
-	uint64_t	(*trackSteps)(void *ctx, uint8_t pattern, uint8_t track);
 	/* -- v0.6 (spec v0.6 M28); both may be NULL -- */
 	/** the step's fine microtiming, -6..+5 ticks of a step at x1 (stepFine_get(),
 	 * SeqStepTypes.h); any other value counts as 0. Read with timing(). NULL: 0 */
@@ -566,7 +563,6 @@ typedef struct seqc_host
 	/* -- v0.12 -- */
 	/** true if a track that is not muted cannot be heard all the same: its fader is down. Scatter
 	 * gives it nothing to play. NULL: every track can be heard */
-	bool		(*silent)(void *ctx, uint8_t track);
 	/* -- v0.13 -- */
 	/** the same pattern data as stepOn(), step(), timing(), trackLength(), groove(), fine(), tmpl() and
 	 * vtmpl(), in place: a boundary reads some 150 of these, and a call for each costs more than what
@@ -855,73 +851,10 @@ void seqc_skipOnce(uint8_t track, uint8_t step);
  * evaluated from the next call on. Ignored inside a callback, like the other mutating calls */
 void seqc_setFill(bool on);
 //------------------------------------------------------------------------------
-/** v0.11, rules of v0.12: scatter: four parts a drummer might add to the pattern, one knob each
- * (0..127). Every part is there in every bar, from the knob's first steps on, and only grows: a hit
- * comes in at 60 % of its track's normal velocity or more, never from nothing, and more knob takes
- * nothing back; at 0 the pattern plays as it is written, from the next 16th on:
- * - GHOST: quiet 16ths, one voice in each. A hat in every beat, or the percussion where no hat has
- *   room, then the snare around the backbeat, the other off 16ths, the percussion between; all of
- *   them grow louder. The snare takes the hats' job only where neither a hat nor a percussion plays;
- * - ROLL: the last 16th of every beat in 32nds and, from 9, a run of the snare into every one, one
- *   16th longer every 10; from 33 the 32nds grow back from the bar's end, from 97 the run doubles
- *   too. In bar 4 of the phrase the run is 16 knob steps ahead;
- * - TRI: three against four, through the bars: the percussion comes in on every third 16th and
- *   leaves the others, from 25 a hat too, then all hats and cymbals leave them, at last the snare
- *   comes in. The kick, voice 2 and the backbeat stay;
- * - GAP: every beat is eaten from its end back: its last 16th with hits sinks in every beat at once
- *   and goes beat by beat, the bar's last first, then the one before it; what the bar has is spread
- *   over the knob up to 80. From 73 the backbeat goes too, from 85 the kick, from the bar's end; the
- *   kick of the bar's first half stays.
- * Together: a roll plays through the holes; the holes take the ghosts and the threes; a ghost off
- * the threes steps back, to half at most.
- * The parts go to the tracks that can be heard now: not muted, not silent(), with hits, on the master
- * grid. A track that is missing, busy there or written very softly hands its job to the next one; a
- * closed hat is never added within a beat after an open one, which it would cut. The kick gets no
- * hit, and the first 16th of a bar is never touched. Where a written hit does not play, by its
- * probability or condition, the part's own hit does. An added hit takes the sound (note, p-locks) of
- * the track's last programmed hit, the velocity from the loudest of its last four, without the
- * velocity template, and the timing of its own place.
- * Ignored inside a callback, like the other mutating calls */
-enum
-{
-	SEQC_SCAT_GHOST,
-	SEQC_SCAT_ROLL,
-	SEQC_SCAT_TRI,
-	SEQC_SCAT_GAP,
-	SEQC_SCAT_KNOBS
-};
-void seqc_setScatter(const uint8_t amount[SEQC_SCAT_KNOBS]);
-//------------------------------------------------------------------------------
-/** v0.11: the landing. seqc_landHold(): from the next beat the kick is out and, bar by bar, the
- * other voices loop three steps, two steps, then share out the 16ths, until a landing is set.
- * seqc_landAt(): the pattern as it is comes back at step absStep; the hole 16ths before it are
- * silent (4: but for one snare on the last). Without a hold before it only the hole is left out.
- * seqc_landings() counts the landings reached, at the boundary, before stepBoundary() */
-void seqc_landHold(void);
-void seqc_landAt(uint32_t absStep, uint8_t hole);
-uint8_t seqc_landings(void);
-/** no landing and no hold any more: the pattern goes on as it is, landings is not counted */
-void seqc_landOff(void);
-/** LICHOMAT v0.13: the kick out by hand. From the 16th after seqc_kickHold() on the hits of track 0
- * are dropped as they fire (counted in muteDrops), all else goes on, its own held roll too. After
- * seqc_kickBack() it is back on the next one of the master track's bar, early hits of the one
- * included; if the silence would begin on that one, on the one after it. A hand that lets go on
- * the one is late half of the time: in the first 16th of a bar (master grid: swing and a track's own
- * tempo do not move it) it is back on the bar's second beat instead. The track's mute stays as it is.
- * A stop, a rewind and a seek put the kick back, but while it is held it stays out, from the first
- * step after them too. seqc_kickHold() is ignored while stopped */
-void seqc_kickHold(void);
-void seqc_kickBack(void);
-/** the beat of the bar on which a kick let go now is back: 2 in a bar's first 16th, else 1 */
-uint8_t seqc_kickBeat(void);
 /** the first step at least least steps from the one that plays, at the start of a unit of unit
  * 16ths of the bar (unit a power of two; more than 16: counted from the start). In a pattern
  * that does not fill whole bars: at the pattern's own start */
 uint32_t seqc_nextLine(uint8_t unit, uint8_t least);
-//------------------------------------------------------------------------------
-/** v0.11: a held roll starts at 45 and is at SEQC_ROLL_VELOCITY after a beat; off after
- * seqc_init() */
-void seqc_setRollRamp(bool on);
 
 //------------------------------------------------------------------------------
 // Queries. Pure reads, allowed at any time in the core's context, also inside

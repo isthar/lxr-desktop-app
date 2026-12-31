@@ -80,6 +80,7 @@ set(LXR_SOURCES_DSP
     Src/Soundengine/DSPAudio/FX/Delay.c
     Src/Soundengine/DSPAudio/FX/Distortion.c
     Src/Soundengine/DSPAudio/FX/DjFilter.c
+    Src/Soundengine/DSPAudio/FX/bed.c
     Src/Soundengine/DSPAudio/FX/perfFx.c
     Src/Soundengine/DSPAudio/FX/FxRamBuffer.c
     Src/Soundengine/DSPAudio/FX/Reverb.c
