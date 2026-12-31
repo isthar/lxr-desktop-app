@@ -568,15 +568,15 @@ takcie po ryku, wyłączyć dwa takty później (w demach takty 2–3 i 10–11)
 przez te trzy ćwierćnuty nie bierze nowych stóp (zamrożony pogłos nie przyjmuje sygnału).
 
 **Firmware.** Te kity potrzebują LICHOMAT v0.4 lub nowszego, v0.7 nie jest konieczne. Pogłos, jego
-przyciszanie (rumble: `dck`, `ddp`), zamrożenie i delay zsynchronizowany z tempem (`syn`) weszły
-w v0.4 (z nich korzysta też nowa perkusja), a od v0.4 do v0.8 nie doszedł żaden parametr kitu:
-v0.5–v0.7 dodały tylko ustawienia globalne, nagrywania, ścieżki i kroku (`trg`, `rqn`, `tpl`, `amt`,
-`vtp`, `vdp`, `mic`), v0.8 generator wzorców, którego ustawienia się nie zapisują, a plik kitu ma wciąż
-268 bajtów. Zbudowane i zmierzone są na v0.7; na v0.4 nie były mierzone (v0.5 zaczyna głos co do
-próbki, v0.4 co blok 1,45 ms). Wzorce dem z generatora (`sub`, `hat`, `prc`, `rar`) to prototyp v0.8;
-kity ich nie potrzebują, kroki można wpisać ręcznie. Pogłos zostaje przy połowie częstotliwości
-próbkowania (Q34); jeśli H12 i U20 wybiorą jego wersję oszczędną, trzeba te kity zmierzyć jeszcze raz,
-jak `HUSTAWKA`.
+przyciszanie (rumble: `dck`, `ddp`), zamrożenie i delay zsynchronizowany z tempem (`syn`) weszły w v0.4
+(z nich korzysta też nowa perkusja), a od v0.4 do v0.12 nie doszedł żaden parametr kitu: v0.5–v0.7
+dodały tylko ustawienia globalne, nagrywania, ścieżki i kroku (`trg`, `rqn`, `tpl`, `amt`, `vtp`, `vdp`,
+`mic`), v0.8 generator wzorców i v0.12 ekrany PLAY, których ustawienia się nie zapisują, oraz stronę
+rytmu, która pisze zwykłe kroki, a plik kitu ma wciąż 268 bajtów. Zbudowane i zmierzone są na v0.7; na
+v0.4 nie były mierzone (v0.5 zaczyna głos co do próbki, v0.4 co blok 1,45 ms). Wzorce dem z generatora
+(`sub`, `hat`, `prc`, `rar`) to prototyp v0.8; kity ich nie potrzebują, kroki można wpisać ręcznie.
+Pogłos zostaje przy połowie częstotliwości próbkowania (Q34); jeśli H12 i U20 wybiorą jego wersję
+oszczędną, trzeba te kity zmierzyć jeszcze raz, jak `HUSTAWKA`.
 
 **Demo.** `demo/echo.wav`, `fala.wav` i `ryk.wav` grają wzorzec `ghost` (`GHOST_PATTERN` w
 `tools/kit_build.py`, 8 taktów, 143 BPM): stopa 4/4, ghost kicki na 4, 7, 12, 15 (G 127 na 7 i 15,

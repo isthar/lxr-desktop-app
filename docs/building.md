@@ -15,10 +15,16 @@ repository's root folder.
 
 ## Installing LICHOMAT
 
-Install `LXR_V2_LICHOMAT_<version>.img` like any other update, see
+Download `LXR_V2_LICHOMAT_0.12.img` from the
+[releases](https://github.com/isthar/lxr-desktop-app/releases) (0.12 is the first version with a
+ready-made update file) or [build it](#building-lichomat-on-a-mac). `shasum -a 256 <file>` (on Windows
+`certutil -hashfile <file> SHA256`) prints the checksum of a downloaded file; it must be the one in the
+release's notes.
+
+Back up the SD card, then install the file like any other update, see
 [Installing the update](#installing-the-update). First delete every other `LXR*.img` file from the SD
 card: the updater installs the first one it finds. After the update the start-up screen shows
-`LICHOMAT` and `v0.8 unofficial`.
+`LICHOMAT` and `v0.12 unofficial`.
 
 ## Going back to the official firmware
 
@@ -76,7 +82,8 @@ hand, first `source tools/env.sh` (bash or zsh). On other systems follow
 Every LXR has a built-in updater (the bootloader) that installs new firmware from the SD card. You
 don't need any extra hardware:
 
-1. [Build the firmware](#building-the-firmware). This creates the update file `LXR_V2_LICHOMAT_<version>.img`.
+1. Download the update file `LXR_V2_LICHOMAT_<version>.img` from the releases, or
+   [build the firmware](#building-the-firmware), which creates it.
 2. [Copy it to the SD card and install it](#installing-the-update) on the LXR.
 
 ### Building the firmware
@@ -124,7 +131,7 @@ When the build has finished it shows where the update file is and how to install
 ```
 ======================================================================
   Firmware update file:
-    .../lxr-desktop-app/build/release/LXR_V2_LICHOMAT_0.8.img
+    .../lxr-desktop-app/build/release/LXR_V2_LICHOMAT_0.12.img
   ...
 ```
 
@@ -133,8 +140,8 @@ The version in the file name, and on the LXR's start-up screen, is set by `proje
 
 ### Installing the update
 
-1. Copy `LXR_V2_LICHOMAT_<version>.img` from `build/release/` to the top folder of the SD card. Delete any
-   older `LXR*.img` files from the card: the updater installs the first one it finds.
+1. Copy `LXR_V2_LICHOMAT_<version>.img` (your own build is in `build/release/`) to the top folder of the
+   SD card. Delete any older `LXR*.img` files from the card: the updater installs the first one it finds.
    On a Mac, eject the card in Finder before you take it out. Finder also leaves hidden files starting
    with `._` on the card; the updater ignores them.
 2. Switch the LXR off and put the card in.
@@ -156,7 +163,7 @@ If the updater stops with one of these messages, switch the LXR off, fix the cau
 | `LXRE*.img` / `Not Found!` | No update file in the top folder of the card. The file name must start with `LXR` and end with `.img`. |
 | `Can't open` / `LXRE*.img!` | The update file couldn't be read. Copy it to the card again. |
 | `LXR*.img` / `Not Valid!` | The file isn't an update for the desktop LXR (for example a Eurorack module update, or a damaged file). |
-| `LXR*.img` / `Wrong Size!`, `Wrong` / `Checksum!` | The file is damaged or incomplete. Build it again or copy it to the card again. |
+| `LXR*.img` / `Wrong Size!`, `Wrong` / `Checksum!` | The file is damaged or incomplete. Download or build it again, or copy it to the card again. |
 | `Can't erase` / `Flash!`, `Flash write` / `Error!` | Writing the firmware to the LXR's memory failed. Switch the LXR off and try the update again. |
 
 ## Build options
@@ -218,7 +225,7 @@ The `build/` folder is never committed to git.
 |----------|---------------------------|--------|-------------------------------------------------------|
 | FLASH    | 0x08000000 – 0x08007FFF   | 32 KB  | Bootloader (`LXR_V2_STM32F765_Bootloader`)            |
 | FLASH    | 0x08008000 –              | 992 KB | This firmware (`VECT_TAB_OFFSET` 0x8000)              |
-| ITCM     | 0x00000000                | 16 KB  | `IN_ITCM_RAM` hot DSP code, copied there by `main()`  |
+| ITCM     | 0x00000000                | 16 KB  | `IN_ITCM_RAM` hot DSP code, `memset()` and `memcpy()`, copied there by `Reset_Handler` |
 | DTCM     | 0x20000000                | 128 KB | `INDTCM`/`INDTCMZ` data, DMA buffers, the stack       |
 | RAM      | 0x20020000                | 384 KB | `.data`, `.bss`, heap                                 |
 
