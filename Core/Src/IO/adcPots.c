@@ -32,10 +32,6 @@ uint16_t adc2_buf_old[ADC2_BUF_LEN];
 
 float adc_faderValues[6];
 
-uint16_t adc_potValues[4];
-//uint16_t adc_potAvg[4];
-
-uint8_t adc_idx = 0;
 uint8_t adc2_idx = 0;
 
 
@@ -171,87 +167,59 @@ uint16_t calcPosition(uint16_t a, uint16_t b)
 }
 //------------------------------------------------------------------------
 
+/* LICHOMAT v0.14: a pot counts as far as it was turned. fw 1.7 made one step of each look, however far the pot had
+ * come since the last one, so a quick turn lost up to a third of its way. Its place is kept in degrees, and what is
+ * not a whole step yet waits for the next look, until the hand turns back */
+#define POT_STEP	2	/* degrees: 254 from 0 to 127, as a slow turn always was */
+#define POT_LIST	16	/* an entry of a list; and the tempo's two lowest, which are none */
+#define POT_MOST	8	/* steps in a look, the others come with the next ones: a worn wiper jumps further than a hand */
+static int16_t pot_at[4], pot_rest[4];
+static uint8_t pot_known;	/* a bit each: where it stands at first is no turn */
+
 void adc_checkPots()
 {
-#if AVR
-	//adc_potAvg
-	
-	//if((adcCnt++)&0x07 == 0x00)
-	{
-		for(uint8_t i=0;i<4;i++)
-		{	
-		
-			uint16_t newValue = adc_readAvg(i,4);//adc_read(i);
-		
-		   if ((newValue > ( adc_potValues[i] + HYSTERSIS)) ||
-			   ( adc_potValues[i] > (newValue + HYSTERSIS)))
-		   {
-			   adc_potValues[i] = newValue;
-			   menu_parseKnobValue(i,(uint8_t)(newValue>>2));
-			   menu_repaintAll();
-		   } 
-		}
-	}
-#else
-
-	//uint8_t i = adc_idx;
 	for(uint8_t i=0;i<4;i++)
 	{
-		if( ((adc_buf[i*2]>>4) > ((adc_buf_old[i*2]>>4) + HYSTERSIS)) ||
-			((adc_buf_old[i*2]>>4) > ((adc_buf[i*2]>>4) + HYSTERSIS)))
+		const int16_t wiper = (int16_t)(adc_buf[i*2]>>4);
+		if(abs(wiper - (int16_t)(adc_buf_old[i*2]>>4)) > HYSTERSIS)
 		{
-
-			//slow down menu dtype
-			const uint8_t paramDType = menu_getDisplayParameterType(i);
-			uint8_t shiftAmount = 1;
-			if(paramDType == DTYPE_MENU) shiftAmount = 4;
-
-      uint8_t activePage		= (getMenuIndx()&MASK_PAGE)>>PAGE_SHIFT;
-      uint8_t activeParameter	= getMenuIndx() & MASK_PARAMETER;
-      uint8_t isOn2ndPage		= ( activeParameter > 3) * 4;
-      uint16_t paramNr				= pgm_read_word(&menuPages[menu_activePage][activePage].bot1 +
-        i + isOn2ndPage);
-      if (paramNr == PAR_BPM && (activeParameters[paramNr] == 0 || activeParameters[paramNr] == 1))
-      {
-        shiftAmount = 4;
-      }
-
-
 			adc_buf_old[i*2] = adc_buf[i*2];
-			//>> 1 to reduce resolution and increase pot travel
-			uint16_t newValue = calcPosition(adc_buf[i*2]>>4, adc_buf[i*2+1]>>4) >>shiftAmount;
-
-		   if (newValue !=  adc_potValues[i] )
-		   {
-			   int16_t diff = newValue - adc_potValues[i];
-			   if((paramDType == DTYPE_MENU)) diff *= 2;
-			   adc_potValues[i] = newValue;
-
-			   if( abs(diff) < 40 )
-			   {
-				   if(menu_parseKnobValue(i,diff>0?1:-1))
-				   {
-					  // menu_repaintAll();
-					   menu_repaint();
-					   //menu_fastRefreshDisplay();
-					   /*
-					   sendDisplayBuffer();
-					   sendDisplayBuffer();
-					   sendDisplayBuffer();
-					   sendDisplayBuffer();
-					   sendDisplayBuffer();
-					   sendDisplayBuffer();
-					   */
-				   }
-			   }
-		   }
+			const int16_t at = (int16_t)calcPosition((uint16_t)wiper, adc_buf[i*2+1]>>4);
+			int16_t way = (int16_t)(at - pot_at[i]);
+			pot_at[i] = at;
+			if(!(pot_known & (1u << i)))
+			{
+				pot_known |= (uint8_t)(1u << i);
+				continue;
+			}
+			if(way > 180) way -= 360;	/* over the turn's end */
+			else if(way < -180) way += 360;
+			if((way > 0) != (pot_rest[i] > 0)) pot_rest[i] = 0;
+			pot_rest[i] += way;
 		}
-	}
+		if(abs(pot_rest[i]) < POT_STEP)
+			continue;
 
-	adc_idx++;
-	if(adc_idx>=4)adc_idx=0;
-#endif
-};
+		int16_t unit = POT_STEP;
+		if(menu_getDisplayParameterType(i) == DTYPE_MENU) unit = POT_LIST;
+		else
+		{
+			const uint8_t activePage		= (getMenuIndx()&MASK_PAGE)>>PAGE_SHIFT;
+			const uint8_t activeParameter	= getMenuIndx() & MASK_PARAMETER;
+			const uint8_t isOn2ndPage		= ( activeParameter > 3) * 4;
+			const uint16_t paramNr			= pgm_read_word(&menuPages[menu_activePage][activePage].bot1 + i + isOn2ndPage);
+			if((paramNr == PAR_BPM) && (activeParameters[paramNr] <= 1)) unit = POT_LIST;
+		}
+		int16_t steps = (int16_t)(pot_rest[i] / unit);
+		if(steps == 0)
+			continue;
+		if(steps > POT_MOST) steps = POT_MOST;
+		else if(steps < -POT_MOST) steps = -POT_MOST;
+		pot_rest[i] = (int16_t)(pot_rest[i] - steps * unit);
+		if(menu_parseKnobValue(i, steps))
+			menu_repaint();
+	}
+}
 //------------------------------------------------------------------------
 void adc_checkFaders()
 {

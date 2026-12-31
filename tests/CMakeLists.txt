@@ -250,6 +250,15 @@ if(TARGET test_buttons)
     set_source_files_properties(${LXR_ROOT}/Core/Src/buttonHandler.c PROPERTIES COMPILE_OPTIONS -w)
 endif()
 
+# LICHOMAT v0.14: the four pots, adcPots.c as it is with the test's own menu page
+seqc_add_test(test_pots      IDS PO1 PO2 PO3 PO4 PO5 EXTRA ${LXR_ROOT}/Core/Src/IO/adcPots.c)
+if(TARGET test_pots)
+    target_include_directories(test_pots BEFORE PRIVATE stubs/buttons stubs)
+    target_include_directories(test_pots SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
+    target_compile_definitions(test_pots PRIVATE _DEFAULT_SOURCE INDTCMZ=)
+    set_source_files_properties(${LXR_ROOT}/Core/Src/IO/adcPots.c PROPERTIES COMPILE_OPTIONS -w)
+endif()
+
 # LICHOMAT v0.11: the way back to the defaults, perfHome.c as it is with the test's own clock and sequencer
 seqc_add_test(test_perfhome  IDS PH1 PH2 PH3 PH4 PH5 PH6 PH7 PH8 PH9 PH10 PH11 EXTRA ${LXR_ROOT}/Core/Src/perfHome.c)
 if(TARGET test_perfhome)

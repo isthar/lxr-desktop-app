@@ -13,7 +13,7 @@
  *   table[row][1024]; CI runs the same test under ASan. With U8's pitch
  *   modulation, the attack also passes 2^32 in freq2PhaseIncr1024() (F6b).
  * - F11: a power-on with the knobs off 0 degrees, with and without a card: the
- *   boot's first adc_checkPots() edits, and the edit reads the morph target.
+ *   boot's first adc_checkPots() edited, and the edit read the morph target.
  * - F12: a pattern select by the step buttons fills the Euclid parameters from
  *   the active voice, not from track 16 past the generator's arrays.
  *
@@ -284,10 +284,10 @@ TEST(M15_f9_band10)
 
 /* --- F11 -------------------------------------------------------------------------- */
 
-/* The boot's first adc_checkPots() (appMain.c:178) compares with positions that
- * start at 0 (spec 4.6), so a knob at 40 degrees is an edit of +1 (M8). The edit
- * runs preset_getMorphValue() (menu.c:4304), which reads morphParameters[index]
- * (presetManager.c:2263). fw 1.7 set the morph target only later in the boot
+/* The boot's first adc_checkPots() (appMain.c) compared with positions that start at
+ * 0 (spec 4.6), so a knob at 40 degrees was an edit of +1 (LICHOMAT v0.14: no more,
+ * M8; the order below stays). The edit runs preset_getMorphValue() (menu.c), which
+ * reads morphParameters[index]. fw 1.7 set the morph target only later in the boot
  * (appMain.c:356 with a card, F2's line without), and UBSan stopped at the NULL
  * pointer. One boot per process, so a child boots without a card and the parent
  * with one; all four knobs at 40 degrees. */

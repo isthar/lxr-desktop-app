@@ -4,15 +4,14 @@
  * M8 without the output jacks (stage 1b spec 4.6, 12.1): the panel's inputs at
  * the firmware's poll points. One button transition per scan; Gray changes 1 ms
  * apart; 'encoder +10' moves the load page's kit number by 10; a 40 ms push seen
- * in every sampling phase; 134 steps per knob turn on a normal parameter and 22
- * on a list parameter; no edit at boot with the knobs at 0 degrees; fader i
+ * in every sampling phase; 180 steps per knob turn on a normal parameter and 22
+ * on a list parameter; no edit at boot wherever the knobs stand; fader i
  * reaching adc_getFaderVolume(i-1).
  *
- * The knob counts are edits, the +1 and -1 calls of menu_parseKnobValue()
- * (adcPots.c:232), not changes of the parameter's value: COA starts at 31 and
- * stops at 127 after 96 edits, and the waveform list has 6 entries. The tests
- * hold the parameter in mid-range before each pass, so that its range does not
- * hide an edit.
+ * The knob counts are the steps that menu_parseKnobValue() gets (adcPots.c),
+ * not changes of the parameter's value: COA starts at 31 and stops at 127 after
+ * 96 of them, and the waveform list has 6 entries. The tests hold the parameter
+ * in mid-range before each pass, so that its range does not hide a step.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -200,10 +199,9 @@ TEST(M8_fw_push_phases)
 }
 
 /* Turn knob 360 degrees (spec 4.6: the model ramps 1 degree per pass) and count
- * the edits of param over 500 passes. Before each pass the parameter is set to
- * mid, so that each edit shows as mid +1 or mid -1: a pass makes at most one edit,
- * because the knob moves once, at the pass's start, and only the first of the
- * pass's four adc_checkPots() calls sees that. */
+ * the steps of param over 500 passes. Before each pass the parameter is set to
+ * mid, so that each step shows as mid +1 or mid -1; the knob moves once in a pass,
+ * at its start, and the first of the pass's four adc_checkPots() calls sees that. */
 static void knobTurn(unsigned knob, unsigned param, uint8_t mid, unsigned *up, unsigned *down, unsigned *lastEdit)
 {
 	bootNoCard();
@@ -215,36 +213,31 @@ static void knobTurn(unsigned knob, unsigned param, uint8_t mid, unsigned *up, u
 		activeParameters[param] = mid;	/* at a pass boundary, as a direct call */
 		emu_runUntil(emu_now() + 1u);	/* one pass */
 		const int d = (int)activeParameters[param] - (int)mid;
-		ASSERT_TRUE(d >= -1 && d <= 1);
+		ASSERT_TRUE(d >= -2 && d <= 2);		/* two of them where the angle's truncation held one back */
 		if (d)
 			*lastEdit = pass;
 		if (d > 0)
-			(*up)++;
+			*up += (unsigned)d;
 		else if (d < 0)
-			(*down)++;
+			*down += (unsigned)-d;
 	}
 }
 
 /* Under the wiper model of spec 4.6, wiper a moves 4095/180 = 22.75 counts per
- * degree, so its change exceeds HYSTERSIS (40, adcPots.c:20) every 2 degrees: 180
- * times in a turn. calcPosition() gives the angle, truncated; shifted by 1, it is
- * unchanged at 45 of them, and at 360 degrees it wraps to 0, a jump of 179 that
- * the abs(diff) < 40 window drops (adcPots.c:230). 180 - 45 - 1 = 134. The spec's
- * M8 allows 134 +- 5; the count is exact here. */
+ * degree, so its change exceeds HYSTERSIS (40, adcPots.c) every 2 degrees: 180
+ * times in a turn, and LICHOMAT v0.14 counts all of the way, over the turn's end
+ * too. (fw 1.7 made 134 steps of it: the truncated angle was the same at 45 of the
+ * looks, and the turn's end was dropped.) */
 TEST(M8_fw_knob_normal)
 {
 	unsigned up, down, lastEdit;
 	knobTurn(1, PAR_COARSE1, 63, &up, &down, &lastEdit);
-	ASSERT_EQ(up, 134);
+	ASSERT_EQ(up, 180);
 	ASSERT_EQ(down, 0);
-	/* one pass per degree, the last edit at 356 degrees (at 358 the shifted
-	 * position is unchanged): a faster ramp could give the same count (2 degrees
-	 * per pass also gives 134), but in 178 passes */
-	ASSERT_EQ(lastEdit, 356);
+	ASSERT_EQ(lastEdit, 360);	/* one pass per degree */
 }
 
-/* A list parameter (DTYPE_MENU) shifts the position by 4: a new value every 16
- * degrees, 22 in a turn, and the wrap's jump of 22, doubled to 44, is dropped. */
+/* A list parameter (DTYPE_MENU) takes a step every 16 degrees, 22 in a turn */
 TEST(M8_fw_knob_list)
 {
 	unsigned up, down, lastEdit;
@@ -254,17 +247,13 @@ TEST(M8_fw_knob_list)
 	ASSERT_EQ(lastEdit, 352);
 }
 
-/* The boot's adc_checkPots() calls compare with adc_buf_old and adc_potValues,
- * which start at 0 (spec 4.6). At 40 degrees the first position, 40 >> 1 = 20, is
- * an edit of +1; at 0 degrees it is 0, no edit. One boot per process, so the
- * child boots at 40 degrees.
+/* LICHOMAT v0.14: the boot's adc_checkPots() calls only learn where a knob stands. In
+ * fw 1.7 they compared with a place of 0, so a knob at 40 degrees was an edit of +1.
+ * One boot per process, so the child boots at 40 degrees.
  *
  * The value is read inside the boot, in the HAL_Delay(1000) after 'No Card!': the
- * boot's later preset_init(0) (appMain.c:698) loads the init kit over any edit,
- * so after the boot both read 31.
- *
- * The child's edit runs preset_getMorphValue() (menu.c:4304), which reads the
- * morph target; F11 sets it before the boot's first adc_checkPots() (M15_f11). */
+ * boot's later preset_init(0) (appMain.c) loads the init kit over any edit, so after
+ * the boot both read 31. */
 static uint8_t inBoot[2];	/* the value inside the boot, then after it */
 static int inBootSeen;
 
@@ -311,7 +300,7 @@ TEST(M8_fw_no_edit_at_boot)
 	int status = 0;
 	ASSERT_EQ(waitpid(child, &status, 0), child);
 	ASSERT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) == 0);
-	ASSERT_EQ(childValues[0], inBoot[0] + 1u);
+	ASSERT_EQ(childValues[0], inBoot[0]);
 	ASSERT_EQ(inBoot[0], 0);	/* activeParameters is still all zero there */
 	ASSERT_EQ(childValues[1], inBoot[1]);
 }
