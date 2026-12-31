@@ -1002,9 +1002,9 @@
     {
       "id": "E8.20",
       "epic": "E8",
-      "status": "w toku",
-      "title": "Modwerk: wpis LICHOMAT na stronie LXR-02 mówi „smoke-tested on the LXR-02, full hardware checks to come” zamiast „not yet tested on hardware”; PR #3303 z isthar/modwerk (gałąź lxr-02-lichomat-smoke-test), czeka na CI i merge",
-      "updated": "2026-12-30"
+      "status": "zrobione",
+      "title": "Modwerk: wpis LICHOMAT na stronie LXR-02 mówi „smoke-tested on the LXR-02, full hardware checks to come” zamiast „not yet tested on hardware”; PR #3303 z isthar/modwerk (gałąź lxr-02-lichomat-smoke-test), scalony 30.12",
+      "updated": "2026-12-31"
     },
     {
       "id": "E9.1",
@@ -5578,6 +5578,11 @@
       "n": 716,
       "at": "2026-12-31 10:03",
       "text": "E8.22, E8.23, E10.25–E10.29, M24: 0.12 wydane na GitHubie (tag v0.12, main 205489d): plik .img, ten sam, który gra na LXR, dema, film, nowa instrukcja z undo na początku. 0.13 w budowie (E10.30–E10.32)."
+    },
+    {
+      "n": 717,
+      "at": "2026-12-31 10:03",
+      "text": "E8.20: PR #3303 na Modwerku scalony 30.12: wpis LICHOMAT mówi „smoke-tested on the LXR-02”."
     }
   ]
 }
