@@ -535,6 +535,7 @@ static inline int32_t pfx_half(float x)
  * its breath from the hits: nothing in it stands still while the groove plays */
 #define KIND_MIX (1.f / BLOCKS(23.f))		/* over to the room, and from there to another kind */
 #define KIND_REST 0.12f				/* what stays of the room beside it */
+#define KIND_OPENS 60.f				/* the turns in which a new kind's top opens, a third of a second */
 #define HZ(f) (PI2 / FS_HALF * (f))
 
 static float pfx_rnd(void)
@@ -558,10 +559,13 @@ static uint8_t pfx_kindNow(void)
 	{
 		vk.mix -= KIND_MIX;
 		if(vk.mix <= 0.f)
-		{	/* the room alone: the next one starts from nothing */
+		{	/* the room alone: the next one starts from nothing, and with its top shut: what it has there is known
+			 * from means only, and until they are it counts as all the room has (0 after the knob's 0). Open,
+			 * the screech began with a shriek, up to 14 dB over all that a dark mix has at the top */
 			memset(&vk, 0, offsetof(__typeof__(vk), call));
 			vk.kind = want;
-			vk.make = vk.cap = vk.high = vk.c = 1.f;
+			vk.make = vk.c = 1.f;
+			vk.ownTop = v.wetMs / (v.norm * v.norm);
 			vk.room = v.gain * 32768.f;
 		}
 	}
@@ -584,7 +588,8 @@ static void __attribute__((noinline)) pfx_kindTurn(uint32_t n)
 	const float g = v.level * v.norm * v.held;
 	const float make2 = fminf((vk.roomMs + 1e-5f) / (vk.ownMs + 1e-5f), 16.f) * loud[vk.kind] * (1.f + 0.2f * k);
 	vk.make = sqrtf(make2);
-	vk.cap = sqrtf(fminf((800.f * vk.topMs + 1e-9f) / (g * g * make2 * vk.ownTop + 1e-9f), 1.f));
+	vk.cap = sqrtf(fminf((800.f * vk.topMs + 1e-9f) / (g * g * make2 * vk.ownTop + 1e-9f), 1.f))
+		* fminf((float)vk.ran * (1.f / KIND_OPENS), 1.f);
 	vk.high += 0.04f * (vk.cap - vk.high);
 	vk.split = onePole(600.f + 900.f * fminf(2.f * vk.high, 1.f), FS_HALF);
 

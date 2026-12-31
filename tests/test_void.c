@@ -14,7 +14,8 @@
  * each of them. VO11 back in the room it is the room, bit for bit; VO12 each kind is as loud as the room at
  * every step of the knob; VO13 none has more at the top than the mix has there; VO14 no tone stands still for a
  * beat; VO15 one crosses over to another in 20 to 60 ms without a click or a burst; VO16 each is a sound of its
- * own; VO17 nothing makes one run away; VO18 none of them pushes the speaker to one side.
+ * own; VO17 nothing makes one run away; VO18 none of them pushes the speaker to one side; VO19 none begins with a
+ * shriek.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -793,6 +794,57 @@ TEST(VO18_none_pushes_the_speaker_to_one_side)
 		}
 		printf("%s, sound %d: %.1f dB of it are under 15 Hz\n", kindName[kind], with[s], 10 * log10(under / all));
 		ASSERT_TRUE(under < 0.02 * all);
+	}
+}
+
+/** the loudest 50 ms between 1.5 and 5 kHz from block a to b, of what is added or of the mix, dB */
+static double sting(int mix, int a, int b)
+{
+	const double lo = 1 - exp(-2 * PI * 1500 / FS), hi = 1 - exp(-2 * PI * 5000 / FS);
+	double h[4] = { 0 }, l[4] = { 0 }, sum = 0, most = 0;
+	for (int i = (a - 34) * N; i < b * N; i++) {
+		double x = mix ? plain[i] : out[i] - plain[i];
+		for (int k = 0; k < 4; k++) {		/* four poles on each side */
+			h[k] += lo * (x - h[k]);
+			x -= h[k];
+		}
+		for (int k = 0; k < 4; k++)
+			x = l[k] += hi * (x - l[k]);
+		sum += (i >= a * N) * x * x;
+		if (i % (7 * N) == 0) {			/* a window that forgets in 50 ms, looked at every 10 */
+			most = fmax(most, sum);
+			sum *= exp(-10. / 50);
+		}
+	}
+	return 10 * log10(most + 1e-9);
+}
+
+TEST(VO19_a_kind_does_not_begin_with_a_shriek)
+{
+	/* what a kind has at the top is held under the mix's by means that it does not have yet: in its first quarter of
+	 * a second it is well under what it has there later, or the mix ever. After another kind, and when the knob
+	 * comes up from 0 with the kind chosen before: nothing is known of the mix then either */
+	static const uint8_t with[] = { BEAT, BUS };
+	for (unsigned s = 0; s < sizeof with; s++) {
+		PLAY(plain, with[s], 0, { 0, MIX, 1 });
+		const double mix = sting(1, SECOND, BLOCKS);
+		for (int b = 1; b < PERFFX_VOID_KINDS; b++)
+			for (int a = -1; a < PERFFX_VOID_KINDS; a++) {
+				double most = -99;
+				if (a == b)
+					continue;
+				for (int at = 2690; at < 3035; at += 230) {
+					kind = (uint8_t)(a < 0 ? b : a);
+					if (a < 0)
+						PLAY(out, with[s], 0, { 10, VOID, 0 }, { at, VOID, 127 });
+					else
+						PLAY(out, with[s], 0, { 10, VOID, 90 }, { at, KIND, b });
+					const double first = sting(0, at + 14, at + 172), later = sting(0, at + SECOND, BLOCKS);
+					most = fmax(most, first - fmax(mix, later));
+				}
+				printf("sound %d, %s to %s: %+.1f dB\n", with[s], a < 0 ? "0" : kindName[a], kindName[b], most);
+				ASSERT_TRUE(most < -8);
+			}
 	}
 }
 
