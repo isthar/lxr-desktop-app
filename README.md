@@ -6,7 +6,7 @@ and a tape echo. Under the same knobs: how it moves over 16 bars, how the beat c
 dirt. Your pattern plays exactly as you wrote it. Mute the kick and the room opens. Gone too far? One button takes it all
 home, pressed again it brings it all back.
 
-![LICHOMAT Emu on the PLAY screen: djf, dub, voi and col while the pattern runs](docs/lichomat/img/emu-play.png)
+![LICHOMAT Emu on the PLAY screen: voi, col and dub are turned up, then mov, gat and snd on the second page; BAR < takes it all home and brings it back](docs/lichomat/img/emu-play.gif)
 
 LICHOMAT turns the drum machine into a groovebox for minimal groove techno. It is built on the source Erica
 Synths published under the GPL, and not made, approved or supported by them. The same firmware also runs on
