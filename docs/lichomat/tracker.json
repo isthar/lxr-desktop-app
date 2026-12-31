@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2026-12-31 17:28",
-    "phase": "Etap 5: 0.12 wydane; po próbie 0.13 na LXR (31.12) powstaje 0.14: tło na gałkach",
-    "focus": "0.14: tło (voi: intensywność i barwa, ruch, ciche odgłosy) na gałkach, wyświetlacz, szum hi-hatów",
+    "updated": "2026-12-31 20:38",
+    "phase": "Etap 5: 0.12 wydane; 0.14 po Twoim werdykcie z 31.12: tło na gałkach, zbudowane, trwa recenzja",
+    "focus": "0.14: tło na gałkach. Zbudowane, w recenzji",
     "branch": "main",
-    "head": "205489d",
-    "next": "Ty: nic na teraz; plan strony PLAY i nagrania przyjdą do odsłuchu. Gdy chcesz: posty (E8.24), obrazek podglądu (E8.18), szkic wydania emulatora i wtyczki (E8.19), Actions (E8.5)",
-    "updated_at": "2026-12-31T17:28:00+01:00",
-    "now": "Analiza: wyświetlacz, hi-haty i brzmienie kitów, tło w kawałkach wzorcowych, mapa strony PLAY"
+    "head": "8ed8863",
+    "next": "Ty: nic na teraz. Po recenzji dostaniesz obraz 0.14 na próbę, krótką ściągę i nagrania",
+    "updated_at": "2026-12-31T20:38:00+01:00",
+    "now": "Recenzja 0.14: silnik tła, strona PLAY, modulacja, zapas procesora, brzmienie na 28 kitach"
   },
   "epics": [
     {
@@ -1548,15 +1548,15 @@
     {
       "id": "E10.33",
       "epic": "E10",
-      "status": "w toku",
-      "title": "0.14: wyświetlacz bez połówek znaków (jf, *.F zamiast DJF): test, który pokazuje błąd, potem poprawka",
+      "status": "zrobione",
+      "title": "0.14: wyświetlacz bez połówek znaków (jf, *.F zamiast DJF): przyczyna znaleziona, poprawka i dziewięć testów; błąd był też w firmware 1.7",
       "updated": "2026-12-31"
     },
     {
       "id": "E10.34",
       "epic": "E10",
-      "status": "w toku",
-      "title": "Hi-haty szumią, kity brzmią inaczej? Porównanie firmware 1.7, 0.12 i 0.13 na Twoich kitach, głos po głosie",
+      "status": "zrobione",
+      "title": "Hi-haty i kity: hi-haty grają jak w 1.7, szum dokładały gst, rol i dub; ping-pong (od 0.6) i LFO wyzwalane głosem (od 0.5) brzmiały inaczej niż w 1.7, w 0.14 grają znów jak tam",
       "updated": "2026-12-31"
     },
     {
@@ -1569,8 +1569,8 @@
     {
       "id": "E10.36",
       "epic": "E10",
-      "status": "do zrobienia",
-      "title": "0.14: nowa strona PLAY: tło na gałkach (voi: intensywność i barwa, ruch, ciche odgłosy), nic pod SHIFT; bez gst rol tri gap i bez rodzajów voi",
+      "status": "w toku",
+      "title": "0.14: nowa strona PLAY: djf dub voi col i mov gat snd drt, BAR < i BAR > do domu i z powrotem, nic pod SHIFT poza undo; zbudowane, trwa recenzja",
       "updated": "2026-12-31"
     }
   ],
@@ -5642,6 +5642,11 @@
       "n": 719,
       "at": "2026-12-31 17:28",
       "text": "E8.25, E10.33–E10.36, E8.27: werdykt po 0.13 zapisany. voi, djf i dub zostają, drt może zostać; gst, rol, tri, gap i rodzaje voi wylatują z PLAY. Ruszyły: poprawka wyświetlacza, porównanie brzmienia kitów z firmware 1.7 i pomiar tła w ośmiu kawałkach wzorcowych. Z tego powstanie nowa strona PLAY: tło na gałkach."
+    },
+    {
+      "n": 720,
+      "at": "2026-12-31 20:38",
+      "text": "E10.33, E10.34, E10.36: 0.14 stoi na gałęzi v0.14-sound. Strona PLAY ma osiem gałek na dwóch stronach (djf dub voi col, mov gat snd drt), a BAR < i BAR > zabierają je do domu i oddają z powrotem. Wyświetlacz naprawiony. Hi-haty nie są zepsute: szum między uderzeniami dokładały gst, rol i dub. Dwie zmiany brzmienia kitów względem 1.7 (ping-pong, LFO wyzwalane głosem) cofnięte. Na LXR 0.14 jeszcze nie grało."
     }
   ]
 }
