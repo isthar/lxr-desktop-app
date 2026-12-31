@@ -957,6 +957,52 @@ static void seqc_noteOffDue(uint8_t track)
 	seqc.host.noteOff(seqc.host.ctx, track);
 }
 //------------------------------------------------------------------------------
+/** LICHOMAT v0.13: the kick out by hand (seqc_kickHold()): a window of master 16ths. A drop at fire
+ * time and not a mute, so that scatter, which looks at the mutes, goes on as if the kick played */
+enum { SEQC_KICK_IN, SEQC_KICK_HELD, SEQC_KICK_BACK };
+static struct
+{
+	uint8_t state;			/**< SEQC_KICK_*; BACK: let go, until is the next line */
+	uint32_t from, until;		/**< no kick from the first to before the second */
+} seqc_kick;
+
+static bool seqc_kickIsOut(const seqc_event_t *ev)
+{
+	if (ev->track != 0 || seqc_kick.until == seqc_kick.from || (ev->flags & SEQC_EVF_ROLL) != 0)
+		return false;		/* a roll held by hand plays, as on a muted track */
+	/* the 16th the hit belongs to, not the one it falls into: an early kick of the one is back too.
+	 * On a grid of its own by its place, a quarter of a 16th early at most */
+	const uint32_t n = (seqc_trk.own & SEQC_BIT(0)) ? (uint32_t)((ev->tick + 23) / (seqc_tick_t)SEQC_TICKS_PER_STEP)
+			: (uint32_t)seqc.absStep + (ev->absStep - (uint32_t)seqc_trk.abs[0]);
+	return (int32_t)(n - seqc_kick.from) >= 0 && (int32_t)(n - seqc_kick.until) < 0;
+}
+/** the bar line after step n, of the master track's bar: at most 16 steps, the pattern's own start
+ * if that comes first. A silence that would begin on it lasts at least that step */
+static uint32_t seqc_kickLine(uint32_t n, uint8_t pattern)
+{
+	const uint8_t m = seqc_trk.master, len = seqc_trackLength(pattern, m);
+	const uint8_t bar = (uint8_t)seqc_trk.bar[m];	/* before the first step 255: the next one is it */
+	uint32_t left = 16u - bar % 16u;
+	if (bar + 1u >= len)
+		left = 1;
+	else if ((uint32_t)(len - bar) < left)
+		left = (uint32_t)(len - bar);
+	return (n + left == seqc_kick.from) ? n + left + 1u : n + left;
+}
+/** at the master boundary of step n: the window's end anew, since the pattern may have changed */
+static void seqc_kickBoundary(uint32_t n, uint8_t pattern)
+{
+	if (seqc_kick.state == SEQC_KICK_HELD)
+		seqc_kick.until = n + 2u;	/* past the next step's early hits */
+	else if (seqc_kick.state == SEQC_KICK_BACK)
+	{
+		const bool line = seqc_trk.bar[seqc_trk.master] % 16 == 0 && n != seqc_kick.from;
+		seqc_kick.until = line ? n : seqc_kickLine(n, pattern);
+		if (line)
+			seqc_kick.state = SEQC_KICK_IN;	/* the window stays for a late hit of the step before */
+	}
+}
+//------------------------------------------------------------------------------
 /** the next queued event is due: mutes, the same-tick rule, choke, note-off,
  * trigger (spec 6.4, N2) */
 static void seqc_fireNext(void)
@@ -965,7 +1011,7 @@ static void seqc_fireNext(void)
 	const uint8_t t = ev.track;
 
 	seqc.pos = (double)ev.tick;
-	if ((ev.flags & SEQC_EVF_ROLL) == 0 && seqc.host.muted(seqc.host.ctx, t))
+	if (((ev.flags & SEQC_EVF_ROLL) == 0 && seqc.host.muted(seqc.host.ctx, t)) || seqc_kickIsOut(&ev))
 	{
 		seqc.stats.muteDrops++;
 		return;
@@ -2272,6 +2318,7 @@ static void seqc_stopTransport(void)
 {
 	seqc.state = SEQC_STOPPED;
 	seqc.startPending = false;
+	memset(&seqc_kick, 0, sizeof seqc_kick);	/* v0.13: nothing of it after a Continue */
 	seqc_flushNoteOffs();
 	seqc.host.transport(seqc.host.ctx, SEQC_TRANSPORT_STOP);
 }
@@ -2298,6 +2345,7 @@ static void seqc_clearRun(void)
 	memset(seqc_fire.fired, 0, sizeof seqc_fire.fired);
 	memset(seqc_skip, 0, sizeof seqc_skip);
 	seqc_scat.land = SEQC_LAND_OFF;	/* v0.11: a stop ends the landing, the knobs stay */
+	memset(&seqc_kick, 0, sizeof seqc_kick);	/* v0.13: and the kick is in */
 }
 //------------------------------------------------------------------------------
 /** every track on the master grid at x1, before its first step (v0.2) */
@@ -2521,6 +2569,7 @@ static void seqc_boundary(seqc_tick_t tick)
 	seqc_gen.shuffle = seqc.host.shuffle(seqc.host.ctx);
 	seqc_gen.swing = seqc_swingTicks(seqc_gen.shuffle);
 	seqc_scatBoundary(n, pattern);
+	seqc_kickBoundary(n, pattern);
 	seqc.host.stepBoundary(seqc.host.ctx, n);
 	seqc_readTempos(pattern, grid, tick);
 	seqc_queueRolls(pattern, grid, tick);
@@ -3574,6 +3623,7 @@ void seqc_init(const seqc_host_t *host, uint32_t cyclesPerSecond)
 	memset(&seqc_sl, 0, sizeof seqc_sl);
 	memset(&seqc_scat, 0, sizeof seqc_scat);	/* v0.11 */
 	memset(&seqc_rollRamp, 0, sizeof seqc_rollRamp);
+	memset(&seqc_kick, 0, sizeof seqc_kick);	/* v0.13 */
 
 	seqc.host = *host;
 	seqc.cyclesPerSecond = cyclesPerSecond != 0 ? cyclesPerSecond : SEQC_CPU_HZ;
@@ -3896,6 +3946,32 @@ void seqc_landOff(void)
 uint8_t seqc_landings(void)
 {
 	return seqc_scat.landings;
+}
+//------------------------------------------------------------------------------
+void seqc_kickHold(void)
+{
+	if (!seqc_enter())
+		return;
+	if (seqc.state != SEQC_STOPPED)
+	{
+		if (seqc_kick.state == SEQC_KICK_IN)	/* else it is out already and stays so */
+			seqc_kick.from = (uint32_t)(seqc.absStep + 1);
+		seqc_kick.until = (uint32_t)(seqc.absStep + 2);
+		seqc_kick.state = SEQC_KICK_HELD;
+	}
+	seqc_leave();
+}
+//------------------------------------------------------------------------------
+void seqc_kickBack(void)
+{
+	if (!seqc_enter())
+		return;
+	if (seqc_kick.state == SEQC_KICK_HELD)
+	{
+		seqc_kick.state = SEQC_KICK_BACK;
+		seqc_kick.until = seqc_kickLine((uint32_t)seqc.absStep, seqc.host.activePattern(seqc.host.ctx));
+	}
+	seqc_leave();
 }
 //------------------------------------------------------------------------------
 uint8_t seqc_trackStep(uint8_t track)

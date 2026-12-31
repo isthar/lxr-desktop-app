@@ -162,6 +162,8 @@ static void seq_initCore(void);
 #define SEQ_MB_STOP     0x01    /**< seqc_stop() */
 #define SEQ_MB_REWIND   0x02    /**< seqc_rewind() */
 #define SEQ_MB_START    0x04    /**< seqc_start() */
+#define SEQ_MB_KICK_OUT  0x01   /**< seqc_kickHold() */
+#define SEQ_MB_KICK_BACK 0x02   /**< seqc_kickBack() */
 
 /** one slot per kind of request; a newer post of a kind replaces the older one */
 typedef struct
@@ -179,6 +181,7 @@ typedef struct
 	uint8_t scatValid;              /**< LICHOMAT v0.11: seq_scat[] holds a post (seq_setScatter()) */
 	uint8_t landHold, landSet, landHole, landOff;	/**< LICHOMAT v0.11: seq_landHold(), seq_landAt(), seq_landOff() */
 	uint32_t landStep;
+	uint8_t kick;                   /**< LICHOMAT v0.13: SEQ_MB_KICK_* bits, applied as out, back (seq_kickOut()) */
 	uint8_t skipMask;               /**< skip-once markers (D6), one bit per track */
 	uint8_t skipStep[NUM_TRACKS];   /**< the step of each skip-once marker */
 } SeqMailbox;
@@ -1277,6 +1280,14 @@ void seq_landAt(uint32_t absStep, uint8_t hole)
 	seq_mailbox.landOff = 0;
 	seq_mailbox.landStep = absStep;
 	seq_mailbox.landHole = hole;
+	seq_mailboxPosted = 1;
+	seq_mailboxUnlock(primask);
+}
+/** LICHOMAT v0.13: the kick out while held; a tap within one seq_tick() keeps both its halves */
+void seq_kickOut(uint8_t held)
+{
+	const uint32_t primask = seq_mailboxLock();
+	seq_mailbox.kick = held ? SEQ_MB_KICK_OUT : (uint8_t)(seq_mailbox.kick | SEQ_MB_KICK_BACK);
 	seq_mailboxPosted = 1;
 	seq_mailboxUnlock(primask);
 }
@@ -2484,6 +2495,10 @@ static void seq_applyMailbox(void)
 		seqc_landHold();
 	if(mb.landSet)
 		seqc_landAt(mb.landStep, mb.landHole);
+	if(mb.kick & SEQ_MB_KICK_OUT)
+		seqc_kickHold();	//LICHOMAT v0.13
+	if(mb.kick & SEQ_MB_KICK_BACK)
+		seqc_kickBack();
 
 	if(mb.transport & SEQ_MB_STOP)
 		seqc_stop();

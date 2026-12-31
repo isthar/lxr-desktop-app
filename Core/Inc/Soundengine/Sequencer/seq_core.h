@@ -871,6 +871,13 @@ void seqc_landAt(uint32_t absStep, uint8_t hole);
 uint8_t seqc_landings(void);
 /** no landing and no hold any more: the pattern goes on as it is, landings is not counted */
 void seqc_landOff(void);
+/** LICHOMAT v0.13: the kick out by hand. From the 16th after seqc_kickHold() on the hits of track 0
+ * are dropped as they fire (counted in muteDrops), all else goes on, its own held roll too. After
+ * seqc_kickBack() it is back on the next one of the master track's bar, early hits of the one
+ * included; if the silence would begin on that one, on the one after it. The track's mute stays as
+ * it is; a stop, a rewind and a seek put the kick back. Ignored while stopped */
+void seqc_kickHold(void);
+void seqc_kickBack(void);
 /** the first step at least least steps from the one that plays, at the start of a unit of unit
  * 16ths of the bar (unit a power of two; more than 16: counted from the start). In a pattern
  * that does not fill whole bars: at the pattern's own start */
