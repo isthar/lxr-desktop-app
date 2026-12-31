@@ -2030,6 +2030,74 @@ def V13_words(t):
         check(s['b%d' % n][1] == 'oooooooo', 'no clock: steps 1-8 are %s' % s['b%d' % n][1])
 
 @case
+def V13_void(t):
+    # v0.13: the void's kinds as they are heard, by SHIFT + step 1 alone: each its own sound, the room the
+    # one without any choice, nothing at all with voi at 0; the word and vkd name the same one; going home
+    # leaves it; and a change while it plays is no louder a step than the kinds make themselves there
+    seed = t.seed()
+    base = ('0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 5, 9, 13))
+            + '+50ms press voice4\n+50ms press step5\n+50ms press step13\n+50ms press voice6\n'
+            + ''.join('+30ms press step%d\n' % n for n in range(1, 17, 2)) + '1000ms press mode2\n')
+    tap = lambda ms, n: '%dms down shift\n%dms press step%d\n%dms up shift\n' % (ms, ms + 10, n, ms + 30)
+    def hear(kind, more, *args):
+        script = base + ''.join(tap(1050 + 50 * n, 1) for n in range(kind)) + '1300ms press start\n' + more
+        return samples(t.render(seed, ['--no-start', '--seconds', '8', '--events', t.script(script)] + list(args))[1])
+    voi, rate = '1400ms knob 3 +100\n', 44140.625
+    ch, dry = hear(0, '')
+    part = lambda x, a, b: x[int(a * rate) * ch:int(b * rate) * ch]
+    check(all(hear(n, '')[1] == dry for n in range(1, 4)), 'a kind is heard with voi at 0')
+    kinds = [hear(n, voi)[1] for n in range(4)]
+    check(all(a != b for k, a in enumerate([dry] + kinds) for b in kinds[k:]), 'two of the kinds are the same')
+    check(hear(4, voi)[1] == kinds[0], 'once round, the room is another')
+    # home in play: the dry mix, and with the knob up again the kind that was chosen
+    home = voi + tap(4000, 5) + '5000ms knob 3 +100\n'
+    room, metal = hear(0, home)[1], hear(2, home)[1]
+    check(part(dry, 4.4, 4.99) == part(room, 4.4, 4.99) == part(metal, 4.4, 4.99), 'home is not the dry mix')
+    check(part(kinds[0], 4.4, 4.99) != part(dry, 4.4, 4.99) and part(room, 5.5, 8) != part(metal, 5.5, 8),
+          'the kind does not outlast the way home')
+    # sixteen changes in play, on and between the hits, then the room to the last bit
+    def step(x, a, b):
+        most = 0
+        for c in (0, 1):
+            d = [p - q for p, q in zip(part(x, a, b)[c::ch], part(dry, a, b)[c::ch])]
+            most = max(most, max(abs(p - q) for p, q in zip(d, d[1:])))
+        return most
+    at = [3100 + 230 * n for n in range(16)]
+    turned = hear(0, voi + ''.join(tap(ms, 1) for ms in at))[1]
+    top = max(step(k, 2, 8) for k in kinds)
+    for ms in at:
+        a = ms / 1000 + 0.01
+        got, own = step(turned, a, a + 0.1), max(step(k, a, a + 0.1) for k in kinds)
+        print('changed at %d ms: a step of %d, the kinds there up to %d, at most %d' % (ms, got, own, top))
+        # a change without its 46 ms from one to the other makes three times theirs
+        check(got <= 1.6 * own and got <= top, 'the change at %d ms clicks: %d, the kinds %d' % (ms, got, own))
+    check(part(turned, 6.7, 8) == part(kinds[0], 6.7, 8), 'back in the room something is left')
+    # beside vkd on the display
+    s = panel_snaps(t, seed, '0ms press mode2\n100ms press mode2\n200ms press mode2\n300ms encoder +5\n'
+                    + ''.join(tap(1300 + 200 * n, 1) + '%dms mark k%d\n' % (1400 + 200 * n, n) for n in range(4))
+                    + tap(2100, 5) + '3300ms mark home\n', 4)
+    for n, (name, short) in enumerate((('screech', 'scr'), ('metal', 'met'), ('roar', 'roa'), ('room', 'rom'))):
+        check(s['k%d' % n][0] == [('void: ' + name).ljust(16), ('127 ' + short).ljust(16)], 'press %d: %r' % (n, s['k%d' % n][0]))
+
+@case
+def V13_first(t):
+    # v0.13: the rhythm page opens on clv len dst swg, whichever way and from whatever screen, and from
+    # there its button and the encoder walk on as before
+    walk = '%dms down shift\n%dms press mode2\n%dms up shift\n%dms mark %s\n'
+    key = lambda ms, name: walk % (ms, ms + 20, ms + 60, ms + 120, name)
+    s = panel_snaps(t, t.seed(), '0ms press select1\n100ms encoder +5\n1300ms mark half\n1400ms press voice1\n1500ms mark voice\n'
+                    '1600ms press voice1\n1700ms press select1\n1800ms mark half2\n' + key(1900, 'shift')
+                    + key(2100, 'two') + key(2300, 'three') + key(2500, 'four')
+                    + '2700ms press mode2\n2800ms press mode2\n2900ms mark play2\n' + key(3000, 'fromplay')
+                    + '3200ms encoder +1\n3300ms mark next\n3400ms encoder +3\n4000ms mark fifth\n4100ms encoder -1\n4300ms mark back\n', 5)
+    first = 'clv len dst swg>'
+    for name, top in (('half', 'slt            <'), ('voice', first), ('half2', 'slt            <'), ('shift', first), ('two', 'hmt hmv dly rot*'), ('three', 'tpl amt tmp    *'),
+                      ('four', 'vtp vdp sav    *'), ('play2', 'gst rol tri gap*'), ('fromplay', first), ('next', first), ('fifth', 'hmt hmv dly rot*'),
+                      ('back', first)):
+        print('%-8s |%s|' % (name, s[name][0][0]))
+        check(s[name][0][0].lower() == top, '%s: %r' % (name, s[name][0][0]))
+
+@case
 def V13_kick(t):
     # v0.13: SHIFT + step 2 held: no kick from the next 16th on, everything else as without it; let go,
     # it is back on the next bar's one, or let go just after the one on the 2. SHIFT up first does not
