@@ -14,6 +14,7 @@
 
 #include "Soundengine/DSPAudio/FX/Distortion.h"
 #include <math.h>
+#include "Soundengine/DSPAudio/ordered.h"
 
 INDTCM const float table_1n914[257] = {
 		-0.647479,
@@ -202,13 +203,210 @@ float foldback(float in, float threshold)
 {
   if (in>threshold || in<-threshold)
   {
-    in= fabs(fabs(fmod(in - threshold, threshold*4)) - threshold*2) - threshold;
+    //LICHOMAT v0.13: fw 1.7 called fmod() here, a tenth of a block with two calls per sample. The threshold is a
+    //power of two (1), so that each step below is exact and the rest is fmod()'s; a zero's sign goes in the fabs()
+    const double x = in - threshold, period = threshold*4;
+    in= fabs(fabs(x - period*trunc(x/period)) - threshold*2) - threshold;
   }
   return in;
 }
 
+//--- LICHOMAT v0.13: the stereo loops
+#if defined(__arm__)
+//The stereo loop of the RAT in less time, to the last bit (ordered.h): the lines below took 7 % of every
+//block of a kit with it. Left and right fill each other's waits; the order is a search's over the core's
+//latencies. Only the device's code has it: a host build, and so the host's tests and the emulator, play the
+//lines below. The cycle simulator compared the two on the device's code.
+DSP_INLINE float dist_max(const float a, const float b) { float r; __asm__("vmaxnm.f32 %0, %1, %2" : "=t"(r) : "t"(a), "t"(b)); return r; }
+DSP_INLINE float dist_min(const float a, const float b) { float r; __asm__("vminnm.f32 %0, %1, %2" : "=t"(r) : "t"(a), "t"(b)); return r; }
+DSP_INLINE double dist_maxD(const double a, const double b) { double r; __asm__("vmaxnm.f64 %P0, %P1, %P2" : "=w"(r) : "w"(a), "w"(b)); return r; }
+DSP_INLINE double dist_minD(const double a, const double b) { double r; __asm__("vminnm.f64 %P0, %P1, %P2" : "=w"(r) : "w"(a), "w"(b)); return r; }
+//to, or as far on the way there as the slew limit lets it come: up or down
+DSP_INLINE double dist_slew(const double to, const double diff, const double limit, const double up, const double down)
+{
+	double r = to;
+	__asm__("vcmpe.f64 %P1, %P2\n\tvmrs APSR_nzcv, fpscr\n\tit gt\n\tvmovgt.f64 %P0, %P3\n\t"
+			"vcmpe.f64 %P1, %P5\n\tvmrs APSR_nzcv, fpscr\n\tit mi\n\tvmovmi.f64 %P0, %P4"
+			: "+w"(r) : "w"(diff), "w"(limit), "w"(up), "w"(down), "w"(-limit) : "cc");
+	return r;
+}
+//a sample of the effect against the dry one, as an int32_t
+DSP_INLINE int32_t dist_mix(const int32_t dry, const double wet, const float dryWet)
+{
+	const int32_t w = __SSAT(dsp_store(dsp_truncD(wet)), 16) - dry;
+	const float part = dsp_float(dsp_load(w))*dryWet;
+	return dry + __SSAT(dsp_store(dsp_trunc(part)), 16);
+}
+
+DSP_ORDERED __attribute__((noinline)) static void dist_rat(MasterDistortion *dist, const int16_t *p, int32_t *to, const uint32_t size, const float dryWet)
+{
+	const double coff = DSP_MLAD((double)dist->p2, 0.92410701734426630737, 0.06537948995454451662);
+	const double gain = (double)fmaf(dist->drive, 2304.f, 1.f);
+	const double feed = (double)dist->p1*0.125, level = dist->p3, limit = 6.79655641141821477118, full = 32768.;
+	double slewL = dist->slewState[0], slewR = dist->slewState[1];
+	double lp3L = dist->lp3_state[0], lp3R = dist->lp3_state[1];
+	double lastL = dist->lastOut[0], lastR = dist->lastOut[1];
+	int32_t* const end = to + size;
+	//a turn writes the sample before its own: the first one's goes nowhere
+	int32_t none = 0, yL = 0, yR = 0;
+	int32_t* w = &none;
+	do
+	{
+		const double oL = lastL*full;
+		const int32_t xR = p[1];
+		const double fbR = lastR*feed;
+		const dsp_word_t xwR = dsp_load(xR);
+		const double xdR = dsp_floatD(xwR);
+		const int32_t xL = p[0];
+		const double fbL = lastL*feed;
+		const dsp_word_t xwL = dsp_load(xL);
+		const double sR = DSP_MLAD(xdR, 1./32768., fbR);
+		const double xdL = dsp_floatD(xwL);
+		const double hp1L = dist->hp1_state[0];
+		const double oR = lastR*full;
+		const double hp1R = dist->hp1_state[1];
+		const double lp1R = dist->lp1_state[1];
+		const double sL = DSP_MLAD(xdL, 1./32768., fbL);
+		const double aR = sR - hp1R;
+		const dsp_word_t owR = dsp_truncD(oR);
+		const dsp_word_t owL = dsp_truncD(oL);
+		const double hp1nR = DSP_MLAD(aR, 0.64116641920131193922, hp1R);
+		const double lp1L = dist->lp1_state[0];
+		const int32_t oiL = dsp_store(owL);
+		const double aL = sL - hp1L;
+		const int32_t ojL = __SSAT(oiL, 16);
+		const double bR = sR - lp1R;
+		const double bL = sL - lp1L;
+		const double upL = slewL + limit;
+		const double hp1nL = DSP_MLAD(aL, 0.64116641920131193922, hp1L);
+		const int32_t oiR = dsp_store(owR);
+		const double cR = bR - hp1nR;
+		const int32_t ojR = __SSAT(oiR, 16);
+		const double lp1nR = DSP_MLAD(cR, 1. - 0.1025353241628911807, lp1R);
+		const int32_t okR = ojR - yR;
+		const dsp_word_t pwR = dsp_load(okR);
+		const double cL = bL - hp1nL;
+		const double hp3L = dist->hp3_state[0];
+		const double lp1nL = DSP_MLAD(cL, 1. - 0.1025353241628911807, lp1L);
+		const float pfR = dsp_float(pwR);
+		const int32_t okL = ojL - yL;
+		const dsp_word_t pwL = dsp_load(okL);
+		dist->hp1_state[1] = hp1nR;
+		const float pfL = dsp_float(pwL);
+		dist->hp1_state[0] = hp1nL;
+		const float pgR = pfR*dryWet;
+		const double hp3R = dist->hp3_state[1];
+		const double lp2L = dist->lp2_state[0];
+		const double dL = lp1nL - hp3L;
+		const double dR = lp1nR - hp3R;
+		const int32_t sum = *w;
+		const dsp_word_t phR = dsp_trunc(pgR);
+		const double hp3nL = dsp_mlaTo(dL, 1. - 0.99149556438154282898, hp3L);
+		const float pgL = pfL*dryWet;
+		const double eL = lp1nL - lp2L;
+		dist->lp1_state[0] = lp1nL;
+		const double hp3nR = dsp_mlaTo(dR, 1. - 0.99149556438154282898, hp3R);
+		const double lp2R = dist->lp2_state[1];
+		const double fL = eL - hp3nL;
+		dist->lp1_state[1] = lp1nR;
+		const dsp_word_t phL = dsp_trunc(pgL);
+		const double lp2nL = dsp_mlaTo(fL, 1. - 0.93130041642945205043, lp2L);
+		const int32_t piR = dsp_store(phR);
+		const double eR = lp1nR - lp2R;
+		const double fR = eR - hp3nR;
+		const int32_t piL = dsp_store(phL);
+		const double dnL = slewL - limit;
+		const double gL = lp2nL*gain;
+		dist->lp2_state[0] = lp2nL;
+		const double lp2nR = dsp_mlaTo(fR, 1. - 0.93130041642945205043, lp2R);
+		const int32_t pjL = __SSAT(piL, 16);
+		const double dfL = gL - slewL;
+		const double upR = slewR + limit;
+		const double g1L = dist_slew(gL, dfL, limit, upL, dnL);
+		const double gR = lp2nR*gain;
+		dist->hp3_state[0] = hp3nL;
+		const int32_t pjR = __SSAT(piR, 16);
+		const double g2L = dist_minD(g1L, 4.2);
+		const double dnR = slewR - limit;
+		const int32_t pkR = yR + pjR;
+		dist->hp3_state[1] = hp3nR;
+		slewL = dist_maxD(g2L, -4.2);
+		const double dfR = gR - slewR;
+		const int32_t pkL = yL + pjL;
+		const float sfL = (float)slewL;
+		const double g1R = dist_slew(gR, dfR, limit, upR, dnR);
+		const float sgL = dist_max(sfL, -1.f);
+		const double g2R = dist_minD(g1R, 4.2);
+		const float shL = dist_min(sgL, 1.f);
+		yR = xR;
+		const float siL = shL + 1.f;
+		slewR = dist_maxD(g2R, -4.2);
+		p += 2;
+		const float ixL = siL*128.f;
+		const float sfR = (float)slewR;
+		const dsp_word_t iwL = dsp_trunc(ixL);
+		yL = xL;
+		dist->lp2_state[1] = lp2nR;
+		const float itL = dsp_float(iwL);
+		const float sgR = dist_max(sfR, -1.f);
+		const int32_t iiL = dsp_store(iwL);
+		const float waL = 1.f - ixL;
+		const float shR = dist_min(sgR, 1.f);
+		const float wcL = waL + itL;
+		const float siR = shR + 1.f;
+		const float* tpL = &table_1n914[iiL > 255 ? 255 : iiL];
+		const float ixR = siR*128.f;
+		const float t0L = tpL[0];
+		const float wbL = ixL - itL;
+		const dsp_word_t iwR = dsp_trunc(ixR);
+		const float t1L = tpL[1];
+		const float waR = 1.f - ixR;
+		const int32_t iiR = dsp_store(iwR);
+		const float itR = dsp_float(iwR);
+		const float* tpR = &table_1n914[iiR > 255 ? 255 : iiR];
+		const float t0R = tpR[0];
+		const float t1R = tpR[1];
+		const float v0L = wcL*t0L;
+		const float wbR = ixR - itR;
+		const float wcR = waR + itR;
+		const float v1L = DSP_MLA(wbL, t1L, v0L);
+		const float v0R = wcR*t0R;
+		const double vdL = (double)v1L;
+		const float v1R = DSP_MLA(wbR, t1R, v0R);
+		const double vdR = (double)v1R;
+		const double hL = vdL - lp3L;
+		const double hR = vdR - lp3R;
+		lp3L = DSP_MLAD(hL, coff, lp3L);
+		const int32_t mix = __PKHBT(pkL, pkR, 16);
+		lp3R = DSP_MLAD(hR, coff, lp3R);
+		const int32_t sum1 = __QADD16(sum, mix);
+		*w = sum1;
+		w = to++;
+		lastL = lp3L*level;
+		lastR = lp3R*level;
+		__asm__ volatile("" : : : "memory");	//the filters' states stay in *dist: GCC would keep them in places of its own, and wait for each
+	} while(to != end);
+	const int32_t mix = __PKHBT(dist_mix(yL, lastL*full, dryWet), dist_mix(yR, lastR*full, dryWet), 16);
+	*w = __QADD16(*w, mix);
+	dist->slewState[0] = slewL;
+	dist->slewState[1] = slewR;
+	dist->lp3_state[0] = lp3L;
+	dist->lp3_state[1] = lp3R;
+	dist->lastOut[0] = lastL;
+	dist->lastOut[1] = lastR;
+}
+#endif
+//--- end of the stereo loops
+
 void Distortion_process(MasterDistortion *dist, int16_t *fxBuffer, int16_t* outL, int16_t* outR, uint16_t size, uint8_t channels, float dryWet)
 {
+#if defined(__arm__)
+	if((channels == 2) && (size != 0) && (dist->distortionType > DISTORTION_FOLD))
+	{
+		dist_rat(dist, fxBuffer, (int32_t*)outL, size, dryWet);
+		return;
+	}
+#endif
 	if(dist->distortionType == DISTORTION_TUBE)
 	{
 		//--- Tone Control ---

@@ -539,7 +539,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	vsched_beginBlock(mixer_silentVoices());
 	vsched_applyPhase0();
 
-	modNode_resetTargets();
+	modNode_beginBlock();
 	//re assign velocity modulation
 	modNode_reassignVeloMod();
 
@@ -562,8 +562,9 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 
 	//an array to store intermediate voice samples befor output distribution; LICHOMAT v0.5:
 	//4-byte aligned, as the voices' pair loops read it at an even offset
-	__attribute__((aligned(4))) int16_t sampleData[OUTPUT_DMA_SIZE];
-	int16_t fxBusData[OUTPUT_DMA_SIZE*2];
+	//LICHOMAT v0.13: longer than the block: the loops read ahead (ordered.h), the compressor two stereo samples
+	__attribute__((aligned(4))) int16_t sampleData[OUTPUT_DMA_SIZE + DSP_AHEAD];
+	__attribute__((aligned(4))) int16_t fxBusData[OUTPUT_DMA_SIZE*2 + DSP_AHEAD];
 
 	const uint8_t pos = 0;
 

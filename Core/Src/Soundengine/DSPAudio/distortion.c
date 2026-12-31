@@ -65,7 +65,6 @@ typedef struct
 DSP_INLINE void dist_drumLoop(int16_t* buf, const uint8_t size, const dist_drum_t* p, const uint8_t moving)
 {
 	const int16_t* src = buf;
-	const int16_t* const last = buf + size - 1;
 	const float* shapes = p->shapes;
 	const float* volumes = p->volumes;
 	const float velo = p->velo;
@@ -78,7 +77,7 @@ DSP_INLINE void dist_drumLoop(int16_t* buf, const uint8_t size, const dist_drum_
 	int32_t left = size + DIST_AHEAD;
 	do
 	{
-		const int32_t raw = *src;
+		const int32_t raw = *src++;
 		const dsp_word_t w2 = dsp_load(b1);
 		const dsp_word_t w1 = dsp_load(a0);
 		const dsp_word_t w0 = dsp_load(raw);
@@ -88,7 +87,6 @@ DSP_INLINE void dist_drumLoop(int16_t* buf, const uint8_t size, const dist_drum_
 		const float f1 = dsp_float(w1);
 		const double x0 = dsp_floatD(w0);
 		const dsp_word_t t3 = dsp_trunc(z3);
-		src += (src != last);
 		const float frac = DIST_FRAC(n);
 		const float y2 = DIST_NORM(f2);
 		int32_t c3 = dsp_store(t3);
@@ -203,7 +201,6 @@ typedef struct
 DSP_INLINE void dist_hatLoop(int16_t* buf, const uint8_t size, const dist_voice_t* p, const uint8_t moving)
 {
 	const int16_t* src = buf;
-	const int16_t* const last = buf + size - 1;
 	const int16_t* add = p->add;
 	const float* faders = p->faders;
 	const float shape = p->shape, shape1 = 1 + shape, volume = p->volume;
@@ -214,16 +211,14 @@ DSP_INLINE void dist_hatLoop(int16_t* buf, const uint8_t size, const dist_voice_
 	do
 	{
 		int32_t b1 = dsp_store(t0);
-		int32_t a0 = *add;
-		const int32_t raw = *src;
-		add += (src != last);
+		int32_t a0 = *add++;
+		const int32_t raw = *src++;
 		if(moving) fader = *faders++;
 		a0 = __QADD16(raw, a0);
 		b1 = dsp_wrap(b1);
 		a0 = dsp_wrap(a0);
 		const dsp_word_t w1 = dsp_load(b1);
 		const dsp_word_t w0 = dsp_load(a0);
-		src += (src != last);
 		const float f0 = dsp_float(w0);
 		const float abs2 = fabsf(y1);
 		const float z3 = d2*32767.f;
@@ -251,7 +246,6 @@ DSP_INLINE void dist_hatLoop(int16_t* buf, const uint8_t size, const dist_voice_
 DSP_INLINE void dist_snareLoop(int16_t* buf, const uint8_t size, const dist_voice_t* p, const uint8_t moving)
 {
 	const int16_t* src = buf;
-	const int16_t* const last = buf + size - 1;
 	const int16_t* osc = p->osc;
 	const int16_t* add = p->add;
 	const float* faders = p->faders;
@@ -262,14 +256,11 @@ DSP_INLINE void dist_snareLoop(int16_t* buf, const uint8_t size, const dist_voic
 	int32_t left = size + DIST_AHEAD;
 	do
 	{
-		const int32_t raw = *src;
-		const int32_t rawAdd = *add;
+		const int32_t raw = *src++;
+		const int32_t rawAdd = *add++;
 		int32_t b1 = dsp_store(t1);
 		b1 = dsp_wrap(b1);
-		const int32_t rawOsc = *osc;
-		add += (src != last);
-		osc += (src != last);
-		src += (src != last);
+		const int32_t rawOsc = *osc++;
 		const dsp_word_t w0 = dsp_load(raw);
 		const dsp_word_t wAdd = dsp_load(rawAdd);
 		const dsp_word_t w2 = dsp_load(b1);

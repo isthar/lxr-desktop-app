@@ -20,6 +20,7 @@
 #include "Soundengine/MIDI/MidiVoiceControl.h"
 #include "IO/adcPots.h"
 #include "Soundengine/FxBus.h"
+#include "Soundengine/DSPAudio/ordered.h"	//LICHOMAT v0.13: DSP_AHEAD
 #include "Soundengine/DSPAudio/f2u32.h"	//LICHOMAT: f2i16_wrap() (F15)
 //instance of the snare voice
 INDTCMZ SnareVoice snareVoice;
@@ -148,8 +149,9 @@ IN_ITCM_RAM void Snare_calcAsync()
 //---------------------------------------------------
 void Snare_calcSyncBlock(int16_t* buf, const uint8_t size)
 {
-	int16_t transBuf[size];
-	int16_t oscBuf[size];
+	//LICHOMAT v0.13: longer than the block, for the loops that read ahead (ordered.h)
+	int16_t transBuf[size + DSP_AHEAD];
+	int16_t oscBuf[size + DSP_AHEAD];
 
 	calcNoiseBlock(&snareVoice.noiseOsc,buf,size,0.9f);
 #if USE_REVERB

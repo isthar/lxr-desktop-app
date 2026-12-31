@@ -20,6 +20,7 @@
 #include "Soundengine/MIDI/MidiVoiceControl.h"
 #include "IO/adcPots.h"
 #include "Soundengine/FxBus.h"
+#include "Soundengine/DSPAudio/ordered.h"	//LICHOMAT v0.13: DSP_AHEAD
 
 INDTCMZ CymbalVoice cymbalVoice;
 //---------------------------------------------------
@@ -156,7 +157,7 @@ IN_ITCM_RAM void Cymbal_calcAsync()
 //---------------------------------------------------
 void Cymbal_calcSyncBlock(int16_t* buf, const uint8_t size)
 {
-		int16_t mod[size];
+		int16_t mod[size + DSP_AHEAD];	//LICHOMAT v0.13: the loops read it ahead (ordered.h)
 		int16_t mod2[size];
 		//calc next mod osc sample
 		calcNextOscSampleBlock(&cymbalVoice.modOsc,mod,size,cymbalVoice.fmModAmount1, cymbalVoice.pwm);

@@ -22,27 +22,24 @@
 #include "Soundengine/config.h"
 
 /** LICHOMAT v0.12: n samples of data with the two gains onto the interleaved stereo pairs of out,
- *  saturated. Three samples are in the pipeline at once (ordered.h): the reads run two ahead, and stay on the last one */
+ *  saturated. Three samples are in the pipeline at once (ordered.h): the reads run two ahead.
+ *  LICHOMAT v0.13: past the last one too (DSP_AHEAD) */
 IN_ITCM_RAM __attribute__((noinline)) DSP_ORDERED static void mixer_addStereo(int16_t *out, const float panL, const float panR, const int16_t *data, const uint8_t n)
 {
 	if(n == 0) return;
-	const int16_t* const last = data + n - 1;
 	int32_t* pair = (int32_t*)out;
 	int32_t* const end = pair + n;
-	float f0 = *data;
-	data += (data != last);
+	float f0 = *data++;
 	dsp_word_t l1 = dsp_trunc(f0*panL);
 	int32_t r2 = dsp_store(dsp_trunc(f0*panR));
-	f0 = *data;
-	data += (data != last);
+	f0 = *data++;
 	float right0 = f0*panR;
 	float left0 = f0*panL;
 	do
 	{
 		const int32_t l2 = dsp_store(l1);
-		const int32_t d0 = *data;
+		const int32_t d0 = *data++;
 		const dsp_word_t r1 = dsp_trunc(right0);
-		data += (data != last);
 		const dsp_word_t w0 = dsp_load(d0);
 		const int32_t y = *pair;
 		l1 = dsp_trunc(left0);

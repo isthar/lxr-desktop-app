@@ -20,6 +20,7 @@
 #include "Soundengine/MIDI/MidiVoiceControl.h"
 #include "IO/adcPots.h"
 #include "Soundengine/FxBus.h"
+#include "Soundengine/DSPAudio/ordered.h"	//LICHOMAT v0.13: DSP_AHEAD
 
 INDTCMZ HiHatVoice hatVoice;
 
@@ -165,7 +166,7 @@ IN_ITCM_RAM void HiHat_calcAsync( )
 void HiHat_calcSyncBlock(int16_t* buf, const uint8_t size)
 {
 	//2 buffers for the mod oscs
-	int16_t mod1[size],mod2[size];
+	int16_t mod1[size + DSP_AHEAD],mod2[size];	//LICHOMAT v0.13: the loops read mod1 ahead (ordered.h)
 	//calc next mod osc samples, scaled with mod amount
 	calcNextOscSampleBlock(&hatVoice.modOsc,mod1,size, hatVoice.fmModAmount1, hatVoice.pwm);
 	calcNextOscSampleBlock(&hatVoice.modOsc2,mod2,size,  hatVoice.fmModAmount2, hatVoice.pwm);

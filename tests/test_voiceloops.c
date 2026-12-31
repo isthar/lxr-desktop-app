@@ -24,6 +24,7 @@
 #include "Soundengine/DSPAudio/f2u32.h"
 #include "Soundengine/DSPAudio/FX/Delay.h"
 #include "Soundengine/DSPAudio/Oscillator.h"
+#include "Soundengine/DSPAudio/ordered.h"
 #include "Soundengine/DSPAudio/ResonantFilter.h"
 #include "Soundengine/DSPAudio/wavetable.h"
 
@@ -136,7 +137,7 @@ static float randomShape(void)
 
 TEST(voice_loops_output)
 {
-	int16_t a[BLOCK + 1], b[BLOCK + 1], osc[BLOCK], add[BLOCK];
+	int16_t a[BLOCK + DSP_AHEAD], b[BLOCK + DSP_AHEAD], osc[BLOCK + DSP_AHEAD], add[BLOCK + DSP_AHEAD];
 	rnd = 11;
 	for (int n = 0; n < 20000; n++)
 	{
@@ -150,9 +151,9 @@ TEST(voice_loops_output)
 		OnePoleFilter volA = randomSmoother(volIn, 0.01f), faderA = randomSmoother(faderIn, 0.1f);
 		Distortion distB = distA;
 		OnePoleFilter volB = volA, faderB = faderA;
-		randomSignal(a, BLOCK + 1);
-		randomSignal(osc, BLOCK);
-		randomSignal(add, BLOCK);
+		randomSignal(a, BLOCK + DSP_AHEAD);
+		randomSignal(osc, BLOCK + DSP_AHEAD);
+		randomSignal(add, BLOCK + DSP_AHEAD);
 		memcpy(b, a, sizeof b);
 		float combinedA, combinedB;
 		if (n & 1)
@@ -179,7 +180,7 @@ TEST(voice_loops_ramp_end)
 {
 	/* a drum's gain ramp past its last sample holds its value there (a step is never longer than
 	 * 64 samples now; the clamp stays) */
-	int16_t r[30];
+	int16_t r[30 + DSP_AHEAD];
 	for (int i = 0; i < 30; i++)
 		r[i] = 10000;
 	Distortion clean = { .shape = 0.f };
@@ -242,7 +243,7 @@ static int sameState(float a, float b) { return a == b || (fabsf(a) < 1e-37f && 
 
 TEST(voice_loops_filter)
 {
-	int16_t a[BLOCK + 1], b[BLOCK + 1];
+	int16_t a[BLOCK + DSP_AHEAD], b[BLOCK + DSP_AHEAD];
 	rnd = 12;
 	for (int n = 0; n < 12000; n++)
 	{
@@ -261,7 +262,7 @@ TEST(voice_loops_filter)
 		for (int seg = 0; seg < 4; seg++)
 		{
 			const uint8_t size = randomSize();
-			randomSignal(a, BLOCK + 1);
+			randomSignal(a, BLOCK + DSP_AHEAD);
 			memcpy(b, a, sizeof b);
 			refFilter(&fa, type, a, size);
 			SVF_calcBlockZDF(&fb, type, b, size);
@@ -295,7 +296,7 @@ static int16_t refOsc(OscInfo *osc, const int16_t *table, uint32_t bits, const i
 
 TEST(voice_loops_oscillators)
 {
-	int16_t a[BLOCK + 1], b[BLOCK + 1], mod[BLOCK];
+	int16_t a[BLOCK + DSP_AHEAD], b[BLOCK + DSP_AHEAD], mod[BLOCK + DSP_AHEAD];
 	int16_t tables[2][1024];
 	ASSERT_EQ(sine_table[4096], sine_table[0]);		/* the guard sample, which the loop does not read */
 	rnd = 13;
@@ -309,9 +310,9 @@ TEST(voice_loops_oscillators)
 		if (n % 64 == 0)
 			for (int t = 0; t < 2; t++)
 				randomSignal(tables[t], 1024);	/* full-scale steps too: a difference of 65535 */
-		randomSignal(a, BLOCK + 1);
+		randomSignal(a, BLOCK + DSP_AHEAD);
 		memcpy(b, a, sizeof b);
-		randomSignal(mod, BLOCK);
+		randomSignal(mod, BLOCK + DSP_AHEAD);
 		switch (n & 3)
 		{
 		case 0:
