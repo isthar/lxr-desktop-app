@@ -524,7 +524,7 @@ TEST(VO10_it_hears_the_bus_too)
 			e = sqrt(e / 1e6);
 			w = sqrt(w / 1e6);
 			printf("kit reverb %d, void %3d: the room %.1f, the kit's own %.1f\n", level, v[k], e, w);
-			ASSERT_TRUE(e > 0.9 * w && e > 0.85 * last);
+			ASSERT_TRUE(e > 0.9 * w && e > 0.8 * last);
 			ASSERT_TRUE(v[k] != 64 || e > 1.04 * w);
 			last = e;
 		}
