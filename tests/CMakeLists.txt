@@ -261,6 +261,26 @@ if(TARGET test_perfhome)
         seqc_landings=test_landings)
 endif()
 
+# LICHOMAT v0.14: the display: menu.c, lcd.c and screensaver.c as they are, down to a model of the
+# HD44780, with the interrupts let in between the main loop's writes. The three are compiled for
+# ThreadSanitizer, which puts a call before each access to memory; its library is not linked, the
+# calls are test_lcd.c's.
+set(LCD_SOURCES
+    ${LXR_ROOT}/Core/Src/menu/menu.c
+    ${LXR_ROOT}/Core/Src/lcd.c
+    ${LXR_ROOT}/Core/Src/menu/screensaver.c)
+seqc_add_test(test_lcd       IDS LC1 LC2 LC3 LC4 LC5 LC6 LC7 LC8 LC9 EXTRA ${LCD_SOURCES} ${LXR_ROOT}/Core/Src/menu/Cc2Text.c)
+if(TARGET test_lcd)
+    target_include_directories(test_lcd BEFORE PRIVATE stubs/lcd stubs/presets stubs)
+    target_include_directories(test_lcd SYSTEM PRIVATE
+        ${LXR_ROOT}/Core/Inc
+        ${LXR_ROOT}/Middlewares/Third_Party/FatFs/src
+        ${LXR_ROOT}/FATFS/Target)
+    set_source_files_properties(${LCD_SOURCES} PROPERTIES
+        COMPILE_OPTIONS "-w;-fno-sanitize=all;-fsanitize=thread;-DLCD_TEST_FIRMWARE")
+    set_source_files_properties(${LXR_ROOT}/Core/Src/menu/Cc2Text.c PROPERTIES COMPILE_OPTIONS -w)
+endif()
+
 seqc_add_test(test_usbtx     IDS usbtx EXTRA ${LXR_ROOT}/Core/Src/Soundengine/USB/usb_midiTx.c)  # E2.8  USB MIDI out packets and ring
 
 # The CC handler's table of original values (E4.5): test_midicc compiles the

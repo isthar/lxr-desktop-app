@@ -27,6 +27,7 @@
 #include "menu/copyClearTools.h"
 #include "buttonHandler.h"
 #include <ctype.h>
+#include <stdatomic.h>
 #include <frontPanelParser_ui.h>
 #include "front.h"
 
@@ -927,6 +928,9 @@ void menu_fastRefreshDisplay()
 /** compare the currentDisplayBuffer with the editDisplayBuffer and send all differences to the display*/
 
 static volatile uint8_t refresh_i, refresh_j;
+/** LICHOMAT v0.14: menu_repaint() is at work, and was asked for again meanwhile. menu_tick() comes in between any
+ * two of its lines and sent what it found there: blanks, names not yet in capitals */
+static volatile uint8_t display_drawing, display_drawAgain;
 
 uint8_t sendDisplayBuffer()
 {
@@ -986,16 +990,17 @@ uint8_t sendDisplayBuffer()
 		break;
 
 	case 2:
-		if(currentDisplayBuffer[refresh_i][refresh_j] != editDisplayBuffer[refresh_i][refresh_j])
+	{
+		//LICHOMAT v0.14: the character is taken once, here, and is the one marked as shown. It was read anew at
+		//every step: a repaint in between gave a character of two halves (' ' and 'J': '*'), or a wrong one
+		//that was marked as the right one and stayed
+		char c = editDisplayBuffer[refresh_i][refresh_j];
+		if(c == '\0')
+			c = ' ';	//make a clear space out of zero termination
+		if(currentDisplayBuffer[refresh_i][refresh_j] != c)
 		{
 			//something has changed
-
-			//we have to omit the zero termination sign
-			if(editDisplayBuffer[refresh_i][refresh_j] == '\0')
-			{
-				//make a clear space out of zero termination
-				editDisplayBuffer[refresh_i][refresh_j] = ' ';
-			}
+			currentDisplayBuffer[refresh_i][refresh_j] = c;
 			display_refresh_state++;
 		}
 		else
@@ -1008,11 +1013,13 @@ uint8_t sendDisplayBuffer()
 				refresh_i++;
 				if(refresh_i>=2)
 				{
+					refresh_j = visibleCursor;	//LICHOMAT v0.14: once too, for the last two steps
 					display_refresh_state = 5;
 					break;
 				}
 			}
 		}
+	}
 
 /*
 		//set cursor to current position
@@ -1036,20 +1043,8 @@ uint8_t sendDisplayBuffer()
 
 	case 4:
 		//send the new character
-		if(lcd_data_nonBlock(editDisplayBuffer[refresh_i][refresh_j]))
+		if(lcd_data_nonBlock(currentDisplayBuffer[refresh_i][refresh_j]))
 		{
-			//update currentDisplayBuffer
-			//No idea why it happens that a zero termination slips through to here,
-			//but it is sometimes the case and leads to wrong signs on the display!
-			//probably when a menu_repaint() happens when sendDisplaybuffer is running...
-			//but this seems an appropriate fix.
-			if(editDisplayBuffer[refresh_i][refresh_j] == '\0')
-			{
-				//make a clear space out of zero termination
-				editDisplayBuffer[refresh_i][refresh_j] = ' ';
-			}
-			currentDisplayBuffer[refresh_i][refresh_j] = editDisplayBuffer[refresh_i][refresh_j];
-
 			refresh_j++;
 			if(refresh_j>=16)
 			{
@@ -1058,6 +1053,7 @@ uint8_t sendDisplayBuffer()
 				refresh_i++;
 				if(refresh_i>=2)
 				{
+					refresh_j = visibleCursor;
 					display_refresh_state = 5;
 					break;
 				}
@@ -1072,14 +1068,14 @@ uint8_t sendDisplayBuffer()
 		break;
 
 	case 5:
-		if(lcd_setcursor_nonBlock((uint8_t)(visibleCursor >> 2), (uint8_t)(((visibleCursor & 2) >> 1)+1)))
+		if(lcd_setcursor_nonBlock((uint8_t)(refresh_j >> 2), (uint8_t)(((refresh_j & 2) >> 1)+1)))
 		{
 			display_refresh_state++;
 		}
 		break;
 
 	case 6:
-		if(	lcd_turnOn_nonblock(1,(visibleCursor & 1)) )
+		if(	lcd_turnOn_nonblock(1,(refresh_j & 1)) )
 		{
 			display_refresh_state = 0;
 		}
@@ -1092,6 +1088,9 @@ uint8_t sendDisplayBuffer()
 //-----------------------------------------------------------------
 void menu_tick()
 {
+	//LICHOMAT v0.14: the screensaver sends from the main loop. A repaint of everything (song mode, at the end of
+	//each pattern) came in the middle of its bytes: garbage from then on, or a main loop that waited forever
+	if(screensaver_Active) return;
 
 	if((menu_activePage == PATTERN_SAVE_PAGE_OK) || (menu_activePage == KIT_SAVE_PAGE_OK))
 	{
@@ -1112,7 +1111,7 @@ void menu_tick()
 	}
 
 
-	if(display_needs_clear_all && (display_refresh_state == 0))
+	if(display_needs_clear_all && (display_refresh_state == 0) && !display_drawing)	//LICHOMAT v0.14: nor while one is drawn
 	{
 		//handled here, since a direct all clear could overwrite the display buffers while another repaint is in progress
 
@@ -1133,7 +1132,9 @@ void menu_tick()
 		menu_repaint();
 	}
 
-	sendDisplayBuffer();
+	//LICHOMAT v0.14: whole frames only; and no call for nothing, this runs 16000 times a second
+	if((display_refresh_state || display_needs_refresh) && !display_drawing)
+		sendDisplayBuffer();
 }
 //-----------------------------------------------------------------
 void menu_repaintAll()
@@ -2131,11 +2132,9 @@ void menu_nextVoidKind(void)
 }
 
 //-----------------------------------------------------------------
-// repaint the screen
-void menu_repaint()
+// LICHOMAT v0.14: a frame into the edit buffer, a part of menu_repaint() before
+static void menu_drawFrame(void)
 {
-	if(screensaver_Active) return;
-
 	visibleCursor = 0;
 	if(menu_activePage == LOAD_PAGE || menu_activePage==SAVE_PAGE)
 	{
@@ -2163,6 +2162,29 @@ void menu_repaint()
 		menu_repaintGeneric();
 		menu_paintWords();
 	}
+}
+//-----------------------------------------------------------------
+// repaint the screen
+void menu_repaint()
+{
+	if(screensaver_Active) return;
+
+	//LICHOMAT v0.14: asked for by an interrupt (the pattern's end, a page that times out) while a frame is
+	//being drawn: that one is drawn once more
+	if(display_drawing)
+	{
+		display_drawAgain = 1;
+		return;
+	}
+	do
+	{
+		display_drawAgain = 0;
+		display_drawing = 1;
+		atomic_signal_fence(memory_order_release);	//the frame after the flag
+		menu_drawFrame();
+		atomic_signal_fence(memory_order_release);	//and before it
+		display_drawing = 0;
+	} while(display_drawAgain);
 
 	//now send the changes from the edit buffer to the display
 	//sendDisplayBuffer();
@@ -2322,6 +2344,7 @@ void menu_showSdError(uint8_t res)
 
 #endif
 	lcd_process_display_interrupt = 1;
+	menu_repaintAll();	//LICHOMAT v0.14: a card put in again (appMain_loopOnce()) left the text there
 }
 //-----------------------------------------------------------------
 void menu_handleLoadSaveMenu(int8_t inc, uint8_t btnClicked)

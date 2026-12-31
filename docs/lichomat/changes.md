@@ -316,6 +316,15 @@ screen shows `LICHOMAT` and `v0.13 unofficial`. The main changes of 0.1 are list
 
 ## Fixed bugs of firmware 1.7
 
+In 0.14:
+
+- The display could show a wrong character, such as `*` or a small letter in a name in capitals, until the page was
+  opened again: a page was drawn while the last one was still on its way to the display. A character goes out whole
+  now, and only from a finished page.
+- In song mode the end of a pattern under the screensaver could fill the display with garbage until the LXR was
+  switched off, or stop the panel while the music went on.
+- The text of a card error stayed when a card that could not be read was put in while playing.
+
 In 0.12:
 
 - A late audio block was lost and one half of the buffer played the same 1.45 ms over and over, a buzz over
