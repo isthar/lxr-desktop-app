@@ -15,8 +15,8 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 | Gałka | Strona 1 | Strona 2 |
 |---|---|---|
 | 1 | `djf`: filtr. W lewo zostaje dół, w prawo góra | `mov`: tło samo jaśnieje i ciemnieje w szesnastu taktach |
-| 2 | `dub`: echo w tempie. Od ok. 95 podtrzymuje się samo | `gat`: bit tnie tło, nigdy rytmu. Do środka pompuje, dalej zostaje sam offbeat |
-| 3 | **`voi`: ile tła** | `snd`: ciche dźwięki w tle |
+| 2 | `dub`: echo w tempie, cichnie razem z faderami. Od ok. 95 podtrzymuje się samo | `gat`: bit tnie tło, nigdy rytmu. Do środka pompuje, dalej zostaje sam offbeat |
+| 3 | **`voi`: ile tła** | `snd`: wyciąga z tła cichy akord i dokłada dalekie dźwięki |
 | 4 | **`col`: jaka barwa tła**, od ciemnego dołu do samego powietrza | `drt`: brud na całym miksie |
 
 | Strona 1 | Strona 2 |
@@ -26,7 +26,7 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 - Zacznij od `voi` 64, `col` w środku, `snd` 40, `mov` 40.
 - `djf` i `col` nic nie zmieniają na 64, reszta na 0. `col`, `mov` i `gat` działają na tło z `voi` i `snd`: bez niego ich
   nie słychać. `col` rozjaśnia też echo `dub`.
-- **Wycisz stopę:** tło samo się otwiera przez cztery takty. Stopa wraca i od razu je chowa.
+- **Wycisz stopę:** tło samo się otwiera, prawie całe już w pierwszym takcie. Stopa wraca i w dwa takty je chowa.
 
 ### Do domu i z powrotem: BAR < i BAR >
 
@@ -54,7 +54,8 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 - Trzymane SHIFT przypomina na LCD: `8undo   13reload`. Obu nie da się cofnąć, więc **przed graniem zapisz wzorzec:**
   trzymaj SAVE, naciśnij krok 16, **puść SAVE**, naciśnij krok z numerem wzorca. LCD pokaże `success!`, a PERF wraca na
   PLAY.
-- **Tempo:** enkoder o jedno kliknięcie w lewo od `djf`. Naciśnij go i kręć: 1 BPM na kliknięcie. PERF wraca na PLAY.
+- **Tempo:** enkoder o jedno kliknięcie w lewo od `djf`, dioda PERF gaśnie. Naciśnij go i kręć: 1 BPM na kliknięcie.
+  PERF wraca na PLAY.
 - Efekt sam zniknął? Zabrakło mocy procesora. Skręć któryś z efektów, a wróci sam.
 - Projekt zapisuj, gdy LXR stoi.
 
@@ -175,27 +176,32 @@ jest tylko reszta.
   BAR > dalej prowadzą do domu. Żeby znów klikać uderzenia, naciśnij potem VOICE dwa razy.
 - SHIFT + głos odcisza wszystkie głosy od 1 do niego.
 - Enkoder idzie w kółko przez wszystkie dwanaście gałek: osiem z PLAY i cztery z rzędu tempa, `srt mrp rrt bpm`.
-  `srt` to sample rate głosów, `mrp` przejście w drugi kit (wybierz go wcześniej: LOAD + krok 9), `rrt` tempo rolek. Te
-  cztery nie jadą do domu.
+  `srt` to sample rate głosów, `mrp` przejście w drugi kit (wybierz go wcześniej: LOAD + krok 9), `rrt` tempo rolek. Z
+  tych czterech do domu wraca tylko `mrp`.
+- BAR < i BAR > oddają to, co stało co najmniej takt. Sam `djf` nie jest takim ustawieniem: po powrocie do domu zostaje w
+  środku. Pogłos, który kit ma na stałe, wybrzmiewa po swojemu. Czterotakty liczą się od START.
 - `bpm` do końca w lewo to `EXT` i `MID`: LXR czeka na [zegar z zewnątrz](#zegar-z-zewnątrz) i groove staje.
 
 ### Tło: `voi col mov gat snd`
 
-- `voi` to ciemna przestrzeń za bitem. Miks zostaje cały z przodu. Stopa ją chowa, a między stopami tło podnosi się z
-  powrotem. Każdy ruch gałki słychać: 32 to ledwo cień, 64 tło, 127 bardzo dużo.
-- `col` otwiera przestrzeń. W lewo zostaje piwnica z samym dołem, w środku ciemny pokój, w prawo jasne powietrze, szeroko.
-  Od barwy zależy też, jakie dźwięki siedzą w `snd`: ciemno to niski pomruk, jaśniej dalekie tony, na końcu stal.
-- `mov`: tło powoli jaśnieje do ostatnich taktów szesnastki i opada na początku następnej, za każdym razem inaczej wysoko.
-  Lewa i prawa strona idą osobno.
+- `voi` to ciemna przestrzeń za bitem, zrobiona z samego bitu. Stoi w niej cichy, nieruchomy akord w tonacji Twojej stopy.
+  Miks zostaje cały z przodu. Stopa chowa tło, a między stopami podnosi się ono z powrotem. Każdy ruch gałki słychać: 32
+  to ledwo cień, 64 tło, 127 bardzo dużo.
+- `col` zmienia barwę, a głośność prawie nie. W lewo zostaje piwnica z samym dołem, w środku ciemny pokój, w prawo jasne
+  powietrze. Od barwy zależy też, jakie dźwięki siedzą w `snd`: ciemno to niski pomruk, jaśniej dalekie tony, na końcu
+  stal.
+- `mov`: tło powoli jaśnieje do ostatnich taktów szesnastki i opada w dwóch pierwszych następnej, za każdym razem inaczej
+  wysoko. Lewa i prawa strona idą osobno. Szesnastka liczy się od START, a po breaku od taktu, w którym wraca stopa.
 - `gat`: na 0 tło stoi. Do 64 coraz mocniej ugina się na każdej ćwierćnucie, jak spięte ze stopą, także gdy stopy nie ma.
   Od 64 do 127 zostaje z niego samo uderzenie na offbeacie, a `snd` tnie się w pętli trzech szesnastek. Głośność całego
   tła prawie się nie zmienia. Rytmu nie rusza.
-- `snd`: cztery dźwięki nastrojone do Twojej stopy, które podnoszą się i znikają daleko za groovem. Każdy kit ma swój
-  układ na 16 taktów, więc wracają w tych samych miejscach, a co 16 taktów jeden z nich się zmienia. Grają tylko, gdy gra
-  sekwencer. Działa też bez `voi`.
-- **Bez stopy** (wyciszona, fader na dole albo nie ma jej we wzorcu) tło rośnie i jaśnieje przez cztery takty. To, co
-  wyciszysz, zostaje w nim jako ogon. Stopa wraca: tło od razu schodzi pod nią, a po dwóch taktach jest jak przedtem.
-  Wyciszenie na takt albo dwa niczego nie rusza.
+- `snd`: akord wychodzi z tła do przodu, a w nim podnoszą się i znikają cztery dalekie dźwięki nastrojone do stopy. Każdy
+  kit ma własny układ. Co 16 taktów jest inny, a po każdym START idzie od początku tak samo. Grają tylko, gdy gra
+  sekwencer. Bez `voi` działa też: wpuszcza wtedy do przestrzeni odrobinę bitu, bo z niego jest akord.
+- **Bez stopy** (wyciszona, fader na dole albo nie ma jej we wzorcu) tło rośnie i jaśnieje: prawie całe w pierwszym takcie,
+  reszta do czwartego. To, co wyciszysz, zostaje w nim jako ogon. Stopa wraca: tło od razu schodzi pod nią, a po dwóch
+  taktach jest jak przedtem. Krótkie wybicie nie zaczyna ruchu `mov` od nowa, break od czterech taktów tak. Stopa co drugi
+  takt to też rytm, tło się wtedy nie otwiera.
 - **Zmiana kitu:** stare tło stoi jeszcze trzy takty pod nowym groovem i przez dwa takty znika.
 - `voi` gra pogłosem kitu, także przy `lvl` 0. `siz pre mod ton` kitu kształtują więc i to tło, a `dec` jest wtedy nie
   krótszy niż ok. 2 s przy małym `voi`, 4 s w środku i 8 s na końcu.
@@ -208,7 +214,8 @@ Biorą cały miks z obu wyjść stereo, więc nie potrzebują `out` `FX` ani slo
   grają dalej, gdy się zamyka. W środku gałka na chwilę się zatrzymuje, żeby łatwo trafić w 64.
 - `dub`: po lewej ósemka z kropką, po prawej ósemka (poniżej 82 BPM oba czasy o połowę krótsze), bez dołu miksu. Od trzech
   czwartych gałki podtrzymuje się samo, ale zostaje pod miksem. Każde powtórzenie jest ciemniejsze. Hi-haty wchodzą do echa tym
-  głośniej, im dalej w prawo jest `col`: gdy echo szumi, skręć `col` w lewo.
+  głośniej, im dalej w prawo jest `col`: gdy echo szumi, skręć `col` w lewo. Ściszasz głosy faderami, echo schodzi razem
+  z nimi.
 - `drt`: przester miksu z osobno prowadzonym dołem. Głośność prawie się nie zmienia.
 - `djf` i `drt` działają na każdym wyjściu osobno. `dub` i tło wychodzą tylko na jednym: na tym, na którym gra miks (gdy
   grają oba, zwykle na 1).
@@ -220,11 +227,14 @@ Biorą cały miks z obu wyjść stereo, więc nie potrzebują `out` `FX` ani slo
 - **LFO:** przycisk wyboru LFO, `dst`. Na końcu listy każdego głosu stoją `VOI COL SND DUB DJF`. `snc` ma nowe `8B` i
   `16B`: osiem i szesnaście taktów liczonych od startu, więc fala zaczyna się razem z frazą.
 - **Velocity:** MOD, `dst`, ta sama lista.
-- **Krok (p-lock):** trzeci ekran kroku, `dst` i `val`. Wartość działa od tego uderzenia do następnego na tej ścieżce.
+- **Krok (p-lock):** trzeci ekran kroku, `dst` i `val`. Albo z ręki: na stronie głosu trzymaj krok, naciśnij PERF i kręć
+  gałką. Wartość działa od tego uderzenia do następnego na tej ścieżce, najdłużej przez jedno jej okrążenie.
 - **Nagrywanie:** włącz REC i kręć gałką na PLAY; ruch zapisuje się w krokach wybranego głosu.
 - **MIDI:** [NRPN 119–122](#nrpn-i-cc).
-- Modulacja chodzi w obie strony od miejsca, w którym stoi gałka. **Gałka na 0 milczy zawsze**, cokolwiek ją moduluje, więc
-  jednym ruchem wyłączasz wszystko. Podniesionej modulacja nigdy nie zamknie do końca.
+- LFO i velocity chodzą w obie strony od miejsca, w którym stoi gałka. **Gałka na 0 milczy**, cokolwiek ją moduluje, a
+  podniesionej modulacja nigdy nie zamknie do końca. Gdy LFO i krok mają ten sam cel, wygrywa LFO.
+- **Krok gra swoje także przy gałce na 0:** tak dasz jednemu uderzeniu własne `voi`, `snd` albo `dub`. BAR < ucisza i
+  takie kroki. Wracają, gdy ruszysz tę gałkę, naciśniesz BAR < jeszcze raz albo START.
 - Gałki z PLAY nie zapisują się w kicie. LFO, velocity i p-locki z tymi celami zapisują się normalnie.
 
 ### Rolki, fill i sceny mute
@@ -430,7 +440,7 @@ FX przez `out` `FX`: MIX, drugi ekran.
 - `siz` wielkość sali. `dec` wybrzmienie od 0,3 s (0) do 19,2 s (127). `pre` predelay 2–92 ms. `mod` wolny ruch ogona.
 - `ton`: 0 ciemny (dolnoprzepustowy ok. 1,5 kHz), 64 płasko, 127 bez dołu (górnoprzepustowy ok. 400 Hz).
 - `voi` z ekranu PLAY używa tego samego pogłosu, także przy `lvl` 0. `siz pre mod ton` kitu kształtują więc i tę
-  przestrzeń, a `dec` obu jest wtedy nie krótszy niż 1,2 s przy małym `voi` i 6 s przy 127.
+  przestrzeń, a `dec` obu jest wtedy nie krótszy niż 2 do 8 s, zależnie od `voi`.
 - Przepisy na kity z pogłosem, freeze, rumble i delayem: [kity 0.4](kit-recipes-v0.4.md).
 
 ### Freeze

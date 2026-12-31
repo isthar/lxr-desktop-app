@@ -98,9 +98,10 @@ Na scenie: PERF otwiera PLAY, PERF jeszcze raz przechodzi na drugą stronę. Ca�
 1. **Tło wjeżdża.** Kręć `voi` do 64. Albo BAR >: gałki same dojadą na początek czterotaktu, do tego, co grało ostatnio.
 2. **Barwa zamiast głośności.** Przez następne minuty kręć już tylko `col`: od piwnicy w lewo do powietrza w prawo. Druga
    strona, `mov` 40: tło oddycha samo co 16 taktów i masz wolne ręce.
-3. **Dźwięki w tle.** `snd` do ok. 40. Są ciche i dalekie, wracają co 16 taktów w tych samych miejscach.
+3. **Dźwięki w tle.** `snd` do ok. 40: cichy akord wychodzi z tła, a w nim odzywają się dalekie dźwięki. Co 16 taktów
+   układają się inaczej.
 4. **Pompowanie.** `gat` do 64: tło ugina się pod stopą. Wyżej zostaje z niego sam offbeat. Rytm gra cały czas swoje.
-5. **Break.** Wycisz stopę głosem 1. Tło samo się otwiera przez cztery takty, a to, co wyciszysz, zostaje w nim jako ogon.
+5. **Break.** Wycisz stopę głosem 1. Tło otwiera się już w pierwszym takcie, a to, co wyciszysz, zostaje w nim jako ogon.
    Odcisz na jedynce.
 6. **Echo.** `dub` na chwilę do 50–60 i z powrotem. Od ok. 95 trzyma się samo.
 7. **Porządek.** BAR < i jest sucho. Jeszcze raz BAR < i jest to, co było. Tak robi się drop jednym palcem.
@@ -181,7 +182,7 @@ Dla ciekawych: do grania wystarczy to, co wyżej. Jak go otworzyć i jak cofną�
 | Sceny mute | brak | 8 scen: COPY + krok 9–16 zapisuje, krok 9–16 przywołuje; `scn` `bar` albo `stp` | 0.3 | ekran PLAY; `scn`: SHIFT + krok 12 piąty raz |
 | Ekran PLAY | `bpm rol mrp srt`, na drugim ekranie `shu` | dwie strony: `djf dub voi col` i `mov gat snd drt`; tempo o kliknięcie enkodera w lewo | 0.14 | PERF, jeszcze raz PERF |
 | Efekty na cały miks | brak | `dub` echo, `drt` przester z osobnym dołem | 0.12 | ekran PLAY |
-| Tło | brak | `voi` ile, `col` jaka barwa, `mov` ruch, `gat` bit w tle, `snd` ciche dźwięki; bez stopy samo się otwiera, przy zmianie kitu zostaje na trzy takty | 0.14 (`voi` 0.12) | ekran PLAY |
+| Tło | brak | `voi` ile, `col` jaka barwa, `mov` ruch, `gat` bit w tle, `snd` cichy akord i dalekie dźwięki; bez stopy samo się otwiera, przy zmianie kitu zostaje na trzy takty | 0.14 (`voi` 0.12) | ekran PLAY |
 | Modulacja gałek PLAY | brak | `VOI COL SND DUB DJF` jako cele LFO, velocity i kroków; `snc` `8B` i `16B` z frazą | 0.14 | koniec listy `dst` |
 | Powrót | brak | wszystkie gałki PLAY do domu i z powrotem: od razu albo płynnie na początek czterotaktu | 0.14 | ekran PLAY, BAR < i BAR > |
 | Cofnij wzorzec | brak | kroki wszystkich ścieżek do ostatniego zapisu; gałki zostają | 0.9 | ekran PLAY, SHIFT + krok 8 |

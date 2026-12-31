@@ -2224,7 +2224,8 @@ pattern first.
 
 ## U65: the break and the change of kit
 
-1. `voi` 64. Mute voice 1 on a bar line: the bed opens over four bars. Unmute it: the kick is in front at once.
+1. `voi` 64. Mute voice 1 on a bar line: the bed opens, most of the way within a bar. Unmute it: the kick is in front at
+   once, and two bars later the bed is as before.
 2. Mute everything but the hats: what was muted hangs on in the bed.
 3. Change the kit while it plays: the old room stays for three bars and goes; no gap, no click.
 
@@ -2234,7 +2235,7 @@ pattern first.
 
 1. `voi` 64, `mov` 64, 32 bars: the bed gets brighter towards the end of 16 bars and lets go after it.
 2. `gat` from 0 to 64: it bends under each beat; to 127: only the off-beat is left. The groove itself does not change.
-3. `snd` 40, then 80, 32 bars each: soft sounds behind the groove that come back at the same places.
+3. `snd` 40, then 80, 32 bars each: a still chord behind the groove, and soft sounds that come and go in it.
 
 **Record:** for each knob keep, change or drop, and what is wrong with it.
 

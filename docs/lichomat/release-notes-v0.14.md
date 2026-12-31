@@ -26,11 +26,12 @@ Przycisk PERF otwiera pierwszą stronę, a potem przełącza je tam i z powrotem
 |---|---|---|
 | 1 | `djf` filtr całości | `mov` ruch tła w szesnastu taktach |
 | 2 | `dub` echo w tempie | `gat` bit w tle: do środka pompuje, dalej zostaje sam offbeat |
-| 3 | **`voi` ile tła** | `snd` ciche dźwięki w tle |
+| 3 | **`voi` ile tła** | `snd` cichy akord i dalekie dźwięki |
 | 4 | **`col` barwa tła** | `drt` brud |
 
 - **BAR <** zabiera wszystkie osiem gałek do domu, od razu. Naciśnięty jeszcze raz oddaje to, co grało. **BAR >** robi to samo płynnie i ląduje na początku czterotaktu.
-- **Wycisz stopę**, a tło samo się otworzy. Stopa wraca i od razu je chowa.
+- **Tło jest z Twojego bitu:** ciemna przestrzeń, a w niej cichy, nieruchomy akord w tonacji stopy. Stoi za groovem i nie udaje zdarzeń.
+- **Wycisz stopę**, a tło samo się otworzy, prawie całe już w pierwszym takcie. Stopa wraca i w dwa takty je chowa.
 - **Zmień kit**, a tło starego zostanie jeszcze na trzy takty pod nowym groovem.
 - **Moduluj:** `VOI COL SND DUB DJF` są na końcu listy celów LFO, velocity i kroków. LFO ma nowe `8B` i `16B`: osiem i szesnaście taktów, zawsze razem z frazą.
 - **Tempo** jest o jedno kliknięcie enkodera w lewo od `djf`.
@@ -41,7 +42,7 @@ Cała ściąga: [instrukcja](instrukcja.md#ściąga-granie-na-żywo).
 
 - **Wyświetlacz** nie pokazuje już `jf` albo `*.F` zamiast `DJF`. Rysowanie nowej strony wchodziło w wysyłanie starej, a zły znak zostawał, aż stronę otworzyło się jeszcze raz.
 - **Kity z 1.7 brzmią jak na 1.7.** Od 0.6 ping-pong przerzucał echa inaczej niż oryginał, a od 0.5 LFO wyzwalane głosem startowało minimalnie inaczej przy każdym uderzeniu. Oba grają znowu jak w 1.7. Echo skaczące z boku na bok ma teraz własny typ `LR`.
-- **`dub` nie wciąga hi-hatów:** przy `col` w środku nie robi się z nich szum między uderzeniami. Jaśniejsze echo daje `col` w prawo.
+- **`dub` nie wciąga hi-hatów:** przy `col` w środku nie robi się z nich szum między uderzeniami. Jaśniejsze echo daje `col` w prawo. Echo schodzi też razem z faderami, a dotąd zostawało na swoim poziomie.
 - **Gałki** liczą cały obrót, także szybki. 1.7 gubił do jednej trzeciej.
 - **P-lock z ręki** (trzymany krok i gałka) zapisuje się na kroku głosu, który widzisz, i niczego nie kasuje na innych.
 

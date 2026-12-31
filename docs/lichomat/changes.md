@@ -288,29 +288,33 @@ is behind SHIFT, and the pattern plays exactly as it is written. It has not run 
 - **Two screens, eight knobs.** `djf dub voi col`, and under the same four knobs `mov gat snd drt`. The second mode button
   opens the first and then goes between the two; its LED blinks on the second.
   - `voi`: how much bed. 0.13's `room`, 3 to 4 dB softer, there from the first steps of the knob on and with a longer tail,
-    narrow at the bottom and wide over it. The mix itself stays as it is.
+    narrow at the bottom and wide over it. A chord stands in it that does not move: narrow resonances in the key of the
+    kick, rung by what the groove leaves in the room. The mix itself stays as it is.
   - `col`: its colour, 64 in the middle: from a cellar whose floor rumbles alone, over the dark room, to one that is all
-    air. It also says which sounds live in it, and how bright the echo of `dub` is.
-  - `mov`: a tide of 16 bars. The top comes up to the last bars of the phrase and lets go within three from its first bar
-    on, each time to another height, left and right apart from each other.
+    air, at nearly the same loudness. It also says which sounds live in it, and how bright the echo of `dub` is.
+  - `mov`: a tide of 16 bars. The top comes up to the last bars of the phrase and lets go within two from its first bar
+    on, each time to another height, left and right apart from each other. The phrase counts from START, and from the bar
+    in which the kick comes back after four bars or more without it.
   - `gat`: how the beat cuts the bed, never the groove. Up to the middle a pump on the beat, which goes on without the
     kick; from there to the end only the off-beat is left, and the sounds go in loops of three sixteenths. It is no volume
     knob.
-  - `snd`: four strings tuned to the kit's kick, far under the groove: a low tone, a wash into the line of eight bars, far
-    tones, steel. Each kit has a score of its own; a sound comes back every 16 bars at its place and its pitch, and every
-    16 bars one of the four gets a new part.
-- **Home and back.** BAR < on PLAY takes all eight knobs home at once and cuts the tails; pressed again, with nothing up, it
-  brings back the setting that last stood for a bar. BAR > does the same as a glide to the next four-bar line, at least two
+  - `snd`: the chord comes forward, and four strings tuned to the kit's kick join it, far under the groove: a low tone, a
+    wash into the line of eight bars, far tones, steel. Each kit has a score of its own, another one every 16 bars and the
+    same way through from each START.
+- **Home and back.** BAR < on PLAY takes all eight knobs, the freeze and the kit morph (`mrp`) home at once and cuts the
+  tails; pressed again, with nothing up, it brings back the setting that last stood for a bar (not the filter alone). BAR > does the same as a glide to the next four-bar line, at least two
   bars away; the display counts the bars, a second press lands on the next bar line, and a knob you turn meanwhile stays
   with you. After power-up there is a quiet bed to come back to. The LED of BAR < is lit while something is up, that of
   BAR > blinks on the way.
-- **Without a kick** (muted, its fader down, or none in the pattern) the bed opens over four bars. When it
-  is back the bed gives way at once and is as before two bars later. What you mute stays in it. Over a change of kit the room of the old one stays for three bars under the
-  new groove and goes in two.
+- **Without a kick** (muted, its fader down, or away for longer than its pattern has it) the bed opens, most of the way in
+  the first bar and the rest by the fourth. When it is back the bed gives way at once and is as before two bars later. What
+  you mute stays in it. Over a change of kit the room of the old one stays for three bars under the new groove and goes in
+  two.
 - **The knobs as targets.** `VOI COL SND DUB DJF` come at the end of the target lists of the LFOs, of the velocity and of a
-  step; REC takes `voi col snd dub` from the knobs, NRPN 119 to 122 turn them. A knob at 0 stays silent whatever turns it.
-  A step's value on one of them goes back to the knob when its track is muted or the sequencer stops. NRPN 119 was the rate
-  of the rolls until now.
+  step; REC takes `voi col snd dub` from the knobs, NRPN 119 to 122 turn them. A knob at 0 stays silent whatever an LFO or
+  the velocity does to it. A step's own `voi`, `snd` or `dub` is heard with the knob at 0 too, until BAR < silences the
+  steps as well; it goes back to the knob with the next hit of its track, after a turn of the track at the latest, and when
+  the track is muted or the sequencer stops. NRPN 119 was the rate of the rolls until now.
 - **LFOs of 8 and 16 bars**, `8B` and `16B` in `snc`. They go with the sequencer's phrase, unless a voice restarts them.
 - **The tempo** is one step of the encoder to the left of `djf`, in the row `srt mrp rrt bpm`: push it and turn, one BPM a step.
   The encoder goes round all twelve knobs.
@@ -319,7 +323,8 @@ is behind SHIFT, and the pattern plays exactly as it is written. It has not run 
 - **Knobs that keep their word.** A knob counts as far as it was turned: 1.7 lost up to a third of a quick turn. The middle
   of `djf` holds for four steps, so that it is easy to find.
 - **`dub` and the hats.** What goes into the echo passes two low-passes that follow `col`: at 64 the hats no longer fill the
-  gaps between the hits with hiss, at the bright end it is what it was.
+  gaps between the hits with hiss, at the bright end it is what it was. The echo goes down with the faders; it stayed at a
+  level of its own.
 - **Gone:** `gst rol tri gap`, `wrp`, the kinds of the void, the throw, the kick by hand, the landing, and freeze, home and
   morph on SHIFT + a step. Freeze is still `frz` on the reverb's page. Held rolls have the factory's even velocity again.
 - **A held step with a knob** reads and writes the step of the voice you see, and gives back what the knobs had: 1.7 took
