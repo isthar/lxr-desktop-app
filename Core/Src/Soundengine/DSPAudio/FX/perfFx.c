@@ -589,8 +589,10 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 	const float under = (0.55f + 0.25f * v.k) * v.duck, low = 1.f - under, over = 1.f - 0.4f * under;
 	if(!v.gone)
 		v.open += VOID_SLOW * (0.5f * (low * low + over * over) - v.open);
-	/* one that is nearly all middle, with little under and over it, gives no more than the others */
-	v.held = sqrtf(fminf(1.f, VOID_MOST * v.loud / (v.wetMs + 1e-9f)) / fmaxf(v.open, 0.3f));
+	/* one that is nearly all middle, with little under and over it, gives no more than the others. With no kick it may come
+	 * up by 3 dB; and in the bright, where an ear takes the same power for more, it has 1.5 dB less */
+	const float most = VOID_MOST * (1.f + v.free) * (1.f - 0.3f * clamp01(2.f * bed_colour() - 1.f));
+	v.held = sqrtf(fminf(1.f, most * v.loud / (v.wetMs + 1e-9f)) / fmaxf(v.open, 0.3f));
 	/* the louder of the two gains in all: of the kit's own the void takes over what it has itself, all of that
 	 * from a quarter of the knob on */
 	const float mine = v.room * v.norm * g_gain(PERFFX_VOID);
@@ -660,7 +662,8 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 		const int32_t l = pfx_half(gain * xl), r = pfx_half(gain * xr);
 		put2(&v.out[i], l, r);
 	}
-	v.wetMs += VOID_SLOW * (ms * (v.norm * v.norm) / (fmaxf(v.open, 0.3f) * (float)frames) - v.wetMs);
+	const float whole = v.norm * v.floor;	/* it is measured over a floor of 1, and comes out with the floor's gain */
+	v.wetMs += VOID_SLOW * (ms * (whole * whole) / (fmaxf(v.open, 0.3f) * (float)frames) - v.wetMs);
 	v.gain = to;
 	v.layer[0] = floor;
 	v.layer[1] = top;

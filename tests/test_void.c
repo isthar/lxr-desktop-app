@@ -68,7 +68,7 @@ static enum { LEFT, MIDDLE, SIDE } watch;	/* of the main output */
 static int poison;			/* noise into the shared rings after each block: 1 where nobody has anything, 2 where the strings are too */
 
 typedef struct { int at; enum { VOID, CUT, DJ, MIX, FREEZE, LEVEL, COL, MOV, SND, GAT, RUN, STAMP, KIT, KOFF, NOTE, SIZE, TONE } what; int v; } Move;
-enum { TAIL, BEAT, KICK, RUMBLE, BUS, BED, HUM, WILD };
+enum { TAIL, BEAT, KICK, RUMBLE, BUS, BED, HUM, WILD, CHORDS };
 
 /** Of each ring the reverb reads back 379 samples, a string 736 from its own place and the smear 557 from its */
 static void spoil(void)
@@ -90,7 +90,7 @@ static void spoil(void)
  * at all but its tail; BEAT: a kick, a hat and a stab; KICK: the kick on a noise that goes on; BED: and on a low
  * note that hums on, HUM: without the kick; RUMBLE: the kick is in
  * the kit's reverb, and a hat off the beat on the output; BUS: a stab in the bus and nothing beside it; WILD: 3.6 s
- * of anything at full scale, then the BEAT */
+ * of anything at full scale, then the BEAT; CHORDS: a soft kick and stabs that are all middle */
 static void playHere(int16_t *to, int sound, int kitLevel, const Move *m, int moves)
 {
 	int16_t o1[2 * N], o2[2 * N], direct[2 * N], bus[2 * N];
@@ -190,7 +190,12 @@ static void playHere(int16_t *to, int sound, int kitLevel, const Move *m, int mo
 			else if (sound == BED || sound == HUM)
 				x = ((sound == BED) ? 0.5 * exp(-9 * t) * sin(2 * PI * 50 * t) : 0) + 0.3 * sin(2 * PI * 62 * n / FS)
 						+ 0.05 * ((rnd >> 16) / 32768.0 - 1);
-			else if (k >= 0 && k < 800)
+			else if (sound == CHORDS) {
+				static const double hz[4] = { 330, 440, 523, 880 };
+				x = stamp * 0.12 * exp(-9 * t) * sin(2 * PI * 50 * t);
+				for (int q = 0; q < 4 && off >= 0; q++)
+					x += 0.15 * exp(-5 * off) * sin(2 * PI * hz[q] * n / FS);
+			} else if (k >= 0 && k < 800)
 				y = 0.3 * sin(2 * PI * 300 * n / FS);
 			direct[2 * i] = direct[2 * i + 1] = (int16_t)(k < 0 ? 0 : 32767 * mix * x);
 			bus[2 * i] = bus[2 * i + 1] = (int16_t)(k < 0 ? 0 : 32767 * mix * y);
@@ -692,6 +697,33 @@ TEST(VO11_the_colour_opens_the_room)
 	}
 }
 
+TEST(VO33_the_bright_is_not_held_back)
+{
+	/* what gives a room that is nearly all middle is held under a part of the mix. It was measured with the floor at 1,
+	 * which the colour's bright end takes 4 dB down: to the right the bed went away, and without a kick it did not open */
+	static const uint8_t with[] = { BEAT, KICK, HUM, CHORDS };
+	for (int s = 0; s < 4; s++) {
+		double is[3];
+		PLAY(plain, with[s], 0, { 0, MIX, 1 });
+		for (int c = 0; c < 3; c++) {
+			double space, mix;
+			PLAY(out, with[s], 0, { 0, COL, c == 2 ? 127 : 64 + 32 * c }, { 10, VOID, 64 });
+			loudness(3 * SECOND, BLOCKS, &space, &mix);
+			is[c] = dB(space) - dB(mix);
+		}
+		printf("sound %d: %.1f dB against the mix in the middle, %.1f, %.1f at the bright end\n", with[s], is[0], is[1], is[2]);
+		ASSERT_TRUE(is[1] > is[0] - 1 && is[2] > is[0] - 1);
+	}
+	/* a bar and a half without the kick */
+	double space[2], mix;
+	PLAY(plain, CHORDS, 0, { 2070, STAMP, 0 });
+	PLAY(out, CHORDS, 0, { 0, COL, 110 }, { 10, VOID, 64 }, { 2070, STAMP, 0 });
+	loudness(2070 - 690, 2070, &space[0], &mix);
+	loudness(BLOCKS - 690, BLOCKS, &space[1], &mix);
+	printf("without a kick it is up by %.1f dB\n", dB(space[1]) - dB(space[0]));
+	ASSERT_TRUE(dB(space[1]) - dB(space[0]) > 1.5);
+}
+
 TEST(VO12_the_movement)
 {
 	/* the look of the room itself, eight times a bar over 192 bars with a kick in each */
@@ -751,6 +783,28 @@ TEST(VO12_the_movement)
 	}
 	printf("without a kick the top is up by %.1f dB after a bar and %.1f after five\n", one - shut, open - shut);
 	ASSERT_TRUE(open - shut > 2 && open - shut < 3 && one - shut > 0.6 * (open - shut));
+	/* and it moves: a break of five bars ends in the middle of a phrase, and another begins there; one bar without a kick,
+	 * a fill, twelve bars later does not begin one: that phrase goes on to its own line, where it closes; START again at
+	 * bar 45. The top never jumps up */
+	bed_set(BED_MOVE, 127);
+	double rise = 0, up = 0, down = 0, last = 99;
+	for (int round = 0; round < 12; round++) {
+		double at[45];
+		for (int i = 0; i < 8 * 45; i++) {
+			const double bar = i / 8., without = (bar > 18 && bar < 23) ? bar - 18 : (bar > 34 && bar < 35) ? bar - 34 : 0;
+			const double t = dB(bed_look(0.125f, (float)without, without > 0, (float)bar, 1)->top);
+			rise = fmax(rise, t - last);
+			last = (bar > 34 && bar < 35.5) ? 99 : t;	/* the fill opens it a little */
+			if (i % 8 == 0)
+				at[i / 8] = t;
+		}
+		up += (at[38] - at[25]) / 12;
+		down += (at[38] - at[41]) / 12;
+	}
+	printf("it moves up by %.1f dB in an eighth of a bar at most; from a break's end it opens by %.1f dB, and over the line %.1f down\n", rise, up, down);
+	ASSERT_TRUE(rise < 1.5);
+	ASSERT_TRUE(up > 5 && down > 5);
+	bed_set(BED_MOVE, 0);
 }
 
 TEST(VO13_no_more_at_the_top_than_the_mix)

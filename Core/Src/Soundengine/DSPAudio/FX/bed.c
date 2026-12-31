@@ -84,7 +84,7 @@ void bed_smearClear(void)
 
 /* ---- the phrase ------------------------------------------------------------------------------------- */
 
-/* Sixteen bars, counted from the sequencer's start, and from where a kick that was away came back */
+/* Sixteen bars, counted from the sequencer's start, and from where a kick came back after a break */
 #define PHRASE 16.f
 static struct
 {
@@ -97,7 +97,8 @@ static struct
 /* returns 1 when a new one begins */
 static uint8_t bed_phrase(float at, uint8_t back)
 {
-	if(at < phrase.at)
+	const uint8_t again = at < phrase.at;
+	if(again)
 	{
 		phrase.line = 0.f;
 		phrase.n = 0;
@@ -108,7 +109,7 @@ static uint8_t bed_phrase(float at, uint8_t back)
 	phrase.at = at;
 	const float bar = fmaxf(at - phrase.line, 0.f);
 	const int16_t n = (int16_t)(bar * (1.f / PHRASE));
-	const uint8_t fresh = back || (n != phrase.n);
+	const uint8_t fresh = again || back || (n != phrase.n);
 	phrase.count += back ? 1u : (uint16_t)(n - phrase.n);
 	phrase.n = n;
 	phrase.in = bar - PHRASE * (float)n;
@@ -624,7 +625,7 @@ static struct
 	float open;				/* how far the bed has come up since the kick went */
 	float last, gap;			/* the bars without a kick at the last look, and the longest the pattern has of them */
 	uint8_t off;				/* a hand has taken it away */
-	float from, to;				/* how high the last phrase went, and how high this one goes */
+	float from, to, high;			/* how high it was when the phrase began, how high this one goes, and how high it is */
 	Walk left, right;
 } look = { .colour = 0.5f, .groove = 1.f, .gap = 0.5f };
 
@@ -654,11 +655,11 @@ static float tide(float at, uint8_t back)
 {
 	if(bed_phrase(at, back))
 	{
-		look.from = look.to;
+		look.from = look.high;		/* no jump: the kick may come back when it is halfway up */
 		look.to = (look.to > 0.7f) ? bed_from(0.35f, 0.8f) : bed_from(0.6f, 1.f);
 	}
 	const float in = phrase.in;
-	return (in < 2.f) ? look.from * (1.f - smooth(0.5f * in)) : look.to * smooth((in - 2.f) * (1.f / 12.f));
+	return look.high = (in < 2.f) ? look.from * (1.f - smooth(0.5f * in)) : look.to * smooth((in - 2.f) * (1.f / 12.f));
 }
 
 #define CHORD_LIFT 4.f			/* dB: a third of the bed is in the chord's lines, as on the records under a kick */
@@ -674,8 +675,9 @@ const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, floa
 
 	/* A kick that a hand has taken away, or that is away for longer than its pattern has it, and the bed comes up: most
 	 * of the way in the first bar, the rest by the fourth. The kick is back and takes half of that at once, and the rest
-	 * over two. One on every second bar is a pattern too: that is no break, and begins no phrase */
-	const uint8_t came = without < look.last;
+	 * over two. One on every second bar is a pattern too: that is no break. After four bars a phrase begins with it; after
+	 * a fill the one goes on that plays */
+	const uint8_t came = without < look.last, bars4 = look.last > 3.5f;
 	if(came && !look.off && (look.last < GAP_MOST))
 		look.gap = fmaxf(look.last, 0.96f * look.gap);
 	look.last = without;
@@ -687,7 +689,7 @@ const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, floa
 	const uint32_t i = (c < 1.f) ? 0 : 1;
 	const float u = c - (float)i;
 	const float hz = logf(shade[i].hz) + u * logf(shade[i + 1].hz / shade[i].hz);
-	const float t = tide(at, back), l = walk(&look.left, 0.1f * bars), r = walk(&look.right, 0.146f * bars);
+	const float t = tide(at, back && bars4), l = walk(&look.left, 0.1f * bars), r = walk(&look.right, 0.146f * bars);
 	/* the chord stands out more when the kick is gone, in the bright, and with the sounds, whose knob it answers at once;
 	 * but it is made of the groove: a sound of the bed's own that meets one of its lines is not to howl. The bed is not
 	 * to be louder for it by more than an ear takes for the chord */
