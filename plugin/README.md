@@ -262,7 +262,7 @@ margin      = 128 host frames
 GPL-3.0-only with the additional permission and terms in `NOTICE.md`, as the rest of LICHOMAT;
 `LICENSE` and `NOTICE.md` are also in the bundles' `Contents/Resources/`. The corresponding source
 of a build is this repository at the commit it was built from, the vendored SDKs included:
-`https://github.com/isthar/lxr-desktop-app`: branch `main` has the plugin with LICHOMAT 0.8, and
+`https://github.com/isthar/lxr-desktop-app`: branch `main` has the plugin with its newest firmware, and
 the tag `emu-0.7-vst3-0.2.0` is the published VST3 0.2.0, with LICHOMAT 0.7. The bundle's engine
 names that commit:
 

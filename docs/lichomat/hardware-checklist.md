@@ -1,4 +1,4 @@
-# LICHOMAT 0.1–0.9: hardware checklist (H1–H13, U1–U49, X4, optional X1–X3)
+# LICHOMAT 0.1–0.12: hardware checklist (H1–H13, U1–U45, U50–U56, X4, optional X1–X3)
 
 These are the checks of spec §13.2, written out as procedures for the LXR-02. Only the owner can run
 them, on the real device; nothing here is ever marked as passed by an agent. Record every result in
@@ -127,8 +127,17 @@ setting should write, as a grid of 4 bars, if you want to compare; no step needs
 **LICHOMAT 0.9.** Built on 0.8, for playing live (branch `v0.9-perform`): the performance mode opens on a
 PLAY screen `djf ech sct scd` (the DJ filter, the send into the delay, the scatter's type and depth),
 SHIFT + step 4 throws into the delay while step 4 is held, and SHIFT + step 8 undoes it all. **0.9 changes
-no file format** and saves none of the four PLAY values. Run U46–U49 on `LXR_V2_LICHOMAT_0.9.img`, **on a
-project of your own**, with the LXR alone: no DAW and no computer. 0.9 keeps everything of 0.8.
+no file format** and saves none of the four PLAY values. U46–U49 were written for it; 0.12 replaces that
+screen and those checks (see "U46–U49" below). 0.9 keeps everything of 0.8.
+
+**LICHOMAT 0.12.** Follows 0.9 (0.10 and 0.11 were trials, never released), and is the first version with a
+ready-made file, `LXR_V2_LICHOMAT_0.12.img`, in the GitHub release `v0.12`; H1 then shows `v0.12
+unofficial`. New: the PLAY screens `djf dub voi drt`, `gst rol tri gap`, `bpm rrt wrp mrp` and `srt`,
+SHIFT + steps 3–8 on them, the rhythm page, and a guard that takes an effect away when the CPU runs short. **0.12
+changes no file format** and does not save the effect and scatter knobs. Run U50–U56 on it, **on a project
+of your own**, with the LXR alone. On 31 December 2026 the owner installed it on one LXR-02 and played it;
+what is confirmed by that stands in the run sheet, the rest is open. The checks before U50 name the screens
+of their own version; where 0.12 moved something, "Where things are on the LXR" says so.
 
 **What you need**
 
@@ -229,6 +238,10 @@ misbehaves badly, go back to 1.7 with H13 and report what happened.
   its working folder `/tmp`, and `sav` reads `---` again. A click on a dark screen (the screensaver)
   only wakes the screen. The own templates belong to the project: a project save stores them, a
   project load brings its own back, a new project starts with them empty.
+  **From 0.12** this is the rhythm page, and in voice mode a press of the voice button that is already
+  selected opens it too (once more: back to the sound). Its screens 1–4 are `clv len dst swg`, `hmt hmv dly
+  rot`, `tpl amt tmp` and `vtp vdp sav`; the generator stays on screens 5–7. `stp` is now `dst` (hits spread
+  evenly over `len`, 1–64), `mrp` is on the PLAY screens only.
 - The pattern generator (0.8): three more screens on the track page, after `vtp vdp sav` (`sav`'s scroll
   marker is `*` now, since a screen follows). Turn the encoder on past `sav`, or press SHIFT + the second
   mode button: from another page the first press opens the page on `len stp rot mrp`, and the fifth,
@@ -276,7 +289,16 @@ misbehaves badly, go back to 1.7 with H13 and report what happened.
   `shu`. **From 0.9** the page opens on the PLAY screen `djf ech sct scd`, the second press shows `bpm
   rol mrp srt`, `scn` is on a page of its own after the CPU page of the global menu (the fifth SHIFT +
   step 12), `shu` only on the global menu's first page and `djr` only on the FX page.
-- PLAY (0.9): `djf` the DJ filter; `ech` 0–127, the send into the delay (only when the FX slot's `typ` is
+  **From 0.12** it has four PLAY screens, one per press: `djf dub voi drt`, `gst rol tri gap`, `bpm rrt wrp
+  mrp` and `srt`; the roll rate is `rrt`, and `rol` is a scatter knob. A held roll comes up in level over
+  its first beat.
+- PLAY (0.12): `djf` the DJ filter (64 off), `dub` the echo of the whole mix, `voi` the dark space behind
+  it, `drt` the driven stage, `wrp` the frequency shifter (64 off), and the scatter in four parts: `gst`
+  ghosts, `rol` roll in, `tri` 3 over 4, `gap` gaps; 0 is off for all but `djf` and `wrp`. SHIFT + a step
+  button: 3 freeze, 4 held the throw into the echo, 5 home at once, 6 held the landing, 7 the morph home, 8
+  the undo. "Home" is off for `djf dub voi drt`, `gst rol tri gap` and `wrp`; `bpm rrt mrp srt` stay as they
+  are. SHIFT + steps 1 and 2 (the rotation) do nothing there.
+- PLAY (0.9 only): `djf` the DJ filter; `ech` 0–127, the send into the delay (only when the FX slot's `typ` is
   `del`, and only for voices with MIX `out` `FX`; 127 is 1.7's sound, echoes already in the delay keep
   repeating); `sct` the scatter type, `rep rev hlf dbl gat rnd` (the kick left alone) then `Rep Rev Hlf
   Dbl Gat Rnd` (the kick too), its long name in edit mode; `scd` `off`, 1–4. Scatter plays the steps of
@@ -2004,56 +2026,98 @@ The generated tracks are plain steps (spec §1, §3 "Zapis"; plan Draft deviatio
 
 **Record:** pass or fail of 1–5; `CPU`, `pk`, `Qmax` and `ovf` of 5, with the BPM.
 
-## U46–U49: playing live (0.9)
+## U46–U49: what they became
 
-Run these on `LXR_V2_LICHOMAT_0.9.img` with **a project of your own** and its kits; the LXR alone, no DAW.
-Before U46: save the pattern you play (U49 goes back to that save). Internal sync, any BPM.
+They checked 0.9's PLAY screen `djf ech sct scd`, which 0.12 replaces. Do not run them any more; their
+place is taken by:
 
-## U46: the PLAY screen and the DJ filter
+| 0.9 | Checked | Now |
+|---|---|---|
+| U46 | the PLAY screen, the DJ filter, `scn` after the CPU page | U51 |
+| U47 | scatter, `sct` and `scd` | U52 (new scatter, four knobs) |
+| U48 | the delay send `ech` and the throw | U53 (the throw goes into `dub`; `ech` is gone) |
+| U49 | undo | U54 |
 
-1. Start the pattern and press the second mode button: the display shows `djf ech sct scd`, values `64 127
-   rep off`. Press it again: `bpm rol mrp srt`. Again: back to PLAY.
-2. Knob 1 (`djf`) to the left: the sound gets darker, to the right thinner, back to 64 flat; no clicks.
-3. SHIFT + step 12 five times: the fifth press shows `SCN` with `bar` (or your setting). Leave with the
-   second mode button.
+## U50–U56: playing live (0.12)
 
-**Record:** pass or fail of 1–3.
+Run these on `LXR_V2_LICHOMAT_0.12.img` with **a project of your own** and its kits; the LXR alone, no DAW.
+Before U50 save the project and the pattern you play (U54 goes back to that save). Internal sync, any BPM.
+"PLAY" is the second mode button without SHIFT. What the owner has already confirmed is in the run sheet.
 
-## U47: scatter
+## U50: start, CPU and the guard
 
-1. On PLAY, knob 3 (`sct`) to `rep`, then knob 4 (`scd`) to 1, 2, 3, 4, a bar or two each: the groove
-   loops ever shorter pieces (8, 4, 2, 1 steps); the kick keeps its place. Push the encoder on `sct` in edit
-   mode: the lower line shows `repeat`.
-2. `scd` to `off` in the middle of a bar: the pattern goes on where it would have been, in time with the
-   kick.
-3. Each of `rev`, `hlf`, `dbl`, `gat`, `rnd` at `scd` 2 and 4, a bar each: each sounds different, nothing
-   hangs or stutters, `gat` 4 leaves only steps 1 and 9.
-4. `Rep` (upper case, after `rnd` on the list) at `scd` 4: now the kick repeats too. Then `scd` `off`.
-5. STOP and START: scatter at `off` stays off; with `scd` left at 2, it starts again from the first step.
+1. Install the file. The start-up screen shows `LICHOMAT` and `v0.12 unofficial`; your project plays as before.
+2. On PLAY turn `voi`, `dub` and `drt` to 127, then `wrp` (third screen) to 127. SHIFT + step 12 until the
+   display shows `CPU ..% pk ..%`; read it for 30 s.
+3. If an effect goes away by itself for about two seconds or more, that is the guard. The beat goes on
+   without a crack, and the effect comes back by itself.
 
-**Record:** pass or fail of 1–5; what sounds useful, what does not.
+**Record:** pass or fail of 1–3; `CPU`, `pk`, the kit and the BPM; which effect the guard took, if any.
 
-## U48: echo send and the throw
+## U51: the PLAY screens and the effects
 
-Setup: the FX slot (SHIFT + step 15) `typ` `del`, `d/w` about 60, `fbk` about 70; a snare or a percussion
-voice with MIX `out` `FX`.
+1. Press the second mode button four times: `djf dub voi drt`, `gst rol tri gap`, `bpm rrt wrp mrp`, `srt`. Once
+   more: the first screen again.
+2. `djf` to the left: darker; to the right: thinner; 64: flat. No clicks.
+3. `voi`, `dub`, `drt`, `wrp`, one at a time, from off to the end and back: the beat stays in front all the
+   time; at 0 (`wrp`: 64) the sound is as it was. `dub` past 96 keeps repeating by itself but stays under
+   the mix.
+4. SHIFT + step 12, five times from another page: `SCN` with `bar` (or your setting).
 
-1. On PLAY, knob 2 (`ech`) from 127 to 0: new hits stop going into the delay, the echoes already in it
-   ring out; the dry voice stays audible.
-2. With `ech` 0: hold SHIFT, press and hold step 4 on one snare hit (step 4's LED on), release SHIFT, then
-   step 4: only the hits while step 4 was held echo, then the echoes fade.
-3. `d/w` 127 with `ech` 0: the voices on `out` `FX` go silent (expected; see the manual). Back to about 60.
+**Record:** pass or fail of 1–4; what you like, what not.
 
-**Record:** pass or fail of 1–3; any click when the throw starts or ends.
+## U52: scatter in four parts
 
-## U49: undo
+1. `gst`, `rol`, `tri`, `gap`, one at a time, from 0 to 127 over a few bars: each is heard from its first
+   steps on and in every bar. The first 16th of each bar stays; the kick stays until `gap` 85.
+2. Back to 0: the pattern plays as written from the next 16th on.
+3. Mute the hats, then the snare, and turn each knob again: another voice takes the part over.
 
-1. In the performance mode: rotate a voice (SHIFT + step 1 a few times), knob 1 (`djf`) to 30, `scd` 3,
-   freeze on (SHIFT + step 3).
-2. SHIFT + step 8: the pattern plays as saved, the filter is flat, scatter off, the freeze off; mutes stay.
-3. Step 8 alone still holds the fill.
+**Record:** pass or fail of 1–3; what sounds useful, what does not.
 
-**Record:** pass or fail of 1–3.
+## U53: the throw and the freeze
+
+1. `dub` 0. Hold SHIFT, press and hold step 4 on one snare hit (its LED on), release both: only what
+   played meanwhile echoes, and the echoes fade.
+2. SHIFT + step 3 with some reverb or `voi`: the tail stands still. Again: it fades.
+
+**Record:** pass or fail of 1–2; any click when the throw starts or ends.
+
+## U54: the ways home
+
+Turn several knobs of the first two screens and `wrp` up before each step. Only they go home; `bpm`, `rrt`, `mrp`
+and `srt` stay as they are.
+
+1. SHIFT + step 5: those knobs home at once, the tails cut, the freeze off.
+2. SHIFT + step 6, held for four bars: the kick goes out and the groove tightens. Release: a short hole,
+   then the whole pattern with the kick on the one, the knobs home. Released in a bar's last beat, it lands one
+   bar later.
+3. SHIFT + step 7: the knobs move home by themselves and arrive at the start of a phrase. Once more, on
+   the way: they arrive at the next bar.
+4. Change a few steps of a voice without saving, turn some knobs up, then SHIFT + step 8: the pattern is
+   back at its last save, the knobs home; mutes, `tmp`, `swg` and the templates stay.
+5. SHIFT + steps 1 and 2 on PLAY: nothing moves. Step 8 alone still holds the fill.
+
+**Record:** pass or fail of 1–5.
+
+## U55: the rhythm page
+
+1. In voice mode press the button of the voice that is already selected: `clv len dst swg`. Again: its sound.
+2. `clv` through the list: each rhythm plays, the step LEDs show it. `---`: your own steps are back.
+3. `len` 12, then 16; `dst` 5; `swg` 60; on the second screen `rot` 3. The kick stays in place.
+4. A step button on top of a clave sets or clears that step. Save the pattern, select another one, come
+   back: it plays as you left it.
+
+**Record:** pass or fail of 1–4.
+
+## U56: saving while playing
+
+On a spare project, not on yours: play with some effects up and save the project.
+
+**Expected:** at the end of the save it can buzz briefly, as in fw 1.7; then it plays on, and the project
+loads as saved.
+
+**Record:** pass or fail; how long the buzz was.
 
 ## X4: USB MIDI out
 
@@ -2168,6 +2232,7 @@ Update files under test (filled in when the files were built):
 | `LXR_V2_LICHOMAT_0.6.img` | filled in when CI builds the release commit | `v0.6`, the release commit, built by CI, once 0.5's release is merged in | the artifact of that CI run (filled in then) |
 | `LXR_V2_LICHOMAT_0.7.img` | filled in when CI builds the release commit | `v0.7`, the release commit, built by CI, once 0.6's release is merged in | the artifact of that CI run (filled in then) |
 | `LXR_V2_LICHOMAT_0.8.img` | filled in when CI builds the release commit | `v0.8`, the release commit, built by CI, once 0.7's release is merged in | the artifact of that CI run (filled in then) |
+| `LXR_V2_LICHOMAT_0.12.img` | `94fda7e164387b5de464fbb4c65f8f56b5e41516d864f437b390a40759479187` | `8c329ba`, the code of the tag `v0.12`, built on a Mac; this is the file the owner installed on 31 December 2026 | the GitHub release `v0.12`; the checksum is in its notes |
 
 The LICHOMAT file is the one CI builds, the file the release attaches (spec §14). Download it with
 `gh run download 40435442579 --repo isthar/lxr-desktop-app -n lichomat-firmware-3527cbc935eac5d629f08c1970336a45e4a5606f`
@@ -2180,7 +2245,7 @@ is in its row above, not a local build. Download them with
 `gh run download 41016102539 --repo isthar/lxr-desktop-app -n lichomat-firmware-4b63f2db6e15e5845599bf554598e6611377d14f`
 (0.2) and
 `gh run download 41126736959 --repo isthar/lxr-desktop-app -n lichomat-firmware-813aaf665353f9c7c2004f803cf7e08a4273049e`
-(0.3).
+(0.3). For 0.12 test the file attached to the release, not a CI artifact.
 
 Results (PASS, FAIL or SKIPPED, with the date and the values asked for under **Record**):
 
@@ -2244,10 +2309,17 @@ Results (PASS, FAIL or SKIPPED, with the date and the values asked for under **R
 | U43 | | | |
 | U44 | | | |
 | U45 | | | |
-| U46 | | | |
-| U47 | | | |
-| U48 | | | |
-| U49 | | | |
+| U46 | replaced by U51 | | 0.9 only |
+| U47 | replaced by U52 | | 0.9 only |
+| U48 | replaced by U53 | | 0.9 only |
+| U49 | replaced by U54 | | 0.9 only |
+| U50 | | 2026-12-31 | the owner's report: it starts and plays; `CPU` 70, `pk` 92 with `voi`, `dub`, `wrp`, `drt` at full. The guard was not reported |
+| U51 | | 2026-12-31 | the owner's report: `voi` and `dub` very good, `drt` acceptable. Open: steps 1, 2 and 4, `wrp` by itself |
+| U52 | | 2026-12-31 | the owner's report: `gst`, `rol`, `tri` and `gap` are all heard. Open: steps 2 and 3 |
+| U53 | | | |
+| U54 | | | |
+| U55 | | | |
+| U56 | | | |
 | X1 | | | |
 | X2 | | | |
 | X3 | | | |

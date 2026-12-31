@@ -9,7 +9,7 @@ the repository.
 
 # LICHOMAT, version by version
 
-What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.9 first, then what 0.1–0.3 brought.
+What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.12 first, then what 0.1–0.3 brought.
 The manual in Polish ([instrukcja.md](instrukcja.md)) has the same with every page and setting.
 
 This fork is **LICHOMAT**, unofficial custom firmware for the Erica Synths LXR-02. It is not made,
@@ -28,9 +28,8 @@ one voice (`dck` picks it, `ddp` the depth). The delay can follow the tempo (`sy
 (`djf`, `djr`, also on the performance page) is a low-pass to the left of the centre, flat at 63-65
 and a high-pass to the right. The DJ filter, its resonance, the reverb level, freeze and decay are
 reached by the menu and by NRPN 96-99 and 116; LFOs and velocity cannot target them. The other reverb
-settings are menu-only. **The reverb runs at half rate (decision Q34); the owner's CPU readings on
-the device (H12, U20) still decide whether it keeps its early reflections and stereo wet signal or
-drops them to save CPU.**
+settings are menu-only. The reverb runs at half rate (decision Q34), with its early reflections and a
+stereo wet signal; 0.12 computes it in about a third of the time.
 
 Kits saved with 0.4 carry the new settings in a block after the 247 parameter bytes (a kit file
 grows from 255 to 268 bytes). Firmware 1.7 loads them, ignores the block and plays the kit with its
@@ -179,11 +178,86 @@ filter to flat, scatter and freeze off. The scene quantize `scn` has a page of i
 menu, right after the CPU meter, and shuffle is on the global menu's first page. The PLAY values are
 not saved, and 0.9 changes no file format.
 
-It keeps everything of 0.4–0.8, and of 0.3, which added tools for playing live and for acid
-lines. In the performance mode (the second mode button) holding step 8 turns the fill mode on, steps
-9–16 recall eight mute scenes and COPY + a step stores one; the scenes are saved with the project.
-Rolls go from a whole bar to 1/32, triplets included, on each track's own tempo. Drum 1–3 can slide:
-`sld` on the step page marks a step, and `slt` on the voice's first page sets the slide time.
+Version 0.12 follows 0.9; 0.10 and 0.11 were trials that were never released. The second mode button
+opens four PLAY screens, and each further press shows the next one: `djf dub voi drt`, `gst rol tri gap`,
+`bpm rrt wrp mrp` and `srt`. 0.9's `ech`, `sct` and `scd` are gone. The effects work on the whole mix; at
+0 an effect or a scatter knob does nothing, `djf` and `wrp` at 64:
+
+- `djf`: the DJ filter of 0.4 with a character of its own: the further from the middle, the harder the mix
+  is driven into it, with a resonance that is strongest on the way and calms down at the end;
+- `dub`: a tape echo of the mix above the kick, a dotted 1/8 on the left and a straight 1/8 on the right,
+  darker and dirtier with each repeat; past three quarters of the knob it feeds itself, under the mix;
+- `voi`: a dark, slowly moving space behind the mix, which the kick pushes down and which swells up again
+  before the next one; the mix itself stays as it is. It uses the kit's reverb, whose decay can get
+  longer while `voi` is up;
+- `drt`: the mix through a driven stage, with the low end kept apart;
+- `wrp`: a frequency shifter; next to the middle an endless phaser, further out metal. With `dub` up,
+  every repeat of the echo drifts further.
+
+`rrt` is the rate of the held rolls (`rol` before 0.12), and a held roll now comes up in level over its
+first beat. The scatter is new and has four parts, one knob each, 0–127. Each part plays in every bar,
+starts with the knob's first steps and only grows:
+
+- `gst` (ghosts): adds quiet 16ths, a hat in every beat first; from 9 soft strokes of the snare and the
+  percussion one 16th before their own accents;
+- `rol` (roll in): the last 16th of every beat in 1/32; from 9 a run of the snare into every one;
+- `tri` (3 over 4): the percussion, then the hats, move to every third 16th;
+- `gap` (gaps): every beat is eaten from its end; the backbeat goes from 73, the kick last, from 85.
+
+The first 16th of every bar stays as it is. The parts go to the voices that can be heard: not muted, with
+their fader up, with hits in the pattern and on the master tempo.
+
+On the PLAY screens SHIFT + a step button does this:
+
+- step 3: the reverb's freeze, as before;
+- step 4, held: the throw, now into the `dub` echo, whatever its knob says;
+- step 5: home at once: all effects and scatter off, their tails cut, the freeze off. `bpm`, `rrt`, `mrp` and
+  `srt` stay as they are, here and in the steps below;
+- step 6, held: the landing. The kick goes out and the groove tightens bar by bar; after the release the
+  pattern comes back whole on the next bar line (released in a bar's last beat: one bar later), with the
+  knobs home. It works while the LXR plays;
+- step 7: the morph. The knobs glide home and arrive on the first bar of a four-bar phrase, at least two
+  bars away; pressed again on the way, they arrive on the next bar line. A knob you turn meanwhile stays
+  where you put it;
+- step 8: undo: the steps and lengths of the playing pattern back to its last save, and the knobs home.
+  Mutes, `tmp`, `swg` and the templates stay.
+
+SHIFT + steps 1 and 2, the rotation, do nothing there, so that a slip does not shift a track unheard.
+
+The track page is now the rhythm page: press the button of the voice that is already selected, and once
+more to go back to its sound (SHIFT + the second mode button opens it as before). Its screens are
+`clv len dst swg`, `hmt hmv dly rot`, `tpl amt tmp`, `vtp vdp sav` and the generator. `clv` picks one of 20 ready
+rhythms of one bar: `4x4 ofb bck o16 gal rlb 3o4 tre cin s32 s23 r32 r23 bos shi suk gah sam dem hrd`;
+`---` brings the track's own steps back, until a step is changed by hand on top of the clave. `len` cuts
+the track to 1–64 steps and leaves the rhythm in place. `dst` spreads a number of hits evenly over the
+length and takes the clave out. `swg`, 0–100, swings the voice (100 is a triplet); it sets the voice's
+`tpl` and `amt`. `rot` turns a clave or a spread by up to 15 steps. The step buttons still set and clear
+steps, on top of a clave too. What the page writes are ordinary steps, saved with the pattern. `mrp` is on
+the PLAY screens only.
+
+The guard looks after the CPU. When audio blocks come late, or the load reaches 96 %, it fades out `voi`,
+then `wrp`, `drt` and `dub`, one at a time, until the rest fits, and brings each back when there has been
+room for about two seconds. A lack of CPU is heard as a missing effect, not as a broken sound.
+
+Voices, reverb and effects cost far less. In a cycle simulator a heavy kit with all effects took about
+97 % of an audio block in the 0.11 trial and takes about 54 % in 0.12. On an LXR-02 the CPU page read
+`CPU` 70 and `pk` 92 with `voi`, `dub`, `wrp` and `drt` at full. The kits sound the same: the voices compute
+what they did before to the last bit, and the reverb differs in the last bit of a few samples.
+
+Also fixed: a late audio block is no longer lost (one half of the buffer played on over and over, a loud
+buzz), the kit's compressor limits instead of wrapping round when its make-up gain is high, and a sample
+wave above 99 no longer writes past its place in the menu.
+
+0.12 changes no file format. The effect and scatter knobs are not saved; after switching on they are home.
+The new settings are in the menu only, without MIDI or NRPN. Saving a project while playing can buzz
+briefly at the end, as in the original firmware.
+
+It keeps everything of 0.4–0.9 but 0.9's `ech`, `sct` and `scd`, and of 0.3, which added tools for
+playing live and for acid lines. In the performance mode (the second mode button) holding step 8 turns
+the fill mode on, steps 9–16 recall eight mute scenes and COPY + a step stores one; the scenes are saved
+with the project. Rolls go from a whole bar to 1/32, triplets included, on each track's own tempo. Drum
+1–3 can slide: `sld` on the step page marks a step, and `slt` on the voice's first page sets the slide
+time.
 
 It keeps everything of 0.2, which added groove per track: a tempo of its own for each track
 (polyrhythm), humanize and track delay, trig conditions and track rotation, together with the fixes
@@ -202,9 +276,9 @@ the step sequencer a new timing core and fixed the timing and MIDI problems of 1
   appears, right after the page with the clock in and clock out PPQ.
 
 Kits, patterns, projects, songs and global settings saved with 1.7 load unchanged. The start-up
-screen shows `LICHOMAT` and `v0.9 unofficial`. The main changes of 0.1 are listed in its
+screen shows `LICHOMAT` and `v0.12 unofficial`. The main changes of 0.1 are listed in its
 [release notes](release-notes-v0.1.md), and every change against 1.7 in section 2 of the
 [stage 1 report](reports/stage1-report.md). Each version has its release notes
 (in Polish): [0.2](release-notes-v0.2.md), [0.3](release-notes-v0.3.md), [0.4](release-notes-v0.4.md),
 [0.5](release-notes-v0.5.md), [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md),
-[0.8](release-notes-v0.8.md) and [0.9](release-notes-v0.9.md).
+[0.8](release-notes-v0.8.md), [0.9](release-notes-v0.9.md) and [0.12](release-notes-v0.12.md).
