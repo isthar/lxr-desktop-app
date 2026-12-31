@@ -3,6 +3,7 @@
  *
  * LICHOMAT v0.10: the macro effects of the PLAY screen (perfFx.c). LICHOMAT v0.12: GU, the guard that takes
  * them away when blocks come late, with a stand-in for the CPU meter; the void's sound is in test_void.c.
+ * LICHOMAT v0.13: GU11, every kind of the void goes and comes back as the room does.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -701,6 +702,62 @@ TEST(GU10_a_spike_is_not_its_cost)
 	play(8 * SECOND, 0);
 	ASSERT_EQ(perfFx_guarded(), 0);
 	printf("the void is back after %.2f s\n", (cameAt[0] % 100000 - from + SECOND) * 0.00145);
+}
+
+/* LICHOMAT v0.13 */
+TEST(GU11_every_kind_of_the_void_goes_and_comes)
+{
+	/* with a dearer kind it goes when it does not fit, fades to nothing and is not computed; its cost is
+	 * measured with the kind that plays; and it is back as that kind */
+	for(int kind = 0; kind < PERFFX_VOID_KINDS; kind++) {
+		perfFx_setVoidKind((uint8_t)kind);
+		begin(72, 5, 4, 12, 5);
+		play(SECOND, 0);
+		ASSERT_TRUE(wentN == 1 && went[0] == PERFFX_VOID * 100000 + went[0] % 100000);
+		ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
+		const int gone = firstOff[PERFFX_VOID] - went[0] % 100000;
+		ASSERT_TRUE(gone >= 7 && gone <= 14);
+		play(4 * SECOND, 0);
+		ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));	/* 86 and 12 is too much */
+		base = 60;
+		play(9 * SECOND, 0);				/* the waits get longer from kind to kind */
+		ASSERT_EQ(perfFx_guarded(), 0);
+		ASSERT_EQ(perfFx_voidKind(), kind);
+		/* alone, what it adds to a sine: no step where the guard ends it, and there again after */
+		int own = 0, end = -1, last = 0, back = 0;
+		perfFx_drop();
+		load = 10;
+		for(int k = 0; k < 900; k++) {
+			noise(0);
+			perfFx_process(a, b, N);
+		}
+		perfFx_set(PERFFX_VOID, 127);
+		for(int k = 0; k < 14000; k++) {
+			load = (k >= 3000 && k < 3050) ? 110 : 40;
+			sine(700.0);
+			if(perfFx_voidActive()) {
+				int16_t in[2 * N], bus[2 * N] = { 0 };
+				perfFx_voidIn(in, bus, a, b, N, 0.f);
+				wetNoise(0.3);
+			}
+			perfFx_process(a, b, N);
+			const int first = abs(a[0] - a0[0] - last);
+			for(int i = 0; i < N; i++) {
+				const int q = a[2 * i] - a0[2 * i];
+				if(k > 1500 && k < 3000 && abs(q - last) > own)
+					own = abs(q - last);
+				if(k > 8000 && abs(q) > back)
+					back = abs(q);
+				last = q;
+			}
+			if(perfFx_guarded() && same() && end < 0)
+				end = first;
+		}
+		printf("kind %d: its own steps up to %d, the one at its end %d, back with %d\n", kind, own, end, back);
+		ASSERT_TRUE(own > 100 && end >= 0 && end < own / 20);
+		ASSERT_TRUE(back > 500);
+	}
+	perfFx_setVoidKind(PERFFX_VOID_ROOM);
 }
 
 TEST_MAIN()

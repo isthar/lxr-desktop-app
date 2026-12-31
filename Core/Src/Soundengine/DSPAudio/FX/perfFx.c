@@ -5,6 +5,7 @@
  *
  * LICHOMAT v0.12: each effect is computed only while it is used, on the output the mix is on, and what
  * none of them touches never leaves its 16 bits. The void is a room of its own behind the mix.
+ * LICHOMAT v0.13: and what that room is made of can be another thing: it screeches, clangs or roars.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -20,6 +21,7 @@
 #include "Soundengine/cpuMeter.h"	/* the guard */
 #include "stm32f7xx_hal.h"	/* __SSAT */
 #include <math.h>
+#include <stddef.h>
 #include <string.h>
 
 #define PI2 6.28318531f
@@ -87,6 +89,32 @@ static struct
 	float drift, cl, cr, lp[4], hp[4];	/* the slow low-pass, left and right, and the low cut against that bass */
 	int16_t last[2], out[N_MAX];		/* the return at half the rate, L and R in turn */
 } v = { .norm = 1.f, .levelK = -1.f, .open = 0.5f, .held = 1.f };
+
+/* LICHOMAT v0.13: the void's other kinds: what the room's return goes through on its way under the mix */
+static struct
+{
+	uint8_t kind, turn, struck;		/* the one computed, 0 the room as it is; its block of 4; 1: a kick has begun, 2: a hit */
+	uint16_t ran, last;			/* its turns so far; the blocks since a kick or a hit */
+	float mix;				/* how much of the room's place it has */
+	float env, inv, dInv;			/* the return's level, one over it, and its step a sample */
+	float size, dSize;			/* how loud the kind is after its own hits, and its step a block */
+	float up, slide, bloom, shake, high;	/* the pitch a kick throws and where it is; how the voice opens after a hit; a
+						 * tremble; 1 with room under the mix's top */
+	float sum[3], roomMs, ownMs, ownTop;	/* the squares of the room, the kind and its top: a turn's, and their means */
+	float make, cap;			/* what brings it to the room's loudness, and its top under the mix's */
+	float room, all, low;			/* the gains as the last block left them: the room's, the kind's, and more for its lows */
+	float f, df, f2, df2, lo, bp, lo2, bp2, q;	/* the resonances: pitch, its step a sample, state, damping */
+	union
+	{
+		struct { float c, s, rc, rs; };	/* the metal: a turning pair and its step */
+		struct { float p, d, a; };	/* the roar: its place in a round, and the step and the size of this round */
+	};
+	float deep;				/* the screech's damping without a sound, the roar's depth */
+	float split, tl, tr;			/* the split of the top */
+	/* what they hear goes on from one kind to the next */
+	float call, sendMs, topMs;	/* a hit, 1 falling to 0; the send's mean square; the mix between 1.5 and 5 kHz */
+	uint32_t rnd;
+} vk = { .rnd = 1u };
 
 static inline float wrap(float p) { return (p > PI2) ? p - PI2 : (p < -PI2) ? p + PI2 : p; }
 
@@ -334,6 +362,43 @@ static void pfx_voidOff(void)
 	v.levelK = -1.f;
 	v.open = 0.5f;
 	v.held = 1.f;
+	vk.kind = PERFFX_VOID_ROOM;
+	vk.mix = vk.sendMs = vk.topMs = 0.f;
+}
+
+#define KIND_TURN 4u				/* the slow things are worked out once in so many blocks, 5.8 ms */
+
+/* what a kind plays with, a part in each block of a turn: the hits in the send, from a bit over its mean on, and
+ * what the mix has between 1.5 and 5 kHz, where the ear hurts first */
+static __attribute__((noinline)) IN_ITCM_RAM void pfx_kindHear(const float *send, uint32_t frames)
+{
+	const float *const end = send + frames / 2;
+	const float slow = fmaxf(KIND_TURN * VOID_SLOW, 1.f / (15.f + (float)vk.ran));	/* quicker at first */
+	float ms = 0.f;
+	if(vk.turn & 1u)
+	{
+		do
+			ms += 0.2f * (*send * *send - ms);
+		while((send += 4) < end);
+		ms *= 1.f / 1073741824.f;
+		vk.sendMs += slow * (ms - vk.sendMs);
+		const float call = clamp01(0.4f * ms / (vk.sendMs + 1e-8f) - 0.3f);
+		if((call > vk.call + 0.25f) && (vk.last > BLOCKS(90.f)))
+			vk.struck = 2;
+		vk.call = fmaxf(vk.call * 0.972f, call);
+	}
+	else if(vk.turn)
+	{	/* four poles from nothing: the mean forgets how they settle */
+		const float b = 1.f - onePole(3500.f, FS_HALF), c = onePole(4500.f, FS_HALF);
+		float h0 = send[0], h1 = 0.f, h2 = 0.f, h3 = 0.f, l = 0.f;
+		do
+		{
+			l += c * (lowCut(&h3, b, lowCut(&h2, b, lowCut(&h1, b, lowCut(&h0, b, *send)))) - l);
+			ms += 0.2f * (l * l - ms);
+		}
+		while(++send < end);
+		vk.topMs += slow * (ms * (1.f / 1073741824.f) - vk.topMs);
+	}
 }
 
 void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const int16_t *out2, uint32_t frames, float kit)
@@ -368,6 +433,7 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 	const float dMix = (toMix - v.toMix) * (2.f / (float)frames);
 	const float c = onePole(VOID_LOW_HZ, FS_HALF), b = 1.f - c;
 	float gm = v.toMix, hp1 = v.hp1, hp2 = v.hp2, busLow = v.busLow, low = 0.f, ms = 0.f;
+	float send[N_MAX / 2];
 	int32_t fir = v.fir, ga = v.toKit, gb = v.share;
 	for(uint32_t i = 0; i + 1 < frames; i += 2)
 	{
@@ -402,7 +468,9 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 		ms += loud * loud;
 		low = fmaxf(low, fabsf(body));
 		gm += dMix;
-		const int32_t y = (int32_t)(lowCut(&hp2, b, h) * gm);
+		const float s2 = lowCut(&hp2, b, h);
+		send[i >> 1] = s2;
+		const int32_t y = (int32_t)(s2 * gm);
 		if(kitIn)
 		{
 			put2(in + 2 * i, __SSAT(y + (k0 >> 1), 16), __SSAT(y + k0 - (k0 >> 1), 16));
@@ -431,6 +499,10 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 	const float over = low - v.lowMean, reach = v.kickMax - v.lowMean;
 	const float bed = clamp01(5.f * reach / v.kickMax - 0.5f) * (1.6f * over / fmaxf(reach, 1.f) - 0.64f);
 	const float hit = clamp01(fmaxf(1.6f * (over - 0.5f * v.lowMean) / v.kickMax, bed));
+	if(vk.kind)
+		pfx_kindHear(send, frames);
+	if((hit > 0.5f) && (v.since > BLOCKS(60.f)))
+		vk.struck = 1;
 	if(hit > 0.5f) v.since = 0; else g_count(&v.since);
 	const float rest = (v.since > BLOCKS(560.f)) ? VOID_REST : 0.f;
 	if(hit > v.duck)
@@ -449,6 +521,269 @@ static inline int32_t pfx_half(float x)
 {
 	const int32_t q = (int32_t)(x * 32768.f);
 	return ((uint32_t)(q + 9830) <= 19660u) ? q : pfx_bend(x);
+}
+
+/* LICHOMAT v0.13: the kinds of the void. The room's return goes in, both ears together and at one level, and
+ * two ears come out: a resonance that howls and slides, one that is bent and turned into metal, or a growl.
+ * Whatever a kind makes of it is as loud as the room over some seconds, fades as the room does and has no
+ * more at the top than the mix has there, so none of them covers the mix or hurts. Each takes its pitch and
+ * its breath from the hits: nothing in it stands still while the groove plays */
+#define KIND_MIX (1.f / BLOCKS(23.f))		/* over to the room, and from there to another kind */
+#define KIND_REST 0.12f				/* what stays of the room beside it */
+#define HZ(f) (PI2 / FS_HALF * (f))
+
+static float pfx_rnd(void)
+{
+	vk.rnd = vk.rnd * 1664525u + 1013904223u;
+	return (float)(vk.rnd >> 8) * (1.f / 16777216.f);
+}
+
+static void __attribute__((noinline)) pfx_bendTwo(int16_t *o, float l, float r)
+{
+	put2(o, pfx_half(l * (1.f / 32768.f)), pfx_half(r * (1.f / 32768.f)));
+}
+
+/* the kind of this block. The way from one to another is through the room: 23 ms to it, 23 ms on */
+static uint8_t pfx_kindNow(void)
+{
+	const uint8_t want = pfx_kind;
+	if(vk.kind == want)
+		vk.mix = fminf(vk.mix + KIND_MIX, 1.f);
+	else
+	{
+		vk.mix -= KIND_MIX;
+		if(vk.mix <= 0.f)
+		{	/* the room alone: the next one starts from nothing */
+			memset(&vk, 0, offsetof(__typeof__(vk), call));
+			vk.kind = want;
+			vk.make = vk.cap = vk.high = vk.c = 1.f;
+			vk.room = v.gain * 32768.f;
+		}
+	}
+	return vk.kind;
+}
+
+/* once a turn: where the kind goes in the next one; n1 is one over its steps, of two samples each */
+static void __attribute__((noinline)) pfx_kindTurn(uint32_t n)
+{
+	const float k = v.k, n1 = 2.f / (float)(KIND_TURN * n), first = vk.ran == 0;
+	const float room = vk.sum[0] * n1;
+	/* as loud as the room, the ear's top 4 dB heavier; and at the top what the mix has there */
+	const float e2 = vk.size * vk.size * n1, slow = fmaxf(KIND_TURN * VOID_SLOW, 1.f / (15.f + (float)vk.ran));
+	vk.roomMs += slow * (room - vk.roomMs);
+	vk.ownMs += slow * (2.f * vk.sum[1] * e2 - vk.ownMs);
+	vk.ownTop += slow * (2.f * vk.sum[2] * e2 - vk.ownTop);
+	memset(vk.sum, 0, sizeof vk.sum);
+	g_count(&vk.ran);
+	static const float loud[PERFFX_VOID_KINDS] = { 1.f, 1.45f, 1.6f, 1.2f };	/* measured, in power */
+	const float g = v.level * v.norm * v.held;
+	const float make2 = fminf((vk.roomMs + 1e-5f) / (vk.ownMs + 1e-5f), 16.f) * loud[vk.kind] * (1.f + 0.2f * k);
+	vk.make = sqrtf(make2);
+	vk.cap = sqrtf(fminf((800.f * vk.topMs + 1e-9f) / (g * g * make2 * vk.ownTop + 1e-9f), 1.f));
+	vk.high += 0.04f * (vk.cap - vk.high);
+	vk.split = onePole(600.f + 900.f * fminf(2.f * vk.high, 1.f), FS_HALF);
+
+	/* its level: at once with a hit, and slower than the room when that falls */
+	const float now = sqrtf(room * 0.5f);
+	vk.env += ((now > vk.env) ? 0.7f : 0.12f) * (now - vk.env);
+	const float inv = 0.7f / (vk.env + 1e-5f);
+	vk.dInv = (inv - vk.inv) * n1;
+
+	/* a kick throws the pitch, a hit less far: the voice's more often up, the metal's always the other way */
+	if(vk.struck)
+	{
+		const float r = pfx_rnd(), far = 0.4f + 0.6f * pfx_rnd();
+		const uint8_t down = (vk.kind == PERFFX_VOID_METAL) ? (vk.slide > 0.f) : (r < 0.35f);
+		vk.up = (down ? -far : far) * ((vk.struck == 2) ? 0.6f : 1.f);
+		vk.struck = 0;
+		vk.last = 0;
+	}
+	else if(vk.last < UINT16_MAX - KIND_TURN)
+		vk.last += KIND_TURN;
+	vk.bloom += ((vk.call > vk.bloom) ? 0.22f : 0.6f) * (vk.call - vk.bloom);
+	float f1, f2 = 0.f, shape = 1.f;
+	switch(vk.kind)
+	{
+	case PERFFX_VOID_SCREECH:
+	{	/* after a hit it opens until it howls by itself, hoarse, and slides back; a dark mix has it lower, for
+		 * there it may not have much at the top */
+		vk.slide += 0.68f * (vk.up - vk.slide);
+		vk.up *= 0.96f;
+		vk.shake += 0.6f * (pfx_rnd() - 0.5f - vk.shake);
+		const float some = fminf(8.f * vk.high, 1.f);
+		const float want = 6.1f + 0.2f * some + 0.5f * vk.high + 0.25f * sinf(3.f * v.drift) + (0.7f + 0.6f * k) * vk.slide
+			+ 0.3f * vk.bloom + (0.08f + 0.25f * k) * vk.shake;
+		const float under = 6.4f + 0.5f * some + 0.9f * vk.high - want;	/* bent to stay under its ceiling */
+		f1 = HZ(1.f) * expf(want + 0.5f * (under - sqrtf(under * under + 0.06f)));
+		vk.deep = 0.1f - (0.28f + 0.25f * k) * vk.bloom;
+		shape = 0.3f + 0.7f * vk.bloom;
+		break;
+	}
+	case PERFFX_VOID_METAL:
+	{	/* each hit bends the sheet another way, and it stays there */
+		vk.slide += 0.22f * (vk.up - vk.slide);
+		vk.up *= 0.992f;
+		f1 = HZ(1.f) * expf(5.9f + 0.45f * vk.high + 0.15f * sinf(2.f * v.drift) + (0.25f + 0.2f * k) * vk.slide);
+		f2 = f1 * (1.71f + 0.3f * vk.slide);
+		const float w = HZ(1.f) * expf(5.3f + 0.4f * sinf(v.drift) + (0.3f + 0.2f * k) * vk.slide);
+		const float fit = 1.5f - 0.5f * (vk.c * vk.c + vk.s * vk.s);
+		vk.c *= fit;
+		vk.s *= fit;
+		vk.rc = cosf(w);
+		vk.rs = sinf(w);
+		shape = 0.4f + 0.6f * vk.call;
+		break;
+	}
+	default:
+	{	/* from the kick on it growls faster, deeper and higher, up into the next */
+		const float bpm = seqc_currentBpm(), rise = fminf((float)v.since * ((bpm > 20.f) ? bpm : 120.f) / BLOCKS(60000.f), 1.f);
+		f1 = HZ(280.f + 480.f * rise);
+		vk.deep = (0.75f + 0.2f * k) * (0.75f + 0.25f * rise);
+		vk.q = (27.f + 36.f * rise * rise) / FS_HALF;
+		if(first)
+			vk.d = vk.q;
+		break;
+	}
+	}
+	if(first)
+	{
+		vk.f = f1;
+		vk.f2 = f2;
+	}
+	vk.df = (f1 - vk.f) * n1;
+	vk.df2 = (f2 - vk.f2) * n1;
+	vk.dSize = (shape * vk.env - vk.size) * (1.f / KIND_TURN);
+}
+
+/* a block of the kind from the room's return, both ears in turn, to y at the kind's own level; ms is the return's squares */
+static void pfx_bent(const float *room, float *y, uint32_t n, float ms)
+{
+	const float k = v.k;
+	if(vk.turn == 0)
+		pfx_kindTurn(n);
+	vk.turn = (vk.turn + 1u) % KIND_TURN;
+	if(ms > 16.f * (float)n * (vk.env * vk.env + 1e-10f))
+	{	/* out of silence it does not wait for its turn, or it would be hit with all of it */
+		vk.env = sqrtf(ms / (float)n);
+		vk.inv = 0.7f / vk.env;
+		vk.dInv = 0.f;
+	}
+	float inv = vk.inv, lo = vk.lo, bp = vk.bp, f = vk.f;
+	const float dInv = vk.dInv, df = vk.df;
+	switch(vk.kind)
+	{
+	case PERFFX_VOID_SCREECH:
+	{
+		const float rest = vk.deep, bend = 0.15f + 0.2f * k;
+		float q = vk.q, lean = vk.lo2;	/* bent like that, its swing leans to one side: that is no sound */
+		for(uint32_t i = 0; i + 1 < n; i += 2)
+		{
+			inv += dInv;
+			f += df;
+			const float u = (room[i] + room[i + 1]) * inv, w = f + f * bend * bp;	/* its own swing bends it: a squawk */
+			bp = fminf(fmaxf(bp + w * (0.08f * u - lo - q * bp), -1.8f), 1.8f);
+			lo += w * bp;
+			q = fminf(rest + 0.4f * bp * bp, 1.2f);
+			lean += 0.01f * (bp - lean);
+			y[i] = bp - lean;	/* as loud as each other, a quarter of a turn apart */
+			y[i + 1] = lo;
+		}
+		vk.q = q;
+		vk.lo2 = lean;
+		break;
+	}
+	case PERFFX_VOID_METAL:
+	{
+		const float df2 = vk.df2, rc = vk.rc, rs = vk.rs, q = 0.09f - 0.04f * k, cross = 0.2f + 0.6f * k;
+		float c = vk.c, s1 = vk.s, lo2 = vk.lo2, bp2 = vk.bp2, f2 = vk.f2;
+		for(uint32_t i = 0; i + 1 < n; i += 2)
+		{
+			inv += dInv;
+			f += df;
+			f2 += df2;
+			const float u = (room[i] + room[i + 1]) * inv * 0.25f, w = f2 + f2 * fminf(cross * bp * bp, 0.7f);
+			bp += f * (u - lo - q * bp);
+			bp2 += w * (u - lo2 - q * bp2);
+			lo += f * bp;
+			lo2 += w * bp2;
+			const float z = bp + bp2, t = c * rc - s1 * rs;
+			y[i] = z * c;
+			y[i + 1] = z * s1;
+			s1 = c * rs + s1 * rc;
+			c = t;
+		}
+		vk.c = c; vk.s = s1; vk.lo2 = lo2; vk.bp2 = bp2; vk.f2 = f2;
+		break;
+	}
+	default:
+	{
+		const float deep = vk.deep, flat = 1.f - deep, low = 0.9f - 0.45f * k, high = 1.6f - 0.6f * k;	/* lopsided */
+		float p = vk.p, d = vk.d, x = vk.lo2;
+		for(uint32_t i = 0; i + 1 < n;)
+		{	/* a round of the growl, each one a bit longer or shorter, louder or softer */
+			const uint32_t left = 2u + 2u * (uint32_t)((1.f - p) / d), end = (left < n - i) ? i + left : n;
+			const float a = vk.a * deep, turn = -8.f * d * d;
+			float h = 4.f * p * (1.f - p), dh = 4.f * d * (1.f - 2.f * p - d);
+			p += d * (float)((end - i) / 2);
+			for(; i + 1 < end; i += 2)
+			{
+				inv += dInv;
+				f += df;
+				h += dh;
+				dh += turn;
+				bp += f * (x - lo - 0.6f * bp);
+				lo += f * bp;
+				x = fminf(fmaxf((room[i] + room[i + 1]) * inv, -low), high) * (flat + a * h * h);
+				y[i] = bp + 0.5f * lo;
+				y[i + 1] = bp - 0.5f * lo;
+			}
+			if(p >= 1.f)
+			{
+				p -= 1.f;
+				d = vk.q * (0.82f + 0.4f * pfx_rnd());
+				vk.a = 0.8f + 0.4f * pfx_rnd();
+			}
+		}
+		vk.lo2 = x;
+		vk.p = p; vk.d = d;
+		break;
+	}
+	}
+	vk.inv = inv; vk.lo = lo; vk.bp = bp; vk.f = f;
+}
+
+/* the two ears beside what is left of the room; the top, over 1.5 kHz, apart. For one pole the product of the
+ * whole and its top is the top's square, so the ear's 4 dB there are 1.5 of it */
+static __attribute__((noinline)) IN_ITCM_RAM void pfx_kindOut(const float *room, const float *y, uint32_t n, float g1, float air, float ms)
+{
+	vk.size += vk.dSize;
+	const float n1 = 2.f / (float)n, c = vk.split;
+	const float g = v.level * v.norm * v.held * air * g_gain(PERFFX_VOID) * vk.mix * vk.make * vk.size * 32768.f;
+	const float room1 = g1 * (1.f - (1.f - KIND_REST) * vk.mix) * 32768.f, all1 = g * vk.cap, low1 = g - all1;
+	const float dRoom = (room1 - vk.room) * n1, dAll = (all1 - vk.all) * n1, dLow = (low1 - vk.low) * n1;
+	float gr = vk.room, ga = vk.all, gl = vk.low, tl = vk.tl, tr = vk.tr, own = 0.f, top = 0.f;
+	for(uint32_t i = 0; i + 1 < n; i += 2)
+	{
+		const float yl = y[i], yr = y[i + 1], hl = yl - tl, hr = yr - tr;
+		gr += dRoom;
+		ga += dAll;
+		gl += dLow;
+		tl += c * hl;
+		tr += c * hr;
+		own += yl * yl;		/* the other ear is as loud */
+		top += hl * hl;
+		const float zl = gr * room[i] + ga * yl + gl * tl, zr = gr * room[i + 1] + ga * yr + gl * tr;
+		const int32_t l = (int32_t)zl, r = (int32_t)zr;
+		if(((uint32_t)(l + 9830) <= 19660u) && ((uint32_t)(r + 9830) <= 19660u))
+			put2(&v.out[i], l, r);
+		else
+			pfx_bendTwo(&v.out[i], zl, zr);
+	}
+	vk.room = room1; vk.all = all1; vk.low = low1; vk.tl = tl; vk.tr = tr;
+	const float a2 = air * air;
+	vk.sum[0] += ms * a2;
+	vk.sum[1] += (own + 1.51f * top) * a2;
+	vk.sum[2] += top * a2;
 }
 
 void perfFx_voidReturn(const float *wetL, const float *wetR, uint32_t frames, float kit)
@@ -475,6 +810,8 @@ void perfFx_voidReturn(const float *wetL, const float *wetR, uint32_t frames, fl
 	const uint8_t cut = v.kitIn;		/* the kit's bass stays in the bus, before the DJ filter and beside the kick */
 	float ms = 0.f, gain = v.gain, l0 = v.lp[0], l1 = v.lp[1], r0 = v.lp[2], r1 = v.lp[3];
 	float h0 = v.hp[0], h1 = v.hp[1], h2 = v.hp[2], h3 = v.hp[3];
+	const uint8_t kind = pfx_kindNow();
+	float room[N_MAX];
 	for(uint32_t i = 0; i + 1 < frames; i += 2)
 	{
 		/* the reverb runs at half the rate: its odd samples are the real ones */
@@ -491,10 +828,22 @@ void perfFx_voidReturn(const float *wetL, const float *wetR, uint32_t frames, fl
 		}
 		ms += xl * xl;
 		ms += xr * xr;
+		if(kind)
+		{
+			room[i] = xl;
+			room[i + 1] = xr;
+			continue;
+		}
 		const int32_t l = pfx_half(gain * xl), r = pfx_half(gain * xr);
 		put2(&v.out[i], l, r);
 	}
 	v.wetMs += VOID_SLOW * (ms * (v.norm * v.norm) * air * air / (fmaxf(v.open, 0.3f) * (float)frames) - v.wetMs);
+	if(kind)
+	{
+		float y[N_MAX];
+		pfx_bent(room, y, frames, ms);
+		pfx_kindOut(room, y, frames, to, air, ms);
+	}
 	v.gain = to;
 	v.lp[0] = l0; v.lp[1] = l1; v.lp[2] = r0; v.lp[3] = r1;
 	v.hp[0] = h0; v.hp[1] = h1; v.hp[2] = h2; v.hp[3] = h3;
