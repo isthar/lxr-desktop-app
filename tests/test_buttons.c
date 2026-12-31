@@ -1004,6 +1004,36 @@ TEST(buttons_perf_shift_lights_its_keys)
 	away = 0;
 }
 
+TEST(buttons_a_roll_let_go_under_load_is_dark)
+{
+	/* LICHOMAT v0.13: LOAD or SAVE held as the step comes up: the roll ends and so does its LED */
+	static const uint8_t mod[2] = { BUT_MODE3, BUT_MODE4 };
+	for (int m = 0; m < 2; m++) {
+		enterPerf();
+		down(BUT_SEQ3);
+		ASSERT_EQ(ledValue[LED_STEP3], 1);
+		down(mod[m]);
+		up(BUT_SEQ3);
+		ASSERT_EQ(lastRoll, 2);
+		ASSERT_EQ(ledValue[LED_STEP3], 0);
+		up(mod[m]);
+		/* the page was left meanwhile: the roll ends, the LED is the pattern's */
+		enterPerf();
+		down(BUT_SEQ3);
+		press(BUT_MODE1);
+		ASSERT_TRUE(buttonHandler_getMode() != SELECT_MODE_PERF);
+		ledValue[LED_STEP3] = 1;
+		rollCalls = 0;
+		down(mod[m]);
+		up(BUT_SEQ3);
+		ASSERT_EQ(rollCalls, 1);
+		ASSERT_EQ(lastRoll, 2);
+		ASSERT_EQ(ledValue[LED_STEP3], 1);
+		up(mod[m]);
+		reset();
+	}
+}
+
 TEST(buttons_perf_shift_step1_steps_the_voids_kind)
 {
 	enterPerf();

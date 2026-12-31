@@ -3854,7 +3854,11 @@ void menu_switchPage(uint8_t pageNr)
 		// **GMENU TODO do we need to clear any leds?
 		if (toggle) // if we are on the settings page already, toggle between all pages
 			menu_switchSubPage(menu_getSubPage(), 1);
-		else menu_switchSubPage(0,0);
+		else
+		{	//LICHOMAT v0.13: always clv len dst swg, as the PLAY page below
+			menu_switchSubPage(0,0);
+			menu_firstScreen();
+		}
 
 		led_updateSeqLeds();
 	}

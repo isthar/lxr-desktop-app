@@ -1492,7 +1492,11 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 	const uint8_t acted = buttonHandler_TimerActionOccured();
 	if((buttonHandler_stepRolls & stepBit) && ((buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF)
 		|| buttonHandler_getLoad() || buttonHandler_getSave()))
+	{
 		frontPanel_sendData(SEQ_CC, SEQ_ROLL_ON_OFF, (seqButtonPressed & 0xf));
+		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+			led_setValue(0, ledNr);	//LICHOMAT v0.13: LOAD and SAVE return before it below
+	}
 	buttonHandler_stepRolls &= (uint16_t)~stepBit;
 
 	//LICHOMAT v0.13: the release of step 2 brings the kick back on the one, or just after it on the 2,
