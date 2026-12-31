@@ -201,7 +201,8 @@ Na co uważać:
 - SHIFT + głos odcisza wszystkie głosy od 1 do niego.
 - SHIFT można puścić, gdy krok jest już wciśnięty: kroki 2, 4 i 6 działają, dopóki trzymasz sam krok.
 - SHIFT + kroki 1 i 2 nie obracają tu ścieżki, jak na innych stronach: to rodzaj `voi` i stopa pod palcem.
-- **Stopa pod palcem** to głos 1. Krótkie naciśnięcie to cisza do najbliższej jedynki. Uderzenie, które już brzmi,
+- **Stopa pod palcem** to głos 1. Krótkie naciśnięcie to cisza do najbliższej jedynki,
+  a tuż przed jedynką (w ostatniej szesnastce) przez cały następny takt. Uderzenie, które już brzmi,
   wybrzmiewa do końca. Rolka stopy (krok 1) gra mimo to, a wyciszenia i sceny się nie zmieniają.
 
 ### Cofanie: szczegóły
@@ -559,7 +560,7 @@ Z powrotem: `bpm` na 2 albo więcej. Drobiazgi:
   `pk` najcięższy blok audio w tej sekundzie, w procentach czasu bloku (1,45 ms). `Qmax` i `ovf` są do zgłaszania
   błędów.
 - Z 0.12 na sprawdzonym LXR było `CPU` 70 i `pk` 92 przy `voi`, `dub`, `wrp` i `drt` na maksimum. W 0.13 `pk` powinien
-  być niższy, a skrzek, metal i ryk biorą ok. 1 punkt więcej niż pokój: to z symulatora, na LXR jeszcze niezmierzone.
+  być niższy, a skrzek, metal i ryk biorą ok. 1,5 punktu więcej niż pokój: to z symulatora, na LXR jeszcze niezmierzone.
 
 ## Pliki
 

@@ -47,7 +47,7 @@ Dopóki trzymasz krok 2, stopa milczy, a cała reszta gra dalej. Puść chwilę 
 ### Niższe szczyty obciążenia
 
 - W symulatorze cykli, przy wszystkich efektach na maksimum, najcięższy blok audio zajmuje najwyżej ok. 79 % czasu, w 0.12 ok. 92 % (29 kitów, model pesymistyczny).
-- Skrzek, metal i ryk biorą ok. 1 punkt procentowy więcej niż pokój.
+- Skrzek, metal i ryk biorą ok. 1,5 punktu procentowego więcej niż pokój.
 - Na LXR-02 jeszcze nie ma odczytu. 0.12 pokazywał `CPU` 70 i `pk` 92.
 
 ## Zmienione zachowanie
@@ -77,7 +77,7 @@ LICHOMAT to wolne oprogramowanie na licencji GNU General Public License w wersji
 
 ## Jak to sprawdzono
 
-- Testy na hoście: 280, emulator: 372 (jeden pominięty), wszystkie pozostałe przechodzą.
+- Testy na hoście: 286, emulator: 374 (jeden pominięty), wszystkie pozostałe przechodzą.
 - `room` i kity są porównane z 0.12 próbka po próbce.
 - Koszt CPU jest policzony w symulatorze cykli na 29 kitach.
 - Na LXR-02: jeszcze nic, patrz „Stan” na początku.

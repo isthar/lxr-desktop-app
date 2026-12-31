@@ -261,7 +261,8 @@ It has not run on an LXR-02 yet.
   `room` (`rom`) is 0.12's dark space, to the last bit. `screech` (`scr`): a howl answers the hits, jumps up or
   down and slides back. `metal` (`met`): dark, out of tune, on another tone with each hit. `roar` (`roa`): the room
   torn into a growl that rises into the next kick. At the same knob each is about as loud as the room, and the mix
-  itself stays as it is. A change takes about 50 ms, without a click. The ways home leave the kind alone; it is not
+  itself stays as it is. A change takes about 50 ms, without a click, and the new kind's top opens in a third of
+  a second. The ways home leave the kind alone; it is not
   saved, and after switching on it is `room`.
 - **The kick out.** SHIFT + step 2, held: voice 1 is silent from the next 16th, all else plays on. Let go before
   the one, it is back on the one; let go in a bar's first 16th, on beat 2 (`kick on the 1`, `kick on the 2`). The mutes
@@ -274,8 +275,8 @@ It has not run on an LXR-02 yet.
   before was left on its second screen.
 - **A lower CPU peak.** The 16th that starts the voices no longer prepares the next one too, the compressor and the
   RAT cost less, and the audio does not wait for the random generator. In the cycle simulator, in its
-  pessimistic model with all effects up, the worst block of 29 kits fell from 91.5 to 78.6 % of the block time, by 8 to
-  16 points a kit. The other kinds of `voi` cost about 1.3 points more than `room`. Kits, patterns and `room` sound as in
+  pessimistic model with all effects up, the worst block of 29 kits fell from 93 to 78 % of the block time, by 5 to
+  18 points a kit. The other kinds of `voi` cost about 1.5 points more than `room`. Kits, patterns and `room` sound as in
   0.12, bit for bit.
 - An edit or a mute within 3.6 ms after a 16th now reaches the early hits (swing, humanize) of the next 16th too.
 
