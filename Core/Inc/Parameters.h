@@ -467,7 +467,7 @@ enum ParamEnums
 	PAR_BED_COLOUR,		// LICHOMAT v0.14
 	PAR_BED_MOVE,
 	PAR_BED_SOUND,
-	PAR_BED_KIND,
+	PAR_BED_GATE,
 	// LICHOMAT v0.11: the rhythm page, menu only; its len, dst and rot are PAR_EUKLID_LENGTH..ROTATION
 	PAR_RHY_CLAVE,		/*331*/
 	PAR_RHY_SWING,

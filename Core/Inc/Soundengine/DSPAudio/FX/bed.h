@@ -4,11 +4,11 @@
  * LICHOMAT v0.14: the bed: what lies under the groove. The void (perfFx.h) is its room; this is the room's
  * colour, its movement, and what else lives in it.
  *
- *  colour    from a cellar that rumbles with the kick, over the room as it is, to nothing but air
- *  movement  how far and how fast the room opens and closes by itself, never the same way twice
- *  sounds    four strings, tuned to the kit's kick, that swell and go in the room only, far under the groove
- *  kind      what they are: a hum, wind, far calls, steel, steam; the knob goes from one to the next string
- *            by string
+ *  colour    how far the room is open: its floor stands, and over it a top comes and goes; and which sounds are in it
+ *  movement  how far the room opens and closes by itself over the bars, never the same way twice
+ *  sounds    four strings, tuned to the kit's kick, that swell and go in the room, far under the groove: a hum, a
+ *            wash into the line, far tones, steel. Each kit has its own, and they come back every sixteen bars
+ *  gate      how the beat cuts it: from a pump on the beat to the off-beat alone
  *
  * None of it has memory of its own: the strings, and the allpasses that smear the groove on its way into the
  * room, live in the rings of the reverb's input allpasses, in the parts it never reads.
@@ -25,11 +25,11 @@
 
 #include <stdint.h>
 
-typedef enum { BED_COLOUR, BED_MOVE, BED_SOUND, BED_KIND, BED_KNOBS } bed_knob_t;
+typedef enum { BED_COLOUR, BED_MOVE, BED_SOUND, BED_GATE, BED_KNOBS } bed_knob_t;
 #define BED_COLOUR_HOME 64
 
-/** what the strings are, in the order of the knob */
-typedef enum { BED_HUM, BED_WIND, BED_CALL, BED_STEEL, BED_STEAM, BED_KINDS } bed_kind_t;
+/** what the strings can be */
+typedef enum { BED_HUM, BED_WASH, BED_CALL, BED_STEEL, BED_KINDS } bed_kind_t;
 
 /** n samples at half the rate of what the room is to hear of the groove, within +-1, smeared in place */
 void bed_smear(float *x, uint32_t n);
@@ -38,8 +38,6 @@ void bed_smearClear(void);
 
 /** a knob, 0..127 (main loop); the colour is the room's own at BED_COLOUR_HOME, the others do nothing at 0 */
 void bed_set(bed_knob_t knob, uint8_t value);
-/** the kind most of the strings are at a value of its knob */
-bed_kind_t bed_kindAt(uint8_t value);
 
 /** whether the strings need the room in this block */
 uint8_t bed_sounding(void);
@@ -49,18 +47,27 @@ void bed_cut(void);
 
 /** a block of the strings, n samples at half the rate, into out at the level they are to have in the mix.
  * send: the groove above the bass, which strikes them and sets how loud they are; note: the kick's pitch in Hz;
- * running: the sequencer plays */
-void bed_play(const float *send, float note, uint8_t running, float *out, uint32_t n);
+ * kit: which one is loaded; running: the sequencer plays; side: if it is wanted, what the left has more of them than out, and the right less */
+void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float *out, float *side, uint32_t n);
 
-/** what the colour and the movement make of the room, looked at once in some blocks */
+/** what the colour and the movement make of the room, looked at once in BED_LOOK blocks. Its floor, what lies under
+ * BED_SPLIT, stands; over it lies the top, up to its corner, and over that the air */
+#define BED_SPLIT 260.f			/* Hz */
+#define BED_LOOK 8u
 typedef struct
 {
-	float lowL, lowR;		/**< the corners of its low-pass, left and right, Hz */
-	float high;			/**< and of its low cut, Hz */
-	float send;			/**< the low cut of what goes into it, Hz */
-	float gain;
+	float floor, top, air;		/**< their gains */
+	float lowL, lowR;		/**< the top's corner, left and right, Hz */
+	float open;			/**< how long there has been no kick: 1 from four bars on */
 } bed_way_t;
-/** bars: the time since the last look; without: how many bars there was no kick */
-const bed_way_t *bed_look(float bars, float without);
+/** bars: the time since the last look; without: how many bars there was no kick; at: the bar the sequencer is in,
+ * counted from its start */
+const bed_way_t *bed_look(float bars, float without, float at);
+
+/** what the beat makes of the room's floor, of its top and of the sounds in it, in decibels, a block at a time: how far
+ * down each is now, and what each gets back for it on the whole; and how much of the sounds comes past the room.
+ * tick: the sequencer's position, 96 a sixteenth */
+typedef struct { float down[3], back[3], past; } bed_gate_t;
+void bed_gate(double tick, uint8_t running, bed_gate_t *p);
 
 #endif /* BED_H_ */

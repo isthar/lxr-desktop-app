@@ -40,6 +40,7 @@ static uint8_t vs_due[VSCHED_VOICES];		/**< bit i: vs_rec[v][i] is due in this b
 static uint8_t vs_late[VSCHED_VOICES];		/**< bit i: and late */
 static uint8_t vs_k[VSCHED_VOICES];		/**< the collapsed offset of the due records (S2, P3) */
 static uint8_t vs_phase[VSCHED_VOICES];		/**< S13: the offset of the note's control steps, 0 = the block grid */
+static uint8_t vs_struck;			/**< bit v: a note of voice v began since vsched_struck() was asked */
 static uint32_t vs_planSerial;			/**< the window's serial, for the trigger log */
 static vsched_stats_t vs_stats;
 static vsched_trace_t vs_trace;
@@ -164,6 +165,7 @@ static void vs_apply(uint8_t v, uint8_t k)
 		if (r.track < 3u)
 			Drum_setSlide(r.track, (uint8_t)((r.flags & VS_SLIDE_MASK) >> VS_SLIDE_SHIFT));
 		voiceControl_trigger(r.track, r.note, r.vel);
+		vs_struck |= (uint8_t)(1u << v);
 		if (vs_trace)
 			vs_trace(&r, vs_planSerial, k, late);
 	}
@@ -224,6 +226,14 @@ void vsched_applySplit(uint8_t v)
 void vsched_triggerNow(uint8_t track)
 {
 	vs_phase[vsched_voiceOf(track)] = 0;
+	vs_struck |= (uint8_t)(1u << vsched_voiceOf(track));
+}
+//------------------------------------------------------------------------------
+uint8_t vsched_struck(void)
+{
+	const uint8_t was = vs_struck;
+	vs_struck = 0;
+	return was;
 }
 //------------------------------------------------------------------------------
 void vsched_stats(vsched_stats_t *out)

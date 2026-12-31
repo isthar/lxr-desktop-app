@@ -679,7 +679,7 @@ TEST(GU10_a_spike_is_not_its_cost)
 TEST(GU11_the_beds_sounds_go_and_come_with_the_room)
 {
 	/* with the void at 0 they need the room by themselves: it goes for them, and comes back with them */
-	perfFx_groove(50.f, 1);
+	perfFx_groove(50.f, 0, 1, 0., 0);
 	begin(84, 5, 16, 5);
 	perfFx_set(PERFFX_VOID, 0);
 	bed_set(BED_SOUND, 100);

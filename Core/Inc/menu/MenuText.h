@@ -206,15 +206,6 @@ const char claveLongNames[][12] =
 	{"3 over 4"}, {"tresillo"}, {"cinquillo"}, {"son 3-2"}, {"son 2-3"}, {"rumba 3-2"}, {"rumba 2-3"},
 	{"bossa"}, {"shiko"}, {"soukous"}, {"gahu"}, {"samba"}, {"dembow"}, {"hard groove"},
 };
-// LICHOMAT v0.14: what the bed's sounds are (PAR_BED_KIND), in the order of bed_kind_t
-const char bedKindNames[BED_KINDS][4] =
-{
-	{"hum"}, {"wnd"}, {"cal"}, {"stl"}, {"stm"},
-};
-const char bedKindLongNames[BED_KINDS][8] =
-{
-	{"hum"}, {"wind"}, {"calls"}, {"steel"}, {"steam"},
-};
 const char genUndoNames[][4] =
 {
 	{2},		//number of entries
@@ -625,7 +616,7 @@ const char shortNames[][4]  =
 	{"vtp"}, {"vdp"}, {"sav"},	// LICHOMAT v0.7
 	{"typ"}, {"sty"}, {"den"}, {"lev"}, {"var"}, {"not"}, {"sed"}, {"und"}, {"src"}, {"shf"},	// LICHOMAT v0.8
 	{"dub"}, {"voi"}, {"drt"},	// LICHOMAT v0.9
-	{"col"}, {"mov"}, {"snd"}, {"knd"},	// LICHOMAT v0.14
+	{"col"}, {"mov"}, {"snd"}, {"gat"},	// LICHOMAT v0.14
 	{"VOI"}, {"COL"}, {"SND"}, {"DUB"}, {"DJF"},	// capitals: the PLAY knob, not something of the voice
 	{"clv"}, {"dst"}, {"swg"},	// LICHOMAT v0.11
 
@@ -768,7 +759,7 @@ const char longNames[][16] =
 	{"Vel tpl"}, {"Vel dpth"}, {"Save tpl"},	// LICHOMAT v0.7
 	{"Gen type"}, {"Style"}, {"Density"}, {"Ghost dB"}, {"Variant"}, {"Note ofs"}, {"Seed"}, {"Undo"}, {"Source"}, {"Copy shf"},	// LICHOMAT v0.8
 	{"Dub echo"}, {"Void"}, {"Dirt"},	// LICHOMAT v0.9
-	{"Colour"}, {"Movement"}, {"Sounds"}, {"Kind"},	// LICHOMAT v0.14
+	{"Colour"}, {"Movement"}, {"Sounds"}, {"Gate"},	// LICHOMAT v0.14
 	{"Clave"}, {"Hits"}, {"Swing"},	// LICHOMAT v0.11
 };
 

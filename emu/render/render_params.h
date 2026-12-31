@@ -344,7 +344,7 @@ static const struct { const char *name; uint16_t par; } render_params[] = {
 	{ "bed_colour", PAR_BED_COLOUR },
 	{ "bed_move", PAR_BED_MOVE },
 	{ "bed_sound", PAR_BED_SOUND },
-	{ "bed_kind", PAR_BED_KIND },
+	{ "bed_gate", PAR_BED_GATE },
 	{ "rhy_clave", PAR_RHY_CLAVE },
 	{ "rhy_swing", PAR_RHY_SWING },
 };

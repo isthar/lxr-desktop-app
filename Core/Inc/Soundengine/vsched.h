@@ -132,6 +132,8 @@ void vsched_applySplit(uint8_t v);
 /** a trigger of the track at once, outside the records (trg blk, v0.4's path, in the
  * seq_tick() context): its voice goes back to the block grid; its records stay */
 void vsched_triggerNow(uint8_t track);
+/** LICHOMAT v0.14: bit v: a note of voice v began since the last call (the mixer, once a block) */
+uint8_t vsched_struck(void);
 
 void vsched_stats(vsched_stats_t *out);
 /** the window the next vsched_beginBlock() reads: 1 and [*w0, *w0 + *len), or 0 if none */

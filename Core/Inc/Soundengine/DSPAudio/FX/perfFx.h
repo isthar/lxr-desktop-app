@@ -45,13 +45,18 @@ uint8_t perfFx_voidActive(void);
  * bass, beside the bus as the kit has it there when its own reverb is on; kit is that one's gain, 0 off */
 void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const int16_t *out2, uint32_t frames, float kit);
 /** the reverb's output, which perfFx_process() adds; kit is the kit's own gain for it. LICHOMAT v0.14: returns
- * how much of that the void has taken over */
-float perfFx_voidReturn(const float *wetL, const float *wetR, uint32_t frames, float kit);
-/** LICHOMAT v0.14: the kick's own pitch in Hz, which the bed's sounds are tuned to, and whether the sequencer
- * plays: without it they go; before atmo_process() */
-void perfFx_groove(float kick, uint8_t running);
+ * how much of that the void has taken over, and adds to the output what of the bed's sounds goes past the room */
+float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit);
+/** LICHOMAT v0.14: what the bed knows of the groove, a call a block before atmo_process(): the kick's own pitch in
+ * Hz, which its sounds are tuned to; whether the kick, voice 1, was struck to be heard: without it the bed opens;
+ * whether the sequencer plays: without that the sounds go; where it is, 96 a sixteenth from its start; and which kit
+ * is loaded: each has its own sounds, and the room holds the old one for some bars under the new one's groove */
+void perfFx_groove(float kick, uint8_t struck, uint8_t running, double at, uint8_t kit);
 /** LICHOMAT v0.14: how much of what comes out of the reverb is the void's, 0..1, the block before */
 float perfFx_voidPart(void);
+/** LICHOMAT v0.14: how far the reverb's loop is to be held, 0..1: what the groove leaves in the room stays there as
+ * loud when the groove gets thinner, or goes */
+float perfFx_voidHold(void);
 /** the reverb's loop gain and whether it is frozen (main loop): how much louder a longer room is */
 void perfFx_voidRoom(float feedback, uint8_t frozen);
 

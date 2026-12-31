@@ -64,6 +64,7 @@ void Reverb_init(Reverb *r)
 
 	r->earlyVolume = 1.0f;
 	r->fine = 0;
+	r->hold = 0.f;
 
 
 	setOnePoleCoef(&r->lpFeedback, 0.5f);
@@ -349,7 +350,8 @@ static void Reverb_chunk(Reverb *r, const int16_t *in, uint32_t half, float *out
 {
 	float a[REVERB_CHUNK], b[REVERB_CHUNK], early[REVERB_CHUNK], len0[REVERB_CHUNK], len1[REVERB_CHUNK];
 	__fp16 save[10][REVERB_CHUNK];
-	const float fb = r->feedback;
+	/* LICHOMAT v0.14: held, the loop loses less, and none of its highs */
+	const float fb = r->feedback + r->hold * (0.9999f - r->feedback), damp = r->lpFeedback.r + r->hold * (1.f - r->lpFeedback.r);
 
 	const VerbTap tapsL[5] = { Reverb_tap(&r->delay[2], 266, n, save[0]), Reverb_tap(&r->apDelay[1].delay, 1913, n, save[1]),
 		Reverb_tap(&r->delay[3], 996, n, save[2]), Reverb_tap(&r->apDelay[0].delay, 187, n, save[3]), Reverb_tap(&r->delay[1], 1066, n, save[4]) };
@@ -423,7 +425,7 @@ static void Reverb_chunk(Reverb *r, const int16_t *in, uint32_t half, float *out
 	Reverb_allpass(&r->apDelay[0], a, n);	//LICHOMAT v0.4: loop 1's own allpass; fw 1.7 used apDelay[1], loop 2's (plan AF1)
 	{
 		VerbDelay *const d = &r->delay[1];
-		r->lastOut = verb_delayDamp(Reverb_ring(d), d->readPtr, d->writePtr, fb, a, r->lpFeedback.r, r->lpFeedback.b, b, n);
+		r->lastOut = verb_delayDamp(Reverb_ring(d), d->readPtr, d->writePtr, fb, a, damp, r->lpFeedback.b, b, n);
 		r->lpFeedback.b = r->lastOut;
 		Reverb_advance(d, n);
 	}

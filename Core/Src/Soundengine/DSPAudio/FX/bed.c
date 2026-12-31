@@ -26,7 +26,7 @@
 #define MASK (MAX_ALLPASS_SIZE - 1u)
 #define LOWEST 30.f			/* Hz: the longest string is then well under half a ring */
 
-static volatile uint8_t bed_knob[BED_KNOBS] = { BED_COLOUR_HOME, 0, 0, 0 };
+static volatile uint8_t bed_knob[BED_KNOBS] = { BED_COLOUR_HOME };
 
 /* ---- chance --------------------------------------------------------------------------------------- */
 
@@ -42,6 +42,7 @@ static float bed_from(float a, float b) { return a + (b - a) * bed_chance(); }
 
 static inline float clamp01(float x) { return fminf(fmaxf(x, 0.f), 1.f); }
 static inline float octaves(float x) { return expf(0.69314718f * x); }	/* 2^x */
+static inline float decibels(float x) { return expf(0.11512925f * x); }
 
 /* ---- the groove on its way into the room ----------------------------------------------------------- */
 
@@ -81,6 +82,39 @@ void bed_smearClear(void)
 	}
 }
 
+/* ---- the phrase ------------------------------------------------------------------------------------- */
+
+/* Sixteen bars, counted from the sequencer's start, and from where a kick that was away came back */
+#define PHRASE 16.f
+static struct
+{
+	float line;			/* the bar it counts from */
+	float at, in;			/* the bar the sequencer is in, and which of the phrase's that is */
+	int16_t n;			/* the phrases since the line */
+	uint16_t count;			/* and since the start: no line sets that back */
+} phrase;
+
+/* returns 1 when a new one begins */
+static uint8_t bed_phrase(float at, uint8_t back)
+{
+	if(at < phrase.at)
+	{
+		phrase.line = 0.f;
+		phrase.n = 0;
+		phrase.count = 0;
+	}
+	if(back)
+		phrase.line = floorf(at + 0.5f);
+	phrase.at = at;
+	const float bar = fmaxf(at - phrase.line, 0.f);
+	const int16_t n = (int16_t)(bar * (1.f / PHRASE));
+	const uint8_t fresh = back || (n != phrase.n);
+	phrase.count += back ? 1u : (uint16_t)(n - phrase.n);
+	phrase.n = n;
+	phrase.in = bar - PHRASE * (float)n;
+	return fresh;
+}
+
 /* ---- the strings ---------------------------------------------------------------------------------- */
 
 typedef struct { float least, most; } Span;
@@ -91,65 +125,112 @@ typedef struct
 	Span hz;			/* where its pitches are at the colour's low end */
 	float octaves;			/* and how much higher at its high end */
 	uint8_t pipe;
-	uint8_t tuned;			/* to the kit: 1 its note and the fifth, 2 steel's ratios; 0: any pitch */
+	uint8_t tuned;			/* to the kick's note, one of bed_ratio; 0: any pitch */
+	uint8_t lives;			/* in a phrase, each in its own part of it */
+	Span at;			/* and where in that it begins, 0..1 */
+	Span rise, hold, fall;		/* its life, seconds */
 	float ring;			/* seconds to -60 dB */
 	float soft;			/* the low-pass each round goes through, Hz */
 	float top;			/* one after it, in times of the pitch, 0: none */
-	float narrow;			/* a band-pass at the pitch instead, its Q, 0: none */
 	float hoarse;			/* how much its breath trembles */
 	float air, groove;		/* what feeds it: breath, and breath in the groove's hits */
-	Span rise, hold, fall, rest;	/* its life, seconds */
-	float glide, wander;		/* semitones a second */
-	float level;			/* measured: all as loud as each other */
+	float wander;			/* semitones a second */
+	float level, more;		/* measured, so that all are as loud as each other: at the colour's low end, and the
+					 * decibels more at its high end */
 } Kind;
 
 static const Kind bed_kinds[BED_KINDS] =
 {
-	[BED_HUM] = { .hz = { 105.f, 330.f }, .octaves = 1.2f, .tuned = 1, .ring = 5.f, .soft = 1400.f, .air = .25f, .groove = 1.f,
-		.rise = { 4.f, 8.f }, .hold = { 4.f, 9.f }, .fall = { 5.f, 9.f }, .rest = { .4f, 2.f }, .wander = .005f, .level = 41.f },
-	[BED_WIND] = { .hz = { 220.f, 620.f }, .octaves = 1.f, .pipe = 1, .ring = .1f, .soft = 2600.f, .top = 3.f, .hoarse = .1f, .air = 1.f,
-		.rise = { 2.f, 5.f }, .hold = { .5f, 2.f }, .fall = { 3.f, 6.f }, .rest = { .2f, 2.f }, .wander = 2.5f, .level = 25.f },
-	[BED_CALL] = { .hz = { 1300.f, 2400.f }, .octaves = .6f, .pipe = 1, .ring = .035f, .soft = 6000.f, .narrow = 5.f, .hoarse = .75f, .air = 1.f,
-		.rise = { .45f, .65f }, .hold = { .6f, 1.2f }, .fall = { 1.f, 1.8f }, .rest = { 2.f, 8.f }, .glide = -11.f, .wander = .5f, .level = 13.5f },
-	[BED_STEEL] = { .hz = { 380.f, 1200.f }, .octaves = 1.f, .tuned = 2, .ring = 5.f, .soft = 5000.f, .air = .05f, .groove = 1.f,
-		.rise = { 1.f, 3.f }, .hold = { 3.f, 8.f }, .fall = { 3.f, 6.f }, .rest = { .4f, 3.f }, .wander = .004f, .level = 28.f },
-	[BED_STEAM] = { .hz = { 1900.f, 3600.f }, .octaves = .8f, .pipe = 1, .ring = .006f, .soft = 9000.f, .hoarse = .1f, .air = 1.f,
-		.rise = { 3.f, 6.f }, .hold = { 2.f, 5.f }, .fall = { 4.f, 8.f }, .rest = { .2f, 2.f }, .wander = 1.f, .level = 4.5f },
+	/* a low tone that stands for half a phrase and more */
+	[BED_HUM] = { .hz = { 105.f, 250.f }, .octaves = .8f, .tuned = 1, .lives = 1, .at = { 0.f, .2f },
+		.rise = { 4.f, 7.f }, .hold = { 10.f, 14.f }, .fall = { 5.f, 8.f },
+		.ring = 5.f, .soft = 1400.f, .top = 2.f, .air = .25f, .groove = 1.f, .wander = .005f, .level = 310.f, .more = -15.f },
+	/* noise that swells up into the next line of eight bars and breaks there */
+	[BED_WASH] = { .hz = { 700.f, 1400.f }, .octaves = 1.f, .pipe = 1, .lives = 2, .at = { .78f, .86f },
+		.rise = { 1.1f, 1.9f }, .hold = { .1f, .4f }, .fall = { 2.5f, 4.5f },
+		.ring = .005f, .soft = 7000.f, .top = 1.5f, .hoarse = .1f, .air = 1.f, .wander = 1.5f, .level = 18.6f, .more = -14.f },
+	/* a tone far away: it stands still and has no beginning */
+	[BED_CALL] = { .hz = { 700.f, 1400.f }, .octaves = 1.2f, .pipe = 1, .tuned = 3, .lives = 5, .at = { 0.f, .85f },
+		.rise = { .5f, .9f }, .hold = { .4f, 1.f }, .fall = { .8f, 1.6f },
+		.ring = .7f, .soft = 6000.f, .top = 1.5f, .hoarse = .15f, .air = 1.f, .wander = .01f, .level = 44.f, .more = -10.f },
+	/* metal that the groove's hits keep ringing */
+	[BED_STEEL] = { .hz = { 380.f, 1200.f }, .octaves = 1.f, .tuned = 2, .lives = 1, .at = { 0.f, .2f },
+		.rise = { 3.f, 5.f }, .hold = { 10.f, 14.f }, .fall = { 4.f, 7.f },
+		.ring = 5.f, .soft = 5000.f, .air = .05f, .groove = 1.f, .wander = .004f, .level = 29.f, .more = -6.f },
 };
+
+/* the pitches they take, times the kick's: root and fifth; steel's own; a dark scale's */
+static const float bed_ratio[3][6] =
+{
+	{ 1.f, 1.5f, 1.f, 1.5f, 1.f, 1.5f },
+	{ 1.f, 1.483f, 1.932f, 2.546f, 2.63f, 3.51f },
+	{ 1.f, 1.0595f, 1.1892f, 1.4983f, 1.5874f, 1.7818f },
+};
+
+/* which four live in the room, from the darkest colour to the brightest */
+static const uint8_t bed_who[5][STRINGS] =
+{
+	{ BED_HUM, BED_WASH, BED_HUM, BED_HUM },
+	{ BED_HUM, BED_WASH, BED_CALL, BED_HUM },
+	{ BED_HUM, BED_WASH, BED_CALL, BED_STEEL },
+	{ BED_STEEL, BED_WASH, BED_CALL, BED_STEEL },
+	{ BED_STEEL, BED_WASH, BED_CALL, BED_STEEL },
+};
+#define PAIR 3u				/* this one enters half a phrase later, a semitone over the first if that is of its kind */
 
 enum { REST, RISE, HOLD, FALL };
 
 typedef struct
 {
-	const Kind *k;			/* what it is, and what it is to be from its next rise on */
-	uint8_t next, life, soon;	/* soon: it is new, or has to change: it does not wait */
+	const Kind *k;
+	uint8_t life, nth, soon;	/* soon: it is new and does not wait */
 	float t, dur, peak;		/* the time in this part of its life and its length, seconds; how loud this life is */
-	float hz, glide, drift, breath;	/* its pitch, how that moves, and the tremble */
+	float from;			/* the bar this life has in the score */
+	float hz, drift, breath;	/* its pitch, how that moves, and the tremble */
 	float late;			/* how much of a round the low-pass takes, samples */
 	float len, dLen, feed, dFeed;	/* its length and what feeds it, and their steps a sample */
-	float back, soft, top, band, bandG, out;	/* of the blocks until the next look: what comes back of a round, the filters, its level */
-	float lp, tl, bp, lo;		/* the filters */
+	float back, soft, top, out;	/* of the blocks until the next look: what comes back of a round, the filters, its level */
+	float lp, tl;			/* the filters */
 } String;
 
 static struct
 {
 	String s[STRINGS];
-	uint8_t on, turn;
+	uint8_t on, turn, kit;
 	float knob;			/* smoothed */
 	float vol;			/* the level the last block ended on */
 	uint16_t age;			/* blocks, to 700 */
-	float loud, sendMs;		/* the groove's mean square above the bass, held in a break, and as it is */
-	float last, hit;		/* the last noise; the groove's peaks */
+	float loud, sendMs;		/* the groove's mean square to the ear, held in a break, and as it is */
+	float low, last;		/* what the ear does not hear of it; the last noise */
+	float hit, hitMs, fed;		/* its peaks, their mean square, and how much of that there has just been */
 	float note, up;
 } bed;
+
+/* The score. What a string does in a phrase is drawn by lot, but it is the same lot each time: a sound comes back every
+ * sixteen bars, at its place and its pitch, and each kit has its own. A string keeps its part for four phrases, and
+ * every phrase another one of the four gets a new one */
+static uint32_t bed_lot;
+
+static void bed_turnTo(uint32_t string, uint32_t nth, uint32_t life)
+{
+	uint32_t x = (((phrase.count + string) >> 2) << 16) ^ ((uint32_t)bed.kit << 8) ^ (string << 6) ^ (nth << 3) ^ life;
+	x = (x + 1u) * 0x9E3779B1u;
+	x = (x ^ (x >> 16)) * 0x85EBCA6Bu;
+	x = (x ^ (x >> 13)) * 0xC2B2AE35u;
+	bed_lot = x ^ (x >> 16);
+}
+static float bed_drawn(Span s)
+{
+	bed_lot = bed_lot * 1664525u + 1013904223u;
+	return s.least + (s.most - s.least) * (float)(bed_lot >> 8) * (1.f / 16777216.f);
+}
 
 /* the nearest pitch of a set to hz within lo..hi, at most two strings on each */
 static float bed_tune(const String *own, uint8_t set, float hz, float lo, float hi)
 {
-	static const float ratio[2][6] = { { 1.f, 1.5f, 1.f, 1.5f, 1.f, 1.7818f }, { 1.f, 1.483f, 1.932f, 2.546f, 2.63f, 3.51f } };
 	float best = 1e9f, at = hz;
 	for(uint8_t i = 0; i < 6; i++)
-		for(float x = bed.note * ratio[set - 1u][i]; x <= 1.1f * hi; x *= 2.f)
+		for(float x = bed.note * bed_ratio[set - 1u][i]; x <= 1.1f * hi; x *= 2.f)
 		{
 			uint8_t on = 0;
 			for(uint8_t j = 0; j < STRINGS; j++)
@@ -161,38 +242,60 @@ static float bed_tune(const String *own, uint8_t set, float hz, float lo, float 
 				at = x;
 			}
 		}
-	return at * bed_from(0.996f, 1.004f);	/* two on one pitch beat slowly */
+	return at * bed_drawn((Span){ 0.996f, 1.004f });	/* two on one pitch beat slowly */
+}
+
+/* what a string is now, the room's colour tells: it changes with its lives, never while it sounds */
+static const Kind *bed_kind(uint32_t string) { return &bed_kinds[bed_who[(uint32_t)(4.f * bed.up + 0.5f)][string]]; }
+
+/* which of its lives in this phrase began last, and how many bars ago */
+static uint8_t bed_due(uint32_t string, float *ago)
+{
+	const Kind *const k = bed_kind(string);
+	uint8_t last = 0;
+	*ago = PHRASE;
+	for(uint8_t n = 0; n < k->lives; n++)
+	{
+		bed_turnTo(string, n, REST);
+		const float in = phrase.in - PHRASE / (float)k->lives * ((float)n + bed_drawn(k->at)) - ((string == PAIR) ? 0.5f * PHRASE : 0.f);
+		if((in >= 0.f) && (in < *ago))
+		{
+			*ago = in;
+			last = n;
+		}
+	}
+	return last;
 }
 
 /* the next part of a string's life */
 static void bed_live(String *s)
 {
+	const uint32_t i = (uint32_t)(s - bed.s);
 	const Kind *k = s->k;
 	s->t = 0.f;
 	s->life = (s->life + 1u) & 3u;
+	bed_turnTo(i, s->nth, s->life);
 	switch(s->life)
 	{
-	case REST:
-		s->dur = s->soon ? 0.15f : bed_from(k->rest.least, k->rest.most) * (1.6f - bed.knob);
-		break;
 	case RISE:
 	{
-		k = s->k = &bed_kinds[s->next];
+		k = s->k = bed_kind(i);
 		const float up = octaves(k->octaves * bed.up), lo = k->hz.least * up, hi = k->hz.most * up;
-		const float hz = lo * expf(bed_chance() * logf(hi / lo));
-		s->hz = k->tuned ? bed_tune(s, k->tuned, hz, lo, hi) : hz;
+		const float hz = lo * expf(bed_drawn((Span){ 0.f, 1.f }) * logf(hi / lo));
+		const uint8_t pair = (i == PAIR) && (bed.s[0].k == k) && (bed.s[0].life != REST);
+		s->hz = pair ? 1.0595f * bed.s[0].hz : k->tuned ? bed_tune(s, k->tuned, hz, lo, hi) : hz;
 		s->soft = 1.f - expf(-PI2 * k->soft / FS_HALF);
 		s->late = 1.f / s->soft - 1.f;
-		s->glide = k->glide * bed_from(0.6f, 1.2f);
 		s->drift = 0.f;
-		s->peak = bed_from(0.45f, 1.f);
-		s->dur = bed_from(k->rise.least, k->rise.most) * (s->soon ? 0.3f : 1.f);	/* the hand on the knob hears it soon */
+		s->peak = bed_drawn((Span){ 0.5f, 1.f }) * decibels(k->more * bed.up);
+		s->dur = bed_drawn(k->rise) * (s->soon ? 0.3f : 1.f);	/* the hand on the knob hears it soon */
 		s->soon = 0;
 		s->len = fmaxf((k->pipe ? 0.5f : 1.f) * FS_HALF / s->hz - s->late, 1.f);
 		break;
 	}
-	case HOLD: s->dur = bed_from(k->hold.least, k->hold.most); break;
-	default: s->dur = bed_from(k->fall.least, k->fall.most); break;
+	case HOLD: s->dur = bed_drawn(k->hold); break;
+	case FALL: s->dur = bed_drawn(k->fall); break;
+	default: s->dur = 0.2f; break;	/* long enough for the last pitch to be gone */
 	}
 }
 
@@ -201,17 +304,33 @@ static void bed_lookAfter(String *s, float dt, float n1)
 {
 	s->t += dt;
 	if(s->t >= s->dur)
-		bed_live(s);
+	{
+		if(s->life != REST)
+			bed_live(s);
+		else
+		{	/* at rest until a place in the score comes by; it may be late for it */
+			float ago;
+			const uint8_t nth = bed_due((uint32_t)(s - bed.s), &ago);
+			const float from = phrase.at - ago;
+			if(s->from > phrase.at)
+				s->from = -PHRASE;	/* the sequencer began anew */
+			if(s->soon || ((ago < 0.25f * PHRASE) && (from > s->from + 0.1f)))
+			{
+				s->nth = nth;
+				s->from = from;
+				bed_live(s);
+			}
+		}
+	}
 	const Kind *const k = s->k;
-	const float u = fminf(s->t / s->dur, 1.f), way = u * u * (3.f - 2.f * u);
+	const float u = fminf(s->t / fmaxf(s->dur, 0.01f), 1.f), way = u * u * (3.f - 2.f * u);
 	float feed = (s->life == REST) ? 0.f : (s->life == RISE) ? way : (s->life == HOLD) ? 1.f : 1.f - way;
 	s->breath += 0.7f * (2.f * bed_chance() - 1.f - s->breath);
 	feed *= s->peak * fmaxf(1.f + 1.6f * k->hoarse * s->breath, 0.f);
 
-	/* the pitch glides while it is there and wanders */
+	/* the pitch wanders */
 	s->drift += 0.08f * ((bed_chance() - 0.5f) * 12.f * k->wander - s->drift);
-	const float hz = s->hz, slide = (s->life < FALL) ? s->glide : 0.15f * s->glide;
-	s->hz = fminf(fmaxf(hz * (1.f + 0.05776f * dt * (slide + 4.f * s->drift)), LOWEST), 7000.f);
+	s->hz = fminf(fmaxf(s->hz * (1.f + 0.231f * dt * s->drift), LOWEST), 7000.f);
 	const float round = (k->pipe ? 0.5f : 1.f) * FS_HALF / s->hz;
 	const float ring = (s->life == REST) ? fminf(k->ring, 0.15f) : k->ring;	/* silent before its next pitch */
 	const float back = expf(-6.9078f * round / (FS_HALF * ring));
@@ -221,16 +340,14 @@ static void bed_lookAfter(String *s, float dt, float n1)
 	s->dFeed = (feed - s->feed) * n1;
 	const float w = PI2 * s->hz / FS_HALF;
 	s->top = (k->top > 0.f) ? k->top * w / (1.f + k->top * w) : 1.f;
-	s->bandG = (k->narrow > 0.f) ? 1.f / k->narrow : 0.f;
-	s->band = w * (1.f - w * w * (1.f / 24.f));	/* 2 sin(w / 2) */
 	s->out = k->level * sqrtf(1.f - back * back);
 }
 
-/* n samples of a string, added to out. ring: the allpass's memory, w: where the string writes in it */
-static void bed_string(String *s, __fp16 *ring, uint32_t w, const float *noise, const float *hits, float gone, float *out, uint32_t n)
+/* n samples of a string, added to out, and aside of it to side. ring: the allpass's memory, w: where the string writes in it */
+static void bed_string(String *s, __fp16 *ring, uint32_t w, const float *noise, const float *hits, float gone, float *out, float *side, float aside, uint32_t n)
 {
 	const float back = s->back, soft = s->soft, top = s->top, dLen = s->dLen, dFeed = s->dFeed, gain = s->out;
-	const float groove = s->k->groove, air = s->k->air + 0.7f * gone * groove;
+	const float groove = s->k->groove, air = s->k->air + gone * groove;
 	/* over a block the length stays between the same two samples, or so near them that the line through them holds */
 	const uint32_t whole = (uint32_t)s->len;
 	float part = s->len - (float)whole, feed = s->feed, lp = s->lp, tl = s->tl, y[N_HALF];
@@ -250,35 +367,11 @@ static void bed_string(String *s, __fp16 *ring, uint32_t w, const float *noise, 
 	s->feed = feed;
 	s->lp = lp;
 	s->tl = tl;
-	if(s->bandG > 0.f)
-	{
-		const float band = s->band, q = s->bandG;
-		float bp = s->bp, lo = s->lo;
+	for(uint32_t i = 0; i < n; i++)
+		out[i] += gain * y[i];
+	if(side)
 		for(uint32_t i = 0; i < n; i++)
-		{
-			lo += band * bp;
-			bp += band * (q * y[i] - lo - q * bp);
-			out[i] += gain * bp;
-		}
-		s->bp = bp;
-		s->lo = lo;
-	}
-	else
-		for(uint32_t i = 0; i < n; i++)
-			out[i] += gain * y[i];
-}
-
-/* the kinds of the strings at this place of the knob: from one kind to the next string by string */
-static uint8_t bed_kindOf(uint8_t string, uint8_t value)
-{
-	static const uint8_t order[STRINGS] = { 1, 3, 0, 2 };
-	const uint32_t at = value * (uint32_t)((BED_KINDS - 1) * STRINGS) + 63u;	/* in 127ths of a string */
-	return (uint8_t)((at / 127u + STRINGS - 1u - order[string]) / STRINGS);
-}
-
-bed_kind_t bed_kindAt(uint8_t value)
-{
-	return (bed_kind_t)((value * (uint32_t)(BED_KINDS - 1) + 63u) / 127u);
+			side[i] += aside * gain * y[i];
 }
 
 void bed_set(bed_knob_t knob, uint8_t value)
@@ -305,8 +398,7 @@ static void bed_start(void)
 	for(uint8_t i = 0; i < STRINGS; i++)
 	{	/* they come one after another */
 		String *const s = &bed.s[i];
-		s->next = bed_kindOf(i, bed_knob[BED_KIND]);
-		s->k = &bed_kinds[s->next];
+		s->k = &bed_kinds[BED_HUM];
 		s->hz = 300.f;
 		s->soft = 1.f;
 		s->len = 64.f;
@@ -316,10 +408,14 @@ static void bed_start(void)
 }
 
 #define SLOW 0.0007f			/* 2 s */
+#define EAR 0.157f			/* 600 Hz: what an ear hears of a low end, roughly */
+#define BED_LOUD 1.f			/* the sounds against the groove at the end of the knob */
 
-void bed_play(const float *send, float note, uint8_t running, float *out, uint32_t n)
+void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float *out, float *side, uint32_t n)
 {
 	memset(out, 0, n * sizeof *out);
+	if(side)
+		memset(side, 0, n * sizeof *side);
 	if(!bed.on)
 	{
 		if(bed_knob[BED_SOUND] == 0)
@@ -329,6 +425,7 @@ void bed_play(const float *send, float note, uint8_t running, float *out, uint32
 	const float block = (float)n / FS_HALF, n1 = 1.f / (float)n;
 	bed.knob += 0.05f * (bed_knob[BED_SOUND] * (1.f / 127.f) - bed.knob);
 	bed.up = bed_colour();
+	bed.kit = kit;
 
 	/* the kick's note, in the octave from C1 */
 	while(note > 65.4f)
@@ -337,72 +434,153 @@ void bed_play(const float *send, float note, uint8_t running, float *out, uint32
 		note *= 2.f;
 	bed.note = (note > 1.f) ? note : 55.f;
 
-	/* a groove that gets thinner strikes them as hard; and they stay as loud when it goes away */
-	float ms = 0.f;
+	/* How loud the groove is to the ear, which hears little of its low end, and its hits. One that gets thinner strikes
+	 * them as hard; and they stay as loud when it goes away */
+	float struck[N_HALF], ms = 0.f, hs = 0.f, low = bed.low, hit = bed.hit;
 	for(uint32_t i = 0; i < n; i++)
-		ms += send[i] * send[i];
+	{
+		low += EAR * (send[i] - low);
+		const float x = send[i] - low;
+		hit = fmaxf(fabsf(send[i]), 0.985f * hit);	/* 3 ms */
+		struck[i] = hit;
+		ms += x * x;
+		hs += hit * hit;
+	}
+	bed.low = low;
+	bed.hit = hit;
 	if(bed.age < 700u)
 		bed.age++;
 	const float slow = fmaxf(2.f * SLOW, 1.f / (float)bed.age);
-	bed.sendMs += slow * (ms * n1 * (1.f / 1073741824.f) - bed.sendMs);
+	bed.sendMs += slow * (ms * n1 - bed.sendMs);
+	bed.hitMs += slow * (hs * n1 - bed.hitMs);
 	bed.loud += ((bed.sendMs > bed.loud) ? slow : (bed.sendMs > 0.05f * bed.loud) ? 0.0002f : 0.f) * (bed.sendMs - bed.loud);
-	const float hits = 1.f / (32768.f * sqrtf(bed.sendMs + 0.03f * bed.loud + 1e-7f));
-	const float gone = clamp01(1.f - 5.f * bed.sendMs / (bed.loud + 1e-9f));	/* and with no groove at all they have their breath */
+	const float hits = 1.f / sqrtf(bed.hitMs + 0.03f * bed.loud + 100.f);
+	bed.fed += 0.003f * (hs * n1 * hits * hits - bed.fed);
+	const float gone = clamp01(1.f - bed.fed);	/* where hits are missing they have their breath */
 
 	/* one of them in each block */
 	String *const s = &bed.s[bed.turn];
 	bed.turn = (bed.turn + 1u) % LOOK;
-	const uint8_t kind = bed_kindOf((uint8_t)(s - bed.s), bed_knob[BED_KIND]);
-	if(kind != s->next)
-	{	/* another kind: it goes, and comes back as that */
-		s->next = kind;
-		s->soon = 1;
-		if(s->life != REST)
-		{
-			s->life = FALL;
-			s->peak = s->feed;
-		}
-		s->dur = 0.3f;
-		s->t = 0.f;
-	}
 	bed_lookAfter(s, block * LOOK, n1 / LOOK);
 
 	/* breath, and that in the hits: not the hits themselves, for a stab at a string's own pitch would make it howl */
-	float noise[N_HALF], struck[N_HALF], last = bed.last, hit = bed.hit;
+	float noise[N_HALF], last = bed.last;
 	for(uint32_t i = 0; i < n; i++)
 	{	/* none at 0 Hz, where a string would ring as well */
 		const float r = (float)(int32_t)bed_bits() * (1.f / 2147483648.f);
-		hit = fmaxf(hits * fabsf(send[i]), 0.985f * hit);	/* 3 ms */
 		noise[i] = r - last;
-		struck[i] = hit * (r - last);
+		struck[i] *= hits * (r - last);
 		last = r;
 	}
 	bed.last = last;
-	bed.hit = fminf(hit, 20.f);
 	for(uint8_t i = 0; i < STRINGS; i++)
 	{
 		uint32_t w;
 		__fp16 *const ring = atmo_spare(i, &w);
-		bed_string(&bed.s[i], ring, w + STRING_AT, noise, struck, gone, out, n);
+		bed_string(&bed.s[i], ring, w + STRING_AT, noise, struck, gone, out, side, (i & 1u) ? -0.6f : 0.6f, n);
 	}
 
-	/* their level against the groove without its bass: from 30 dB under it to about as loud. Without the sequencer they go
-	 * in some seconds */
+	/* their level against the groove's; without the sequencer they go in some seconds */
 	const float k = bed.knob;
-	const float to = running ? expf(-3.05f + 3.f * k) * clamp01(12.f * k) * sqrtf(bed.loud) * 32768.f : 0.f;
+	const float to = running ? BED_LOUD * k * (0.6f + 0.4f * k) * sqrtf(bed.loud) : 0.f;
 	const float vol = bed.vol + (running ? 0.05f : 0.003f) * (to - bed.vol), dVol = (vol - bed.vol) * n1;
 	float v = bed.vol;
 	for(uint32_t i = 0; i < n; i++)
 	{
 		v += dVol;
 		out[i] *= v;
+		if(side)
+			side[i] *= v;
 	}
 	bed.vol = vol;
 	if((bed_knob[BED_SOUND] == 0) && (k < 0.001f))
 		bed.on = 0;
 }
 
+/* ---- the gate ---------------------------------------------------------------------------------------- */
+
+/* How the beat cuts the bed, as measured on the background of records of this kind: its floor gives way to the beat and
+ * is back by the off-beat, and what stands over it moves by less; at the end only the off-beat is left. Single tones in
+ * it go in loops of three sixteenths, against the bar. A table has a value for each 1/64 of a beat, in quarters of a
+ * decibel down, and runs on its own length from the start of the sequencer: it goes on when the kick is out */
+static const uint8_t gate_pump[64] =
+{
+	48, 48, 48, 48, 48, 45, 42, 39, 37, 34, 32, 30, 28, 26, 24, 22,
+	21, 20, 18, 17, 16, 15, 14, 13, 12, 11, 11, 10, 9, 8, 8, 8,
+	7, 7, 6, 6, 5, 5, 5, 4, 4, 4, 4, 3, 3, 3, 3, 2,
+	2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1,
+};
+static const uint8_t gate_off[64] =
+{
+	48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48,
+	48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 46, 44, 38, 32,
+	23, 14, 9, 4, 3, 2, 3, 4, 4, 5, 6, 8, 9, 10, 12, 13,
+	14, 9, 4, 2, 0, 0, 1, 1, 1, 2, 2, 3, 4, 5, 6, 10,
+};
+static const uint8_t gate_3[48] =
+{
+	56, 28, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 4, 4, 5, 6,
+	7, 8, 9, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25,
+	31, 36, 46, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56,
+};
+
+/* the knob's start, middle and end: how much of the tables' decibels the floor, the top and the sounds take, and what they
+ * get back for it, so that it is no volume knob; and how much of the sounds comes past the room, which would fill
+ * their gaps */
+static const struct { float share[3], back[3], past; } gate_place[3] =
+{
+	{ { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f }, 0.f },
+	{ { 1.f, 0.6f, 1.f }, { 2.4f, 1.6f, 2.4f }, 0.f },
+	{ { 1.25f, 0.8f, 1.f }, { 4.6f, 3.6f, 3.6f }, 1.f },
+};
+
+static struct { float knob, dB[3]; } gate;
+
+/* a table at tick, in decibels */
+static float gate_at(const uint8_t *table, uint32_t length, double tick)
+{
+	const uint32_t whole = (tick > 0.) ? (uint32_t)tick : 0, in = whole % (6u * length), slot = in / 6u;
+	const float a = table[slot], b = table[(slot + 1u < length) ? slot + 1u : 0u];
+	return -0.25f * (a + (b - a) * ((float)(in % 6u) + (float)(tick - (double)whole)) * (1.f / 6.f));
+}
+
+void bed_gate(double tick, uint8_t running, bed_gate_t *p)
+{
+	gate.knob += 0.05f * (bed_knob[BED_GATE] * (2.f / 127.f) - gate.knob);
+	if((bed_knob[BED_GATE] == 0) && (gate.knob < 0.001f))
+	{
+		memset(&gate, 0, sizeof gate);
+		memset(p, 0, sizeof *p);
+		return;
+	}
+	/* from nothing to the pump, and from the pump to the off-beat and the loop of three */
+	const uint32_t i = (gate.knob < 1.f) ? 0 : 1;
+	const float u = gate.knob - (float)i, w = i ? u : 0.f, pump = gate_at(gate_pump, 64, tick);
+	const float room = i ? pump + w * (gate_at(gate_off, 64, tick) - pump) : pump;
+	const float loop = i ? pump + w * (gate_at(gate_3, 48, tick) - pump) : pump;
+	for(uint32_t k = 0; k < 3; k++)
+	{	/* no step is steeper than the records' own edges, whatever the knob or the start do */
+		const float share = gate_place[i].share[k] + u * (gate_place[i + 1].share[k] - gate_place[i].share[k]);
+		const float to = running ? share * ((k < 2) ? room : loop) : 0.f;
+		gate.dB[k] += fminf(fmaxf(to - gate.dB[k], -2.6f), 2.6f);
+		p->down[k] = gate.dB[k];
+		p->back[k] = gate_place[i].back[k] + u * (gate_place[i + 1].back[k] - gate_place[i].back[k]);
+	}
+	p->past = gate_place[i].past + u * (gate_place[i + 1].past - gate_place[i].past);
+}
+
 /* ---- the colour and the movement ------------------------------------------------------------------ */
+
+/* The colour's places, from a cellar whose floor rumbles alone to a room that is all air: the top's corner, and the
+ * floor, the top and the air in decibels. The middle has the voice of 0.13's void and the balance of the background of
+ * records of this kind; along the way from their darkest to their brightest it is the top, from some 500 Hz up, that
+ * opens, and only at the end does the floor give way */
+static const struct { float hz, floor, top, air; } shade[3] =
+{
+	{ 2000.f, -0.5f, -17.f, -30.f },
+	{ 6500.f, -0.5f, -3.f, -14.f },
+	{ 14000.f, -4.f, 1.5f, 0.f },
+};
 
 /* a value that goes from one place between -1 and 1 to another, smoothly, now sooner and now later */
 typedef struct { float from, to, t, d; } Walk;
@@ -410,9 +588,18 @@ typedef struct { float from, to, t, d; } Walk;
 static struct
 {
 	bed_way_t way;
-	float colour, move, open;
-	Walk both, left, right;
+	float colour, move;
+	float free;				/* how long there has been no kick, 1 is four bars */
+	float from, to;				/* how high the last phrase went, and how high this one goes */
+	uint8_t was;				/* whether the kick was away */
+	Walk left, right;
 } look = { .colour = 0.5f };
+
+static float smooth(float x)
+{
+	x = clamp01(x);
+	return x * x * (3.f - 2.f * x);
+}
 
 static float walk(Walk *w, float far)
 {
@@ -425,30 +612,46 @@ static float walk(Walk *w, float far)
 		w->to = ((w->from > 0.f) == (bed_chance() < 0.8f)) ? -r : r;
 		w->d = 1.f / bed_from(0.7f, 1.5f);
 	}
-	return w->from + (w->to - w->from) * w->t * w->t * (3.f - 2.f * w->t);
+	return w->from + (w->to - w->from) * smooth(w->t);
 }
 
-const bed_way_t *bed_look(float bars, float without)
+/* The tide: over a phrase the top comes up to its last bars and lets go within three from the line on, each time to
+ * another height */
+static float tide(float at, uint8_t back)
+{
+	if(bed_phrase(at, back))
+	{
+		look.from = look.to;
+		look.to = (look.to > 0.7f) ? bed_from(0.35f, 0.8f) : bed_from(0.6f, 1.f);
+	}
+	const float in = phrase.in;
+	return (in < 3.f) ? look.from * (1.f - smooth(in * (1.f / 3.f))) : look.to * smooth((in - 3.f) * (1.f / 11.f));
+}
+
+const bed_way_t *bed_look(float bars, float without, float at)
 {
 	look.colour += 0.2f * (bed_colour() - look.colour);
 	look.move += 0.2f * (bed_knob[BED_MOVE] * (1.f / 127.f) - look.move);
-	const float c = look.colour, m = look.move;
+	const float c = 2.f * look.colour, m = look.move;
 
-	/* most of a bar without a kick and it opens, over two; with the first one it is out of its way in a beat */
-	const float open = (without > 0.8f) ? 1.f : 0.f;
-	look.open += fminf(((open > look.open) ? 1.f : 6.f) * bars, 1.f) * (open - look.open);
+	/* most of a bar without a kick and it opens, over four; back, the kick presses it at once, and what has opened
+	 * goes over four more */
+	const uint8_t away = without > 0.8f;
+	const uint8_t back = !away && (look.free > 0.25f) && (look.was != 0);
+	look.was = away;
+	look.free = clamp01(look.free + (away ? 0.25f : -0.25f) * bars);
+	const float open = smooth(look.free);
 
-	/* a way in 8 bars at first, in less than one at the end */
-	const float slow = fminf(m * (1.f / 0.6f), 1.f), far = 0.125f * bars * octaves(3.3f * slow);
-	const float a = walk(&look.both, far), l = walk(&look.left, 0.83f * far), r = walk(&look.right, 1.21f * far);
-	const float deep = (m > 0.f) ? 0.25f + 0.75f * slow : 0.f;
-	const float mid = 0.35f * look.open + ((c < 0.5f) ? 6.05f + 4.6f * c : 8.35f + 2.1f * (c - 0.5f));	/* ln Hz */
-	/* the colours one as loud as the other, measured with five kits; the air a little softer */
-	const float air = 2.f * c - 1.f, even = (c < 0.5f) ? -2.f * fminf(-2.f * air, 1.f) : 13.f * air * air;
-	look.way.gain = expf(0.1151f * (even + deep * (6.f * a - 2.5f) + 4.5f * look.open));
-	look.way.lowL = expf(mid + deep * (0.55f * a + 0.4f * l));
-	look.way.lowR = expf(mid + deep * (0.55f * a + 0.4f * r));
-	look.way.high = 60.f * octaves(((c > 0.5f) ? 9.2f : 2.5f) * (c - 0.5f));
-	look.way.send = (c < 0.5f) ? 90.f + 300.f * c : 240.f;
+	const uint32_t i = (c < 1.f) ? 0 : 1;
+	const float u = c - (float)i;
+	const float hz = logf(shade[i].hz) + u * logf(shade[i + 1].hz / shade[i].hz);
+	const float t = tide(at, back), l = walk(&look.left, 0.1f * bars), r = walk(&look.right, 0.146f * bars);
+	const float up = 4.f * open + 14.f * m * (t - 0.3f);
+	look.way.open = open;
+	look.way.floor = decibels(shade[i].floor + u * (shade[i + 1].floor - shade[i].floor));
+	look.way.top = decibels(shade[i].top + u * (shade[i + 1].top - shade[i].top) + up);
+	look.way.air = decibels(shade[i].air + u * (shade[i + 1].air - shade[i].air) + up);
+	look.way.lowL = expf(hz + 0.35f * open + 0.4f * m * l);
+	look.way.lowR = expf(hz + 0.35f * open + 0.4f * m * r);
 	return &look.way;
 }

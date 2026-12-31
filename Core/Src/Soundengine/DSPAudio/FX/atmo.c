@@ -209,6 +209,7 @@ void atmo_process(int16_t *bus, const int16_t *out1, const int16_t *out2, uint32
 		 * once more, dry, in the middle and close; and no grain on a tone that stands in it */
 		atmo_reverb.earlyVolume = 1.f - ATMO_VOID_FAR * perfFx_voidPart();
 		atmo_reverb.fine = 1;
+		atmo_reverb.hold = perfFx_voidHold();
 		Reverb_processWet(&atmo_reverb, in, wetL, wetR, (uint16_t)frames);
 		left = fmaxf(target - perfFx_voidReturn(wetL, wetR, frames, target), 0.f);
 		if((target <= 0.f) && (atmo_gain <= 0.f) && (atmo_low <= 0.f))
@@ -218,6 +219,7 @@ void atmo_process(int16_t *bus, const int16_t *out1, const int16_t *out2, uint32
 	{
 		atmo_reverb.earlyVolume = 1.f;
 		atmo_reverb.fine = 0;
+		atmo_reverb.hold = 0.f;
 		Reverb_processWet(&atmo_reverb, bus, wetL, wetR, (uint16_t)frames);
 	}
 	/* the bass of what it has taken over stays here: the void has none, and a kit may have its rumble in it */
@@ -310,11 +312,11 @@ void atmo_setParam(uint16_t paramNr, float v)
 	}
 }
 
-/* LICHOMAT v0.12: RT60 1.2 s to 6 s; v0.14: the bed's sounds need half as far a room */
+/* LICHOMAT v0.14: RT60 1.8 s to 8 s, 3.8 in the middle (0.12: 1.2 to 6); the bed's sounds need half as far a room */
 static void atmo_voidRoom(void)
 {
 	const float k = fmaxf(atmo_void, 0.5f * atmo_sounds) / 127.f;
-	atmo_voidDecay = (k > 0.f) ? 0.33f + 0.39f * k : 0.f;
+	atmo_voidDecay = (k > 0.f) ? 0.43f + 0.36f * k : 0.f;
 	atmo_room(Reverb_setDecay, fmaxf(atmo_par[ATMO_REV_DECAY], atmo_voidDecay));
 }
 

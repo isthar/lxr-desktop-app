@@ -32,6 +32,7 @@
 #include "Soundengine/DSPAudio/voices.h"
 #include "Soundengine/DSPAudio/mixerOut.h"
 #include "Soundengine/DSPAudio/ordered.h"	//LICHOMAT v0.12
+#include "IO/adcPots.h"	//LICHOMAT v0.14: adc_getFaderVolume()
 
 	uint8_t r2_Available;
 	uint8_t l1_Available;
@@ -589,7 +590,10 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	for(uint8_t v = 0; v < VOICES_COUNT; v++)
 		mixer_voice(v, sampleData, &output[pos], &output2[pos], fxBusData);
 
-	perfFx_groove(voiceArray[0].osc.freq, seqc_state() == SEQC_RUNNING);	//LICHOMAT v0.14: what the bed is tuned to
+	//LICHOMAT v0.14: what the bed under the groove is tuned to, and whether voice 1, the kick, was struck to be heard
+	const uint8_t struck = vsched_struck();
+	perfFx_groove(voiceArray[0].osc.freq, (struck & 1u) && (adc_getFaderVolume(0) > 0.01f), seqc_state() == SEQC_RUNNING, seqc_position(),
+			menu_loadedPresetNr[CURRENT_KIT]);
 	FxBus_process(fxBusData,  &output[pos],&output[pos+1],&output2[pos],&output2[pos+1], OUTPUT_DMA_SIZE);
 	djFilter_process(&output[pos], &output2[pos], OUTPUT_DMA_SIZE);	//LICHOMAT v0.4: the DJ filter on both stereo outputs (plan D39)
 	//LICHOMAT v0.11: after the filter, so the echo and the space ring on while the mix goes under, and the

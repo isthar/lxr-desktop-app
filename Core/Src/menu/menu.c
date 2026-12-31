@@ -298,7 +298,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_BED_COLOUR, CAT_FX, LONG_BED_COLOUR},/*TEXT_BED_COLOUR, LICHOMAT v0.14*/
 		{SHORT_BED_MOVE, CAT_FX, LONG_BED_MOVE},/*TEXT_BED_MOVE*/
 		{SHORT_BED_SOUND, CAT_FX, LONG_BED_SOUND},/*TEXT_BED_SOUND*/
-		{SHORT_BED_KIND, CAT_FX, LONG_BED_KIND},/*TEXT_BED_KIND*/
+		{SHORT_BED_GATE, CAT_FX, LONG_BED_GATE},/*TEXT_BED_GATE*/
 		{SHORT_TGT_VOID, CAT_FX, LONG_FX_VOID},/*TEXT_TGT_VOID*/
 		{SHORT_TGT_COLOUR, CAT_FX, LONG_BED_COLOUR},/*TEXT_TGT_COLOUR*/
 		{SHORT_TGT_SOUND, CAT_FX, LONG_BED_SOUND},/*TEXT_TGT_SOUND*/
@@ -652,7 +652,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_BED_COLOUR*/	DTYPE_0B127,	// LICHOMAT v0.14
 		/*PAR_BED_MOVE*/	DTYPE_0B127,
 		/*PAR_BED_SOUND*/	DTYPE_0B127,
-		/*PAR_BED_KIND*/	DTYPE_0B127,
+		/*PAR_BED_GATE*/	DTYPE_0B127,
 		/*PAR_RHY_CLAVE*/	DTYPE_MENU | (MENU_CLAVE<<8),	// LICHOMAT v0.11
 		/*PAR_RHY_SWING*/	DTYPE_0B100,
 };
@@ -1843,12 +1843,6 @@ void menu_repaintGeneric()
 						numtostrpu(&editDisplayBuffer[1][13],(uint8_t)(curParmVal),' ');
 					}
 				}
-				else if(parNr == PAR_BED_KIND)	// LICHOMAT v0.14: the pot glides, the word says where it is
-				{
-					const char *n = bedKindLongNames[bed_kindAt(curParmVal)];
-					memcpy(&editDisplayBuffer[1][0], n, strlen(n));
-					numtostrpu(&editDisplayBuffer[1][13],(uint8_t)(curParmVal),' ');
-				}
 				else
 				{
 					numtostrpu(&editDisplayBuffer[1][13],(uint8_t)(curParmVal),' ');
@@ -1984,8 +1978,6 @@ void menu_repaintGeneric()
 							numtostrpu(valueAsText,curParmVal,' ');
 						}
 					}
-					else if(parNr == PAR_BED_KIND)	// LICHOMAT v0.14
-						memcpy(valueAsText, bedKindNames[bed_kindAt(curParmVal)], 3);
 					else
 					{
 						// fallthrough for the rest of the unsigned values
@@ -3357,7 +3349,7 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
  * leaves djf where it is: a hand that plays them does not write the card */
 static void menu_touchKit(uint16_t paramNr)
 {
-	if((paramNr != PAR_DJ_FILTER) && ((paramNr < PAR_FX_DUB) || (paramNr > PAR_BED_KIND)))
+	if((paramNr != PAR_DJ_FILTER) && ((paramNr < PAR_FX_DUB) || (paramNr > PAR_BED_GATE)))
 		preset_touchTimer(PRESET_KIT_TIMER);
 }
 
@@ -4098,8 +4090,8 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_BED_MOVE:
 		bed_set(BED_MOVE, value);
 		break;
-	case PAR_BED_KIND:
-		bed_set(BED_KIND, value);
+	case PAR_BED_GATE:
+		bed_set(BED_GATE, value);
 		break;
 
 	case PAR_REV_SIZE:	// LICHOMAT v0.4: the kit block's settings go to the FX bus directly (plan D34)

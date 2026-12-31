@@ -93,6 +93,7 @@ typedef struct ReverbStruct
 	float modDepth;		/* the LFO's depth: mod, frozen max(mod, 0.3) */
 	uint8_t tone;		/* tracker Q31: the tone 0..127 of Reverb_setTone(), 255 before it */
 	uint8_t fine;		/* LICHOMAT v0.14: 1: the modulated allpasses read between two samples */
+	float hold;		/* LICHOMAT v0.14: 0: the loop is as it is set; to 1: it lets nothing go */
 
 } Reverb;
 

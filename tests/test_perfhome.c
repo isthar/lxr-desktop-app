@@ -365,13 +365,13 @@ TEST(PH11_away_from_home)
 	ASSERT_EQ(perfHome_away(), 1);
 	perfHome_now();
 	/* what the bed's sounds are is a choice: it is not away, and going home leaves it */
-	activeParameters[PAR_BED_KIND] = 70;
+	activeParameters[PAR_BED_GATE] = 70;
 	ASSERT_EQ(perfHome_away(), 0);
 	perfHome_now();
 	perfHome_morph();
 	while(now < 80)
 		step(NULL);
-	ASSERT_EQ(activeParameters[PAR_BED_KIND], 70);
+	ASSERT_EQ(activeParameters[PAR_BED_GATE], 70);
 }
 
 TEST_MAIN()
