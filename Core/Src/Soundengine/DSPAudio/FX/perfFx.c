@@ -61,7 +61,7 @@ static struct
 	float send, wet, echoMs;
 	float upL, upR;
 	float time, lfo1, lfo2;
-	float loopHp, loopLp, decLp;
+	float loopHp, loopLp, decLp, decLp2;
 	Chain loopAp;				/* the loop's allpasses, and what waits for the next sample */
 	float loopD;
 
@@ -769,7 +769,7 @@ static inline float tap(uint32_t w, float back)
 static void pfx_echoOff(void)
 {
 	memset(&s.loopAp, 0, sizeof s.loopAp);
-	s.loopD = s.loopHp = s.loopLp = s.decLp = s.upL = s.upR = s.send = s.wet = s.echoMs = 0.f;
+	s.loopD = s.loopHp = s.loopLp = s.decLp = s.decLp2 = s.upL = s.upR = s.send = s.wet = s.echoMs = 0.f;
 	s.lfo1 = s.lfo2 = 0.f;
 	s.quiet = 0;
 	s.echoOn = 0;
@@ -796,6 +796,9 @@ static void pfx_echo(const float *in, float *wet, uint32_t n, float hit)
 	const float sendTo = clamp01(2.5f * k) * ((k > 0.8f) ? 1.f - 2.f * (k - 0.8f) : 1.f);
 	const float n1 = 1.f / (float)n, dSend = (sendTo - s.send) * 2.f * n1;
 	const float cHp = onePole(170.f + 530.f * walk, FS_HALF), cLp = onePole(6500.f - 4000.f * k - 5000.f * walk, FS_HALF);
+	/* what the echo is fed goes through two low-passes: hats in it fill the gaps between the hits with hiss. It is as dark
+	 * or as bright as the bed is, at the colour's bright end what it was up to 0.13 */
+	const float cIn = onePole(2874.f * expf(1.3863f * (2.f * bed_colour() - 1.f)), FS_HALF);
 	const float wow = 3.f + 9.f * k;
 	/* the slow LFO and the flutter, stepped per block and drawn as lines */
 	const float l0 = sinf(s.lfo1), f0 = sinf(s.lfo2);
@@ -808,7 +811,7 @@ static void pfx_echo(const float *in, float *wet, uint32_t n, float hit)
 	const float da = wow * (dl + 0.12f * df), db = -wow * dl;
 	float pa = wow * (l0 + 0.12f * f0) + wow + 1.f, pb = wow + 2.f - wow * l0;
 	const float dLift = (fminf(0.55f / (s.sendEnv + 0.03f), 9.f) - s.sendGain) * n1;
-	float lift = s.sendGain, send = s.send, time = s.time, hp = s.loopHp, lp = s.loopLp, dec = s.decLp;
+	float lift = s.sendGain, send = s.send, time = s.time, hp = s.loopHp, lp = s.loopLp, dec = s.decLp, dec2 = s.decLp2;
 	float peak = 0.f, d = s.loopD, upL = s.upL, upR = s.upR, e2 = 0.f, ear[N_MAX];
 	uint32_t at = s.w;
 	int32_t any = 0;
@@ -838,8 +841,9 @@ static void pfx_echo(const float *in, float *wet, uint32_t n, float hit)
 			send += dSend;
 			const float in0 = in[i + 2 * j] * (lift + dLift);
 			lift += 2.f * dLift;
-			dec += 0.6f * (0.5f * (in0 + in[i + 2 * j + 1] * lift) - dec);
-			const float t = 0.95f * sat(1.25f * (dec * send * 1.1f + y[j] * fb));
+			dec += cIn * (0.5f * (in0 + in[i + 2 * j + 1] * lift) - dec);
+			dec2 += cIn * (dec - dec2);
+			const float t = 0.95f * sat(1.25f * (dec2 * send * 1.2f + y[j] * fb));
 			const int32_t q = (int32_t)(t * 32767.f);
 			pfx_line[at] = (int16_t)q;
 			any |= q;
@@ -856,7 +860,7 @@ static void pfx_echo(const float *in, float *wet, uint32_t n, float hit)
 	}
 	s.w = at;
 	s.time = time;
-	s.loopHp = hp; s.loopLp = lp; s.decLp = dec;
+	s.loopHp = hp; s.loopLp = lp; s.decLp = dec; s.decLp2 = dec2;
 	s.loopD = d;
 	s.sendGain = lift;
 	s.send = sendTo;

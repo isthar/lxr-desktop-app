@@ -4,7 +4,8 @@
  * LICHOMAT v0.14: the bed: what lies under the groove. The void (perfFx.h) is its room; this is the room's
  * colour, its movement, and what else lives in it.
  *
- *  colour    how far the room is open: its floor stands, and over it a top comes and goes; and which sounds are in it
+ *  colour    how far the room is open: its floor stands, and over it a top comes and goes; which sounds are in it; and
+ *            how bright the echo is
  *  movement  how far the room opens and closes by itself over the bars, never the same way twice
  *  sounds    four strings, tuned to the kit's kick, that swell and go in the room, far under the groove: a hum, a
  *            wash into the line, far tones, steel. Each kit has its own, and they come back every sixteen bars
@@ -38,6 +39,9 @@ void bed_smearClear(void);
 
 /** a knob, 0..127 (main loop); the colour is the room's own at BED_COLOUR_HOME, the others do nothing at 0 */
 void bed_set(bed_knob_t knob, uint8_t value);
+
+/** where the colour stands, 0 dark to 1 bright, its home the exact middle: the echo goes with it */
+float bed_colour(void);
 
 /** whether the strings need the room in this block */
 uint8_t bed_sounding(void);

@@ -380,8 +380,7 @@ void bed_set(bed_knob_t knob, uint8_t value)
 		bed_knob[knob] = (value > 127) ? 127 : value;
 }
 
-/* the colour's place, 0..1: its home is the exact middle */
-static float bed_colour(void)
+float bed_colour(void)
 {
 	const int32_t d = (int32_t)bed_knob[BED_COLOUR] - BED_COLOUR_HOME;
 	return 0.5f + (float)d * ((d < 0) ? 0.5f / BED_COLOUR_HOME : 0.5f / (127 - BED_COLOUR_HOME));
