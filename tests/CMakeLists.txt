@@ -269,7 +269,7 @@ set(LCD_SOURCES
     ${LXR_ROOT}/Core/Src/menu/menu.c
     ${LXR_ROOT}/Core/Src/lcd.c
     ${LXR_ROOT}/Core/Src/menu/screensaver.c)
-seqc_add_test(test_lcd       IDS LC1 LC2 LC3 LC4 LC5 LC6 LC7 LC8 LC9 EXTRA ${LCD_SOURCES} ${LXR_ROOT}/Core/Src/menu/Cc2Text.c)
+seqc_add_test(test_lcd       IDS LC1 LC2 LC3 LC4 LC5 LC6 LC7 LC8 LC9 LC10 EXTRA ${LCD_SOURCES} ${LXR_ROOT}/Core/Src/menu/Cc2Text.c)
 if(TARGET test_lcd)
     target_include_directories(test_lcd BEFORE PRIVATE stubs/lcd stubs/presets stubs)
     target_include_directories(test_lcd SYSTEM PRIVATE

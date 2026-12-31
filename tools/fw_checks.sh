@@ -406,7 +406,36 @@ check_TIM14() {
 		END {exit !d}' || fail "the handler does not wait until its flag is down"
 }
 
-check_tasks="E2.2 E2.3 E2.4 E2.5 E2.6 E2.7 E2.8 E3.3 E4.9 E6.10 BOOT TIM14"
+# ---- the display -----------------------------------------------------------------------
+# LICHOMAT v0.14: the main loop that sends to the display itself takes TIM14 off it first:
+# lcd_process_display_interrupt goes down before display_refresh_state is read. GCC had it the other
+# way round in menu_showSdError(): an interrupt in between moved the state on, and both sent the same
+# byte. preset_saveProject() and preset_loadProject() call sendDisplayBuffer(), a file of its own
+check_LCD() {
+	local flag state f n dis
+	flag="$(arm-none-eabi-nm "$ELF" | awk '$NF == "lcd_process_display_interrupt" {print $1}')"
+	state="$(arm-none-eabi-nm "$ELF" | awk '$NF == "display_refresh_state" {print $1}')"
+	[ -n "$flag" ] && [ -n "$state" ] || { fail "the display has no flag or no state"; return; }
+	for f in menu_showSdError preset_saveProject preset_loadProject; do
+		linked "$f" || { fail "$f is not linked"; continue; }
+		for n in $(names "$f"); do
+			# twice: the literals behind the code, then which register holds which of them
+			dis="$(arm-none-eabi-objdump -d --disassemble="$n" "$ELF")"
+			awk -v flag="$flag" -v state="$state" '
+				function base(line) {sub(/.*\[/, "", line); sub(/,.*/, "", line); return reg[line]}
+				NR == FNR {if($3 == ".word") {sub(/:$/, "", $1); sub(/^0x/, "", $4); word[$1] = $4} next}
+				/[[:space:]]ldr(\.w)?[[:space:]].*\[pc, / {r = $0; sub(/.*ldr(\.w)?[[:space:]]+/, "", r); sub(/,.*/, "", r)
+					l = $0; sub(/.*@ \(?/, "", l); sub(/ .*/, "", l); reg[r] = word[l]; next}
+				!off && /[[:space:]]strb(\.w)?[[:space:]].*, #0\]/ && base($0) == flag {off = FNR}
+				!read && /[[:space:]]ldrb(\.w)?[[:space:]].*, #0\]/ && base($0) == state {read = FNR}
+				!read && /[[:space:]]bl[[:space:]].*<sendDisplayBuffer/ {read = FNR}
+				END {exit !(off && read && off < read)}' <(echo "$dis") <(echo "$dis") \
+				|| fail "$n reads the state of the display before TIM14 is off it"
+		done
+	done
+}
+
+check_tasks="E2.2 E2.3 E2.4 E2.5 E2.6 E2.7 E2.8 E3.3 E4.9 E6.10 BOOT TIM14 LCD"
 
 if [ $# -gt 0 ]; then check_tasks="$*"; fi
 for task in $check_tasks; do

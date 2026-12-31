@@ -321,9 +321,10 @@ In 0.14:
 - The display could show a wrong character, such as `*` or a small letter in a name in capitals, until the page was
   opened again: a page was drawn while the last one was still on its way to the display. A character goes out whole
   now, and only from a finished page.
-- In song mode the end of a pattern under the screensaver could fill the display with garbage until the LXR was
-  switched off, or stop the panel while the music went on.
-- The text of a card error stayed when a card that could not be read was put in while playing.
+- With the song page open, the end of a pattern under the screensaver could fill the display with garbage until the
+  LXR was switched off, or stop everything: no key answered and the last 3 ms of sound went round as a tone.
+- The text of a card error stayed when a card that could not be read was put in while playing. Under the screensaver
+  it could come out as garbage, and with it all that followed.
 
 In 0.12:
 
