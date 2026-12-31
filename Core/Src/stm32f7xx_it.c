@@ -301,6 +301,11 @@ void TIM8_TRG_COM_TIM14_IRQHandler(void)
   /* LICHOMAT v0.13: only the update interrupt is on (HAL_TIM_Base_Start_IT()) and nobody takes HAL's
    * callback: its handler asked seven registers for that, some six times in every audio block */
   __HAL_TIM_CLEAR_IT(&htim14, TIM_IT_UPDATE);
+  /* and waits until it is down, as the reads that followed in HAL's did: without menu_tick() (boot, card)
+   * the way out of here is some ten cycles, shorter than the write's way to the timer, and a flag that is
+   * still up on return runs all this again: systick_ticks would count twice */
+  (void)htim14.Instance->SR;
+  __DSB();
   /* USER CODE BEGIN TIM8_TRG_COM_TIM14_IRQn 1 */
 
   systick_ticks++;

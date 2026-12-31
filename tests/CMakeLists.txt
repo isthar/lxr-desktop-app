@@ -229,6 +229,13 @@ if(TARGET test_cpumeter)
     # cpuMeter_reset(), the test hook, exists only with CPUMETER_TEST (E4.1 F34)
     target_compile_definitions(test_cpumeter PRIVATE CPUMETER_TEST)
 endif()
+# LICHOMAT v0.13: the random words kept ahead (random.c), with a source of the test's own (RNG_TEST)
+seqc_add_test(test_random    IDS RN1 RN2 RN3 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/random.c)
+if(TARGET test_random)
+    target_include_directories(test_random BEFORE PRIVATE stubs)
+    target_include_directories(test_random SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)
+    target_compile_definitions(test_random PRIVATE RNG_TEST _DEFAULT_SOURCE)
+endif()
 
 # The front-panel buttons (E2.7): test_buttons compiles the firmware's
 # buttonHandler.c as it is. The headers in stubs/buttons/ and stubs/ come first
