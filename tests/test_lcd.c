@@ -37,10 +37,13 @@
 #include "Soundengine/cpuMeter.h"
 #include "Soundengine/Soundengine.h"
 #include "Soundengine/DSPAudio/modulationNode.h"
+#include "perfHome.h"
 #include "Soundengine/DSPAudio/FX/atmo.h"
+#include "Soundengine/DSPAudio/FX/bed.h"
 #include "Soundengine/DSPAudio/FX/perfFx.h"
 #include "Soundengine/MIDI/CortexParser.h"
 #include "Soundengine/MIDI/MidiParser.h"
+#include "Soundengine/MIDI/playTarget.h"
 #include "Soundengine/Sequencer/sequencer.h"
 
 //------------------------------------------------------------------------------
@@ -82,7 +85,10 @@ void modNode_setDestination(ModulationNode *vm, uint16_t dest) { (void)vm; (void
 void atmo_setParam(uint16_t paramNr, float v) { (void)paramNr; (void)v; }
 void atmo_setVoid(uint8_t value) { (void)value; }
 void perfFx_set(perfFx_knob_t knob, uint8_t value) { (void)knob; (void)value; }
-void perfFx_setVoidKind(uint8_t kind) { (void)kind; }
+void bed_set(bed_knob_t knob, uint8_t value) { (void)knob; (void)value; }
+void buttonHandler_lockParameter(uint16_t paramNr) { (void)paramNr; }
+uint8_t perfHome_bars(void) { return 0; }
+void playTarget_apply(uint16_t id, uint8_t value) { (void)id; (void)value; }
 void cpuMeter_get(cpuMeter_reading_t *out) { *out = (cpuMeter_reading_t){ .avgPct = 60, .peakPct = 84 }; }
 FRESULT preset_createProject(uint8_t nr) { (void)nr; return FR_OK; }
 uint8_t preset_getMorphValue(uint16_t index, uint8_t morph) { (void)index; return morph; }
@@ -112,7 +118,6 @@ uint8_t seq_setGenParam(uint8_t t, uint8_t p, uint16_t par, uint8_t v) { (void)t
 void seq_setGrooveParam(uint8_t t, uint8_t p, uint16_t par, uint8_t v) { (void)t; (void)p; (void)par; (void)v; }
 void seq_setMuteSceneQuant(uint8_t step) { (void)step; }
 void seq_setRhythm(uint8_t t, uint8_t p, uint16_t par, uint8_t v) { (void)t; (void)p; (void)par; (void)v; }
-void seq_setScatter(uint8_t knob, uint8_t amount) { (void)knob; (void)amount; }
 void seq_setStepMicro(uint8_t p, uint8_t t, uint8_t s, uint8_t v) { (void)p; (void)t; (void)s; (void)v; }
 void seq_setTrackLength(uint8_t trackNr, uint8_t length) { (void)trackNr; (void)length; }
 int32_t seq_stepMicroTenthsMs(uint8_t t, uint8_t p, uint8_t v) { (void)t; (void)p; return v; }
