@@ -138,7 +138,10 @@ void perfHome_boundary(uint32_t absStep, uint8_t landings)
 void perfHome_hold(void)
 {
 	if(!seq_isRunning())
+	{	/* v0.13: there is nothing to land in */
+		menu_say("not playing", SAY);
 		return;
+	}
 	ph.moving = PH_IDLE;
 	ph.cut = 0;
 	ph.held = 1;
@@ -187,7 +190,11 @@ void perfHome_morph(void)
 		return;
 	const uint8_t again = (ph.moving == PH_GLIDE) && (ph.to != 0);
 	if(again && seq_isRunning() && (seq_nextLine(BAR, 4) >= ph.to))
-		return;			/* it lands there or sooner */
+	{	/* it lands there or sooner; v0.13: the count once more, a hand may have taken it away */
+		ph.bars = 0;
+		ph_sayBars();
+		return;
+	}
 	const uint8_t far = ph_distance();
 	if(!again)
 		ph.hand = 0;

@@ -349,6 +349,10 @@ TEST(PH10_the_display_says_it)
 	step(NULL);
 	perfHome_morph();
 	ASSERT_EQ(strcmp(said, "morph 1 bar"), 0);
+	/* once more, when it cannot be sooner: it says so again, a knob may have taken the words away */
+	said[0] = 0;
+	perfHome_morph();
+	ASSERT_EQ(strcmp(said, "morph 1 bar"), 0);
 	perfHome_now();
 	/* the landing by hand */
 	setUp(5);
@@ -365,6 +369,12 @@ TEST(PH10_the_display_says_it)
 	perfHome_morph();
 	ASSERT_EQ(strcmp(said, "morph"), 0);
 	perfHome_now();
+	/* and there is nothing to land in */
+	holds = 0;
+	perfHome_hold();
+	ASSERT_EQ(strcmp(said, "not playing"), 0);
+	ASSERT_EQ(holds, 0);
+	perfHome_release();
 }
 
 TEST(PH11_away_from_home)

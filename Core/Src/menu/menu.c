@@ -2114,10 +2114,20 @@ void menu_wordsTick(void)
 	}
 }
 //-----------------------------------------------------------------
+/** LICHOMAT v0.13: the kind's whole name over the row, three letters are few */
+static void menu_sayVoidKind(uint8_t kind)
+{
+	char text[17] = "void: ";
+	strcpy(&text[6], voidKindLongNames[(kind < voidKindNames[0][0]) ? kind : 0]);
+	menu_say(text, 1000);
+}
+//-----------------------------------------------------------------
 void menu_nextVoidKind(void)
 {
 	activeParameters[PAR_VOID_KIND] = (uint8_t)((activeParameters[PAR_VOID_KIND] + 1) % PERFFX_VOID_KINDS);
 	menu_parseGlobalParam(PAR_VOID_KIND, activeParameters[PAR_VOID_KIND]);
+	if(editModeActive)	// a key says it there too, over whatever is being edited
+		menu_sayVoidKind(activeParameters[PAR_VOID_KIND]);
 }
 
 //-----------------------------------------------------------------
@@ -3859,7 +3869,12 @@ void menu_switchPage(uint8_t pageNr)
 		{
 			menu_switchSubPage(menu_getSubPage(),1);
 		}
-		else menu_switchSubPage(0,0);
+		else
+		{	//LICHOMAT v0.13: always djf dub voi drt. From the second half of a page's parameters it was
+			//gst rol tri gap, where in the dark the third knob is not the void
+			menu_switchSubPage(0,0);
+			menu_firstScreen();
+		}
 	}
 
 	case MENU_LAST_STEP_PAGE:
@@ -4095,14 +4110,10 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_FX_DIRT:
 		perfFx_set(PERFFX_DIRT, value);
 		break;
-	case PAR_VOID_KIND:	// LICHOMAT v0.13: its whole name over the row, three letters are few
+	case PAR_VOID_KIND:	// LICHOMAT v0.13
 		perfFx_setVoidKind(value);
-		if(!editModeActive)	// there it is in the second row
-		{
-			char text[17] = "void: ";
-			strcpy(&text[6], voidKindLongNames[(value < voidKindNames[0][0]) ? value : 0]);
-			menu_say(text, 1000);
-		}
+		if(!editModeActive)	// the encoder's edit has the name in the second row
+			menu_sayVoidKind(value);
 		break;
 
 	case PAR_SCT_GHOST:	// LICHOMAT v0.11: the four scatter parts

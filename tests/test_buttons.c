@@ -130,7 +130,9 @@ static uint8_t away;			/* perfHome_away() */
 uint8_t perfHome_away(void) { return away; }
 
 static int blinkCalls;
-void led_setBlinkLed(const uint8_t ledNr, const uint8_t onOff) { blinking[ledNr] = onOff; blinkCalls++; }
+static uint8_t shown[256];		/* v0.13: the LED itself; the real led_setBlinkLed() begins with a toggle */
+void led_setBlinkLed(const uint8_t ledNr, const uint8_t onOff) { blinking[ledNr] = onOff; blinkCalls++; shown[ledNr] ^= onOff; }
+void led_setValueTemp(uint8_t val, uint8_t ledNr) { shown[ledNr] = val; }
 uint8_t led_isBlinking(uint8_t ledNr) { return blinking[ledNr]; }
 void led_clearAllBlinkLeds(void) { memset(blinking, 0, sizeof blinking); }
 void led_updateSeqLeds(void) { updateSeqLedsCalls++; }
@@ -150,7 +152,7 @@ void led_setActiveVoice(uint8_t voiceNr) { (void)voiceNr; }
 void led_setActiveVoiceLeds(uint8_t pattern) { (void)pattern; }
 void led_setMode2(uint8_t status) { (void)status; }
 static uint8_t ledValue[256];		/* led_setValue() per LED number */
-void led_setValue(uint8_t val, uint8_t ledNr) { ledValue[ledNr] = val; }
+void led_setValue(uint8_t val, uint8_t ledNr) { ledValue[ledNr] = shown[ledNr] = val; }
 uint8_t led_isOn(uint8_t ledNr) { return ledValue[ledNr]; }
 /** LICHOMAT v0.13: steps 1-8 as the panel shows them after a turn of the main loop: '-' off, 'o' on,
  * '*' blinking */
@@ -953,6 +955,7 @@ TEST(buttons_perf_shift_lights_its_keys)
 	 * nothing is written again and again: a blink would start anew */
 	away = 1;
 	ASSERT_EQ(strcmp(steps1to8(), "oooo*o*o"), 0);
+	ASSERT_EQ(shown[LED_STEP5] + shown[LED_STEP7], 2);	/* lit until the blink turns, which takes a clock */
 	blinkCalls = 0;
 	for (int i = 0; i < 100; i++)
 		buttonHandler_tick();

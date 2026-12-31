@@ -2006,6 +2006,30 @@ def V13_kind(t):
         check(re.match(top, s[name][0][0]) and re.match(low, s[name][0][1]), '%s: %r' % (name, s[name]))
 
 @case
+def V13_words(t):
+    # v0.13: each key's word also where it was missing: SHIFT + step 1 over the edit mode, SHIFT + step 6
+    # while stopped, SHIFT + step 7 once more; a knob has the names back; PLAY opens on its first screen
+    # from anywhere; and without a clock from outside no LED of SHIFT's keys stays dark
+    s = panel_snaps(t, t.seed(), '0ms press mode2\n100ms press mode2\n200ms press mode2\n300ms encoder +5\n1300ms push\n'
+                    '1400ms down shift\n1420ms press step1\n1500ms mark vkd\n1600ms up shift\n2700ms mark after\n2800ms push\n'
+                    '2900ms press mode1\n3000ms press mode2\n3100ms mark play\n3200ms encoder +1\n4300ms push\n'
+                    '4400ms down shift\n4420ms press step1\n4500ms mark dub\n4600ms push\n4700ms press step6\n4800ms mark stopped\n'
+                    '4900ms up shift\n5000ms press start\n5050ms knob 3 +60\n5100ms down shift\n5120ms press step7\n'
+                    '5300ms press step7\n5400ms mark one\n5500ms knob 4 +5\n5600ms mark knob\n5700ms press step7\n5800ms mark again\n'
+                    '5900ms up shift\n8000ms press mode1\n8100ms press select1\n8200ms encoder +5\n9300ms press mode2\n9400ms mark half\n', 10)
+    for name, top, low in (('vkd', 'void: screech', 'screech +scr'), ('after', 'Fx      VoidKind', 'screech +scr'),
+                           ('play', 'DJF dub voi drt>', None), ('dub', 'void: metal', ' +0'), ('stopped', 'not playing', None),
+                           ('one', 'morph 1 bar', None), ('knob', 'djf DUB voi drt>', None), ('again', 'morph 1 bar', None),
+                           ('half', 'DJF dub voi drt>', None)):
+        print('%-8s |%s|%s|' % (name, s[name][0][0], s[name][0][1]))
+        check(s[name][0][0] == top.ljust(16), '%s: the first row %r' % (name, s[name][0][0]))
+        check(low is None or re.match(low, s[name][0][1]), '%s: the second row %r' % (name, s[name][0][1]))
+    s = panel_snaps(t, t.seed(), '0ms press mode2\n300ms param fx_dub=60\n500ms down shift\n'
+                    + ''.join('%dms mark b%d\n' % (600 + 100 * n, n) for n in range(10)), 2, '--bpm', 'mid')
+    for n in range(10):
+        check(s['b%d' % n][1] == 'oooooooo', 'no clock: steps 1-8 are %s' % s['b%d' % n][1])
+
+@case
 def V13_kick(t):
     # v0.13: SHIFT + step 2 held: no kick from the next 16th on, everything else as without it; let go,
     # it is back on the next bar's one. SHIFT up first does not matter, and a stop leaves nothing

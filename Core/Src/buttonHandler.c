@@ -348,7 +348,11 @@ static void buttonHandler_showShiftLeds(void)
 		const uint8_t ledNr = led_idx2StepLed(i);
 		const uint8_t on = (blink >> i) & 1;
 		if(!led_isOn(ledNr)) led_setValue(1, ledNr);
-		if(led_isBlinking(ledNr) != on) led_setBlinkLed(ledNr, on);
+		if(led_isBlinking(ledNr) != on)
+		{
+			led_setBlinkLed(ledNr, on);
+			if(on) led_setValueTemp(1, ledNr);	//lit until the blink's next turn: it began dark, and stayed so without a clock from outside
+		}
 	}
 }
 /** and back: lit are the steps that are held. A mode that has painted its own keeps them */
