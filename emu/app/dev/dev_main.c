@@ -346,7 +346,12 @@ static void command(char *line)
 			ev.kind = APP_P_KNOB;
 			ev.index = (uint8_t)a;
 			ev.value = (int32_t)b;
+#ifdef DEV_SHOT
+			if (post(&ev) == 0)
+				dev_shotKnob((unsigned)a, (int)b);
+#else
 			(void)post(&ev);
+#endif
 		}
 	}
 	else if (!strcmp(c, "fader"))

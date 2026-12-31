@@ -166,6 +166,12 @@ int dev_shot(app_shell_t *s, const char *path, char *err, size_t n)
 	return writePng(path, err, n);
 }
 
+void dev_shotKnob(unsigned k, int degrees)
+{
+	if (k >= 1u && k <= PANEL_KNOBS)
+		G.panel.knobAngle[k - 1u] = ((G.panel.knobAngle[k - 1u] + degrees) % 360 + 360) % 360;
+}
+
 void dev_shotStop(void)
 {
 	if (!G.started)
