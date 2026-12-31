@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2026-12-31 10:03",
-    "phase": "Etap 5: 0.12 wydane i grane na LXR (31.12); 0.13 w budowie",
-    "focus": "0.13: trzy nowe rodzaje voi, undo widoczne na panelu, stopa pod palcem, niższy pk",
+    "updated": "2026-12-31 13:50",
+    "phase": "Etap 5: 0.12 wydane i grane na LXR (31.12); 0.13 gotowe do próby na LXR",
+    "focus": "0.13 na Twoim LXR: skrzek, metal, ryk, CPU i pk",
     "branch": "main",
     "head": "205489d",
-    "next": "Ty: graj na 0.12; gdy chcesz, wrzuć posty (E8.24) i obrazek podglądu (E8.18); szkic wydania emulatora i wtyczki (E8.19); Actions (E8.5)",
-    "updated_at": "2026-12-31T10:03:00+01:00",
-    "now": "0.13: budowa i sprawdzanie trzech części (voi, panel, pk)"
+    "next": "Ty: wgraj 0.13 i oceń rodzaje voi, spisz CPU i pk (E8.25); gdy chcesz: posty (E8.24), obrazek podglądu (E8.18), szkic wydania emulatora i wtyczki (E8.19), Actions (E8.5)",
+    "updated_at": "2026-12-31T13:50:00+01:00",
+    "now": ""
   },
   "epics": [
     {
@@ -1504,24 +1504,38 @@
       "updated": "2026-12-31"
     },
     {
+      "id": "E8.25",
+      "epic": "E8",
+      "status": "do zrobienia",
+      "title": "Ty: 0.13 na LXR (ok. 10 min, CO-SPRAWDZIC.txt): skrzek, metal, ryk: zostaje, poprawić albo kosz; CPU i pk do porównania z 70 i 92; undo i stopa pod palcem (U57–U61)",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "E8.26",
+      "epic": "E8",
+      "status": "w toku",
+      "title": "Modwerk: wpis LICHOMAT mówi o wydaniu 0.12 (efekty, gotowy plik, grane na jednym LXR-02, pełne sprawdzenia otwarte); PR #3310 z isthar/modwerk, czeka na scalenie",
+      "updated": "2026-12-31"
+    },
+    {
       "id": "E10.30",
       "epic": "E10",
-      "status": "w toku",
-      "title": "0.13: trzy nowe rodzaje voi (skrzek, metal, ryk), przełączane na PLAY",
+      "status": "zrobione",
+      "title": "0.13: trzy nowe rodzaje voi (skrzek, metal, ryk), SHIFT + krok 1 na PLAY; zbudowane i zmierzone, ocena na słuch w E8.25",
       "updated": "2026-12-31"
     },
     {
       "id": "E10.31",
       "epic": "E10",
-      "status": "w toku",
-      "title": "0.13: undo widoczne na panelu, stopa wyciszana pod palcem z powrotem na jedynce",
+      "status": "zrobione",
+      "title": "0.13: undo widoczne na panelu (trzymaj samo SHIFT; kroki 5 i 7 mrugają, gdy jest co cofać), stopa pod palcem (SHIFT + krok 2) z powrotem na jedynce",
       "updated": "2026-12-31"
     },
     {
       "id": "E10.32",
       "epic": "E10",
-      "status": "w toku",
-      "title": "0.13: niższy szczyt obciążenia (pk) na początku szesnastek",
+      "status": "zrobione",
+      "title": "0.13: niższy szczyt obciążenia na początku szesnastek; symulator, wszystkie efekty, 29 kitów: pk najwyżej 84, w 0.12 do 95; odczyt z LXR w E8.25",
       "updated": "2026-12-31"
     }
   ],
@@ -5583,6 +5597,11 @@
       "n": 717,
       "at": "2026-12-31 10:03",
       "text": "E8.20: PR #3303 na Modwerku scalony 30.12: wpis LICHOMAT mówi „smoke-tested on the LXR-02”."
+    },
+    {
+      "n": 718,
+      "at": "2026-12-31 13:50",
+      "text": "E10.30–E10.32: 0.13 zbudowane i sprawdzone na komputerze (gałąź v0.10-space, ebe7f26): 286 testów na hoście, 374 w emulatorze, 156 wtyczki, wszystkie bez błędów. Końcowa recenzja znalazła pisk przy wejściu skrzeku, naprawiony. Obraz i nagrania czekają na Ciebie (E8.25), na LXR 0.13 jeszcze nie grało. E8.26: do Modwerku poszedł PR #3310 z wpisem o 0.12."
     }
   ]
 }
