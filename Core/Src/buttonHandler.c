@@ -301,27 +301,14 @@ static void buttonHandler_setTimeraction(uint8_t buttonNr) {
 
 
 //--------------------------------------------------------
-/** LICHOMAT v0.13: while SHIFT is held in the performance mode the LEDs of the steps that do something there
- * are lit, v0.14: 5, 7 and 8, the ways back; 5 and 7 blink while a knob is away from home. From every tick,
- * so that a knob, a released step or a bar change that clears the LEDs is followed at once */
+/** LICHOMAT v0.13: while SHIFT is held in the performance mode the LED of the step that does something there
+ * is lit, v0.14: 8, undo. From every tick, so that a released step or a bar change that clears it is followed at once */
 static void buttonHandler_showShiftLeds(void)
 {
 	if((buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF) || !buttonHandler_getShift())
 		return;
-	const uint8_t lit = (1 << 4) | (1 << 6) | (1 << 7);
-	const uint8_t blink = perfHome_away() ? ((1 << 4) | (1 << 6)) : 0;
 	buttonHandler_shiftLeds = 1;
-	for(uint8_t i=0;i<8;i++)
-	{
-		const uint8_t ledNr = led_idx2StepLed(i);
-		const uint8_t on = (blink >> i) & 1;
-		if(((lit >> i) & 1) && !led_isOn(ledNr)) led_setValue(1, ledNr);
-		if(led_isBlinking(ledNr) != on)
-		{
-			led_setBlinkLed(ledNr, on);
-			if(on) led_setValueTemp(1, ledNr);	//lit until the blink's next turn: it began dark, and stayed so without a clock from outside
-		}
-	}
+	if(!led_isOn(LED_STEP8)) led_setValue(1, LED_STEP8);
 }
 /** and back: lit are the steps that are held. A mode that has painted its own keeps them */
 static void buttonHandler_shiftLedsOff(void)
@@ -339,35 +326,35 @@ static void buttonHandler_shiftLedsOff(void)
 		led_setValue((held >> i) & 1, ledNr);
 	}
 }
-/** LICHOMAT v0.14: on the PLAY page the BAR LEDs tell which four pots it shows: left, right, both for the
- * tempo's; on a voice page opened from it the bar, as elsewhere. From every tick, whatever went there */
-static void buttonHandler_showPlayScreen(void)
-{
-	if(buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF)
-		return;
-	if(menu_activePage != PERF_PAGE)
-	{
-		led_updateBarLeds();
-		return;
-	}
-	const uint8_t n = menu_playScreen();
-	led_setValue(n != 1, LED_PAGE_DOWN);
-	led_setValue(n != 0, LED_PAGE_UP);
-}
-/** and BAR< and BAR> go from one to the next; from a voice page to the first and the second */
-static void buttonHandler_turnPlayScreen(int8_t way)
-{
-	int8_t n = (way > 0) ? 1 : 0;
-	if(menu_activePage == PERF_PAGE)
-		n = (int8_t)(menu_playScreen() + way);
-	else
-	{
-		led_clearSelectLeds();
-		menu_switchPage(PERF_PAGE);
-	}
-	menu_showPlayScreen((uint8_t)((n < 0) ? 0 : (n >= PLAY_SCREENS) ? PLAY_SCREENS - 1 : n));
-	menu_repaintAll();
-}
+/** LICHOMAT v0.14: what the LEDs say in the performance mode. PLAY's own blinks on its second screen of pots, as
+ * VOICE's does on its second page. BAR< is lit while anything is heard of the pots: it takes them home. BAR>'s
+ * blinks while they are on their way. From every tick, whatever went there */
+static void buttonHandler_blink(uint8_t ledNr, uint8_t on)
+{
+	if(led_isBlinking(ledNr) == on)
+		return;
+	led_setBlinkLed(ledNr, on);
+	if(on) led_setValueTemp(1, ledNr);	//lit until the blink's next turn: it began dark, and stayed so without a clock from outside
+}
+static void buttonHandler_showPlay(void)
+{
+	static uint8_t shown;
+	if(buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF)
+	{
+		if(!shown)
+			return;
+		shown = 0;
+		buttonHandler_blink(LED_PAGE_UP, 0);
+		if((buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PATTERN) && (buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_SONG))
+			led_updateBarLeds();
+		return;
+	}
+	shown = 1;
+	buttonHandler_blink(LED_MODE2, (menu_activePage == PERF_PAGE) && (menu_playScreen() == 1));
+	led_setValue(perfHome_away(), LED_PAGE_DOWN);
+	buttonHandler_blink(LED_PAGE_UP, perfHome_moving());
+	if(!perfHome_moving()) led_setValue(0, LED_PAGE_UP);
+}
 //--------------------------------------------------------
 //periodically called handler for timed actions
 //-> hold a step button for a long time to select/rec automation
@@ -375,7 +362,7 @@ void buttonHandler_tick() {
 	perfHome_tick();	//LICHOMAT v0.11
 	menu_wordsTick();	//LICHOMAT v0.13
 	buttonHandler_showShiftLeds();
-	buttonHandler_showPlayScreen();	//LICHOMAT v0.14
+	buttonHandler_showPlay();	//LICHOMAT v0.14
 	if ((systick_ticks > buttonHandler_buttonTimer)) {
 		if (buttonHandler_buttonTimerStepNr >= 0) //!=NO_STEP_SELECTED)
 		{
@@ -916,11 +903,10 @@ static void buttonHandler_setTrackRotation(uint8_t seqButtonPressed)
 }
 */
 //--------------------------------------------------------
-/** LICHOMAT v0.9 (plan v0.9 S4): the drop, and the playing pattern's tracks back to the last save */
+/** LICHOMAT v0.9 (plan v0.9 S4): the playing pattern's tracks back to the last save; v0.14: the pots stay, BAR< is theirs */
 static void buttonHandler_performUndo(void)
 {
 	seq_undoAll();
-	perfHome_now();
 	menu_say("undo", 1000);	//LICHOMAT v0.13
 	led_updateSeqLeds();
 }
@@ -965,15 +951,9 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			break;
 		case SEQ_DRUM3:	//LICHOMAT v0.14: free
 		case SEQ_SNARE:
-		case SEQ_CL_HH:
-			break;
 		case SEQ_CLP:
-			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-				perfHome_now();	//LICHOMAT v0.10: SHIFT + step 5
-			break;
+		case SEQ_CL_HH:
 		case SEQ_OP_HH:
-			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-				perfHome_morph();	//LICHOMAT v0.11: SHIFT + step 7, the knobs glide home
 			break;
 
 		case SEQ_KIT: //kit
@@ -1805,7 +1785,7 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 
 	case BUT_PAGE_UP:
 		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-			buttonHandler_turnPlayScreen(1);	//LICHOMAT v0.14: no bar there to go to, and none to copy or lengthen unseen
+			perfHome_glide();	//LICHOMAT v0.14: the pots home, or back, by the next line; no bar there to go to, and none to copy or lengthen unseen
 		else if((buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PATTERN) || (buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_SONG))
 		{
 			//pattern bank mode
@@ -1891,7 +1871,7 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 
 	case BUT_PAGE_DOWN:
 		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-			buttonHandler_turnPlayScreen(-1);
+			perfHome_now();	//LICHOMAT v0.14: the same at once
 		else if((buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PATTERN) || (buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_SONG))
 		{
 			//pattern bank mode

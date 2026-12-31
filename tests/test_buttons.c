@@ -130,6 +130,8 @@ void menu_showPlayScreen(uint8_t n) { playScreen = n; }
 uint8_t seq_isRunning(void) { return 1; }
 static uint8_t away;			/* perfHome_away() */
 uint8_t perfHome_away(void) { return away; }
+static uint8_t gliding;			/* perfHome_moving() */
+uint8_t perfHome_moving(void) { return gliding; }
 
 static int blinkCalls;
 static uint8_t shown[256];		/* v0.13: the LED itself; the real led_setBlinkLed() begins with a toggle */
@@ -849,7 +851,7 @@ TEST(buttons_perf_shift_tap_keeps_a_rolls_led)
 	ASSERT_EQ(lastRoll, 0x12);
 	ASSERT_EQ(ledValue[LED_STEP3], 1);
 	down(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "--o-o-oo"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "--o----o"), 0);
 	up(BUT_SHIFT);
 	ASSERT_EQ(strcmp(steps1to8(), "--o-----"), 0);	/* the roll goes on */
 	ASSERT_EQ(lastRoll, 0x12);
@@ -862,118 +864,138 @@ TEST(buttons_perf_shift_tap_keeps_a_rolls_led)
 	steps1to8();
 	up(BUT_SEQ5);
 	ASSERT_EQ(lastRoll, 0x04);
-	ASSERT_EQ(strcmp(steps1to8(), "----o-oo"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "-------o"), 0);
 	up(BUT_SHIFT);
 	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
 }
 
 //------------------------------------------------------------------------------
-// LICHOMAT v0.9 (plan v0.9 S4), v0.11: SHIFT + steps 5, 7 and 8 in the performance mode, the ways back;
-// v0.14: and nothing else behind SHIFT there
+// LICHOMAT v0.14: the BAR keys in the performance mode, the pots home and back; behind SHIFT there is only the
+// pattern's undo (v0.9, plan v0.9 S4)
 //------------------------------------------------------------------------------
 static int undoCalls;
-/* LICHOMAT v0.11: the way home, tested in test_perfhome.c */
-static int homeCalls, morphCalls;
+/* the way home and back, tested in test_perfhome.c */
+static int homeCalls, glideCalls;
 void perfHome_now(void) { homeCalls++; }
-void perfHome_morph(void) { morphCalls++; }
+void perfHome_glide(void) { glideCalls++; }
 void perfHome_tick(void) {}
 uint8_t seq_undoAll(void) { undoCalls++; return 7; }
 
-TEST(buttons_perf_shift_steps_5_and_7_go_home)
+TEST(buttons_perf_shift_holds_only_undo)
 {
-	/* LICHOMAT v0.11: SHIFT + step 5 at once, + step 7 gliding */
+	/* steps 1 to 7 with SHIFT do nothing on PLAY: no way home, no freeze, no roll, no rotation */
+	static const uint8_t free_[] = { BUT_SEQ1, BUT_SEQ2, BUT_SEQ3, BUT_SEQ4, BUT_SEQ5, BUT_SEQ6, BUT_SEQ7 };
 	enterPerf();
-	homeCalls = morphCalls = undoCalls = 0;
-	pressWith(BUT_SHIFT, BUT_SEQ5);
-	ASSERT_EQ(homeCalls, 1);
-	ASSERT_EQ(undoCalls, 0);		/* the pattern stays */
-	pressWith(BUT_SHIFT, BUT_SEQ7);
-	ASSERT_EQ(morphCalls, 1);
-	ASSERT_EQ(homeCalls, 1);
-	/* outside the performance mode none of this happens */
-	reset();
-	pressWith(BUT_SHIFT, BUT_SEQ5);
-	pressWith(BUT_SHIFT, BUT_SEQ7);
-	ASSERT_EQ(homeCalls, 1);
-	ASSERT_EQ(morphCalls, 1);
-}
-
-TEST(buttons_perf_shift_holds_nothing_else)
-{
-	/* LICHOMAT v0.14: steps 1 to 4 and 6 with SHIFT do nothing on PLAY: no freeze, no roll, no rotation */
-	static const uint8_t free_[] = { BUT_SEQ1, BUT_SEQ2, BUT_SEQ3, BUT_SEQ4, BUT_SEQ6 };
-	enterPerf();
-	freezeCalls = rollOns = rotateCalls = homeCalls = morphCalls = undoCalls = fillCalls = 0;
+	freezeCalls = rollOns = rotateCalls = homeCalls = glideCalls = undoCalls = fillCalls = 0;
 	for (size_t i = 0; i < sizeof free_; i++) {
 		said[0] = 0;
 		down(BUT_SHIFT);
 		down(free_[i]);
-		ASSERT_EQ(strcmp(steps1to8(), "----o-oo"), 0);
+		ASSERT_EQ(strcmp(steps1to8(), "-------o"), 0);
 		up(free_[i]);
 		up(BUT_SHIFT);
 		ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
 		ASSERT_EQ(said[0], 0);
 	}
-	ASSERT_EQ(freezeCalls + rollOns + rotateCalls + homeCalls + morphCalls + undoCalls + fillCalls, 0);
+	ASSERT_EQ(freezeCalls + rollOns + rotateCalls + homeCalls + glideCalls + undoCalls + fillCalls, 0);
 	/* without SHIFT they are the rolls */
 	for (size_t i = 0; i < sizeof free_; i++)
 		press(free_[i]);
-	ASSERT_EQ(rollOns, 5);
+	ASSERT_EQ(rollOns, 7);
 }
 
-/** the BAR LEDs after a turn of the main loop: left, right */
-static int barLedsNow(void)
+TEST(buttons_perf_bar_goes_home_and_back)
 {
-	buttonHandler_tick();
-	return ledValue[LED_PAGE_DOWN] * 2 + ledValue[LED_PAGE_UP];
-}
-
-TEST(buttons_perf_bar_turns_the_screens)
-{
-	/* LICHOMAT v0.14: BAR< and BAR> are the PLAY page's screens and their LEDs tell which: left, right, both */
+	/* BAR< at once, BAR> as a glide, from every screen of PLAY and from a voice page opened there */
 	enterPerf();
-	playScreen = 0;
 	menu_activeBar = 1;
-	ASSERT_EQ(barLedsNow(), 2);
+	homeCalls = glideCalls = setTrackLengthCalls = forgetCalls = 0;
+	for (playScreen = 0; playScreen < 3; playScreen++) {
+		press(BUT_PAGE_DOWN);
+		press(BUT_PAGE_UP);
+		ASSERT_EQ(homeCalls, playScreen + 1);
+		ASSERT_EQ(glideCalls, playScreen + 1);
+		ASSERT_EQ(menu_activePage, PERF_PAGE);
+	}
+	press(BUT_SELECT1);
+	ASSERT_TRUE(menu_activePage != PERF_PAGE);
+	press(BUT_PAGE_DOWN);
 	press(BUT_PAGE_UP);
-	ASSERT_EQ(playScreen, 1);
-	ASSERT_EQ(barLedsNow(), 1);
-	press(BUT_PAGE_UP);
-	ASSERT_EQ(playScreen, 2);
-	ASSERT_EQ(barLedsNow(), 3);
-	press(BUT_PAGE_UP);			/* the end */
-	ASSERT_EQ(playScreen, 2);
-	press(BUT_PAGE_DOWN);
-	press(BUT_PAGE_DOWN);
-	press(BUT_PAGE_DOWN);
-	ASSERT_EQ(playScreen, 0);
-	ASSERT_EQ(barLedsNow(), 2);
+	ASSERT_EQ(homeCalls, 4);
+	ASSERT_EQ(glideCalls, 4);
+	ASSERT_TRUE(menu_activePage != PERF_PAGE);
 	/* no bar is chosen, copied or added there unseen */
-	setTrackLengthCalls = forgetCalls = 0;
 	pressWith(BUT_SHIFT, BUT_PAGE_UP);
 	pressWith(BUT_COPY, BUT_PAGE_UP);
 	pressWith(BUT_SHIFT, BUT_PAGE_DOWN);
 	ASSERT_EQ(setTrackLengthCalls + forgetCalls, 0);
 	ASSERT_EQ(menu_activeBar, 1);
-	/* on a voice page opened from PLAY the LEDs are the bar's, and BAR goes back to the pots */
-	press(BUT_SELECT1);
-	ASSERT_TRUE(menu_activePage != PERF_PAGE);
-	barLeds = 0;
-	buttonHandler_tick();
-	ASSERT_EQ(barLeds, 1);
-	press(BUT_PAGE_UP);
-	ASSERT_EQ(menu_activePage, PERF_PAGE);
-	ASSERT_EQ(playScreen, 1);
-	press(BUT_SELECT1);
-	press(BUT_PAGE_DOWN);
-	ASSERT_EQ(menu_activePage, PERF_PAGE);
-	ASSERT_EQ(playScreen, 0);
 	/* elsewhere BAR is the bar */
 	reset();
+	homeCalls = glideCalls = 0;
 	press(BUT_PAGE_UP);
 	ASSERT_EQ(menu_activeBar, 1);
 	pressWith(BUT_SHIFT, BUT_PAGE_UP);
 	ASSERT_EQ(setTrackLengthCalls, 1);
+	press(BUT_PAGE_DOWN);
+	ASSERT_EQ(homeCalls + glideCalls, 0);
+}
+
+/** the LEDs of PLAY and of BAR< and BAR>: - dark, o lit, * blinking */
+static const char *playLeds(void)
+{
+	static char s[4];
+	static const uint8_t led[3] = { LED_MODE2, LED_PAGE_DOWN, LED_PAGE_UP };
+	buttonHandler_tick();
+	for (int i = 0; i < 3; i++)
+		s[i] = blinking[led[i]] ? '*' : ledValue[led[i]] ? 'o' : '-';
+	return s;
+}
+
+TEST(buttons_perf_leds_tell_the_screen_and_the_way_home)
+{
+	enterPerf();
+	playScreen = 0;
+	menu_activeBar = 1;
+	ledValue[LED_MODE2] = 1;		/* led_setMode2() is the test's own */
+	ASSERT_EQ(strcmp(playLeds(), "o--"), 0);
+	/* the second screen of pots blinks, as VOICE's second page does; the tempo's does not */
+	playScreen = 1;
+	ASSERT_EQ(strcmp(playLeds(), "*--"), 0);
+	ASSERT_EQ(shown[LED_MODE2], 1);		/* lit until the blink turns, which takes a clock */
+	playScreen = 2;
+	ASSERT_EQ(strcmp(playLeds(), "o--"), 0);
+	/* BAR< is lit while there is something to take home, on a voice page opened from PLAY too */
+	playScreen = 0;
+	away = 1;
+	ASSERT_EQ(strcmp(playLeds(), "oo-"), 0);
+	press(BUT_SELECT1);
+	ASSERT_EQ(strcmp(playLeds(), "oo-"), 0);
+	/* BAR> blinks on the way */
+	gliding = 1;
+	ASSERT_EQ(strcmp(playLeds(), "oo*"), 0);
+	blinkCalls = 0;				/* once set nothing is written again and again: a blink would start anew */
+	for (int i = 0; i < 100; i++)
+		buttonHandler_tick();
+	ASSERT_EQ(blinkCalls, 0);
+	away = 0;
+	ASSERT_EQ(strcmp(playLeds(), "o-*"), 0);
+	gliding = 0;
+	ASSERT_EQ(strcmp(playLeds(), "o--"), 0);
+	/* out of PLAY they are the bar's again, once */
+	away = gliding = 1;
+	buttonHandler_tick();
+	barLeds = 0;
+	press(BUT_MODE1);
+	ASSERT_TRUE(buttonHandler_getMode() != SELECT_MODE_PERF);
+	buttonHandler_tick();
+	ASSERT_EQ(blinking[LED_PAGE_UP], 0);
+	ASSERT_TRUE(barLeds >= 1);
+	barLeds = 0;
+	for (int i = 0; i < 10; i++)
+		buttonHandler_tick();
+	ASSERT_EQ(barLeds, 0);
+	away = gliding = 0;
 }
 
 TEST(buttons_perf_shift_steps_1_and_2_do_not_rotate)
@@ -995,7 +1017,7 @@ TEST(buttons_perf_shift_step8_undoes)
 	undoCalls = homeCalls = fillCalls = 0;
 	pressWith(BUT_SHIFT, BUT_SEQ8);
 	ASSERT_EQ(undoCalls, 1);
-	ASSERT_EQ(homeCalls, 1);		/* the knobs too */
+	ASSERT_EQ(homeCalls, 0);		/* v0.14: the knobs stay, BAR< is theirs */
 	ASSERT_EQ(strcmp(said, "undo"), 0);
 	ASSERT_EQ(fillCalls, 0);		/* not a fill */
 	/* step 8 without SHIFT is still the fill */
@@ -1013,51 +1035,38 @@ TEST(buttons_perf_shift_step8_undoes)
 //------------------------------------------------------------------------------
 // LICHOMAT v0.13: SHIFT shows its keys
 //------------------------------------------------------------------------------
-TEST(buttons_perf_shift_lights_its_keys)
+TEST(buttons_perf_shift_lights_its_key)
 {
 	enterPerf();
-	away = 0;
 	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
 	down(BUT_SHIFT);
 	ASSERT_EQ(helpState, 1);
-	ASSERT_EQ(strcmp(steps1to8(), "----o-oo"), 0);
-	/* a knob leaves home while SHIFT is held, and is back: the ways home blink meanwhile. Once set
-	 * nothing is written again and again: a blink would start anew */
-	away = 1;
-	ASSERT_EQ(strcmp(steps1to8(), "----*-*o"), 0);
-	ASSERT_EQ(shown[LED_STEP5] + shown[LED_STEP7], 2);	/* lit until the blink turns, which takes a clock */
-	blinkCalls = 0;
-	for (int i = 0; i < 100; i++)
-		buttonHandler_tick();
-	ASSERT_EQ(blinkCalls, 0);
+	ASSERT_EQ(strcmp(steps1to8(), "-------o"), 0);
 	/* what else clears the LEDs, a bar that follows, is set right */
 	ledValue[LED_STEP8] = 0;
-	ASSERT_EQ(strcmp(steps1to8(), "----*-*o"), 0);
-	away = 0;
-	ASSERT_EQ(strcmp(steps1to8(), "----o-oo"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "-------o"), 0);
 	up(BUT_SHIFT);
 	ASSERT_EQ(helpState, 0);
 	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
-	/* another key ends the help, SHIFT held on or not; the LEDs stay */
+	/* another key ends the help, SHIFT held on or not; the LED stays */
 	down(BUT_SHIFT);
 	press(BUT_SEQ5);
 	ASSERT_EQ(helpState, 0);
-	ASSERT_EQ(strcmp(steps1to8(), "----o-oo"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "-------o"), 0);
 	up(BUT_SHIFT);
 	/* a held roll and the fill are lit again after it */
 	down(BUT_SEQ4);
 	down(BUT_SEQ8);
 	down(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "---oo-oo"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "---o---o"), 0);
 	up(BUT_SHIFT);
 	ASSERT_EQ(strcmp(steps1to8(), "---o---o"), 0);
 	up(BUT_SEQ8);
 	up(BUT_SEQ4);
 	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
-	/* SHIFT opens another page: its LEDs are its own, nothing blinks on */
-	away = 1;
+	/* SHIFT opens another page: its LEDs are its own */
 	down(BUT_SHIFT);
-	ASSERT_EQ(strcmp(steps1to8(), "----*-*o"), 0);
+	ASSERT_EQ(strcmp(steps1to8(), "-------o"), 0);
 	press(BUT_SEQ15);
 	ASSERT_TRUE(buttonHandler_getMode() != SELECT_MODE_PERF);
 	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
@@ -1070,7 +1079,6 @@ TEST(buttons_perf_shift_lights_its_keys)
 	ASSERT_EQ(helpState, -1);
 	ASSERT_EQ(strcmp(steps1to8(), "--------"), 0);
 	up(BUT_SHIFT);
-	away = 0;
 }
 
 TEST(buttons_a_roll_let_go_under_load_is_dark)

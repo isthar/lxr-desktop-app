@@ -22,6 +22,7 @@
 #include "Soundengine/DSPAudio/HiHat.h"
 #include "Soundengine/DSPAudio/Snare.h"
 #include "Soundengine/MIDI/valueShaper.h"
+#include "Soundengine/Sequencer/seq_core.h"	//LICHOMAT v0.14: its place, for the longest LFOs
 //-------------------------------------------------------------
 void lfo_init(Lfo *lfo)
 {
@@ -37,12 +38,31 @@ void lfo_init(Lfo *lfo)
 	modNode_init(&lfo->modTarget);
 }
 //-------------------------------------------------------------
+/* LICHOMAT v0.14: an LFO of 8 or 16 bars goes with the sequencer's: it begins on the line, where the phrase does, not
+ * where it happened to be when it was set. One that a voice restarts, or whose rate something moves, runs by itself */
+#define LFO_8_BARS 12
+#define LFO_16_BARS 13
+static uint8_t lfo_onLine(const Lfo *lfo)
+{
+	return ((lfo->sync == LFO_8_BARS) || (lfo->sync == LFO_16_BARS)) && (lfo->retrigger == 0) && (lfo->modNodeValue == 1.f)
+		&& seqc_isRunning();
+}
+/* its phase at the end of this block: the block in which the line falls has the new turn's value already, for the hit on it */
+static uint32_t lfo_linePhase(const Lfo *lfo)
+{
+	const uint32_t turn = SEQC_TICKS_PER_STEP * 16u * ((lfo->sync == LFO_8_BARS) ? 8u : 16u);
+	const double turns = seqc_position() / turn;
+	return (uint32_t)((turns - (double)(uint32_t)turns) * 4294967295.0) + lfo->phaseInc + lfo->phaseOffset;
+}
+//-------------------------------------------------------------
 IN_ITCM_RAM float lfo_calc(Lfo *lfo)
 {
 	uint32_t oldPhase 		= lfo->phase;
 	float inc = lfo->phaseInc*lfo->modNodeValue;
 	uint32_t incInt = inc;
 	lfo->phase 			   += incInt;//lfo->phaseInc*lfo->modNodeValue;
+	if(lfo_onLine(lfo))
+		lfo->phase = lfo_linePhase(lfo);
 	const uint8_t overflow 	= oldPhase>lfo->phase;
 
 	switch(lfo->waveform)

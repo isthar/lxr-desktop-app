@@ -8,6 +8,7 @@
  */
 
 #include "menu/menu.h"
+#include "perfHome.h"	// LICHOMAT v0.14
 #include "Soundengine/MIDI/playTarget.h"	//LICHOMAT v0.14
 #include "lcd.h"
 #include <string.h>
@@ -1558,7 +1559,9 @@ static uint8_t checkScrollSign(uint8_t activePage, uint8_t activeParameter)
 			}
 		}
 	}
-	else if(menu_activePage==SEQ_PAGE || menu_activePage==EUKLID_PAGE || menu_activePage==PERF_PAGE) {	// LICHOMAT v0.6: the track page's third screen (M15)
+	else if(menu_activePage==PERF_PAGE)	// LICHOMAT v0.14: what PLAY does next, over to the second screen or back to the first
+		return ((activePage == 0) && !is2ndPage) ? '>' : '<';
+	else if(menu_activePage==SEQ_PAGE || menu_activePage==EUKLID_PAGE) {	// LICHOMAT v0.6: the track page's third screen (M15)
 		if(is2ndPage) {
 			//if we are on 2nd screen, and there are more sub-pages after this show "*" to signify both ways are available
 			if((activePage < NUM_SUB_PAGES-1) && (pgm_read_byte(&menuPages[menu_activePage][activePage+1].top1) != TEXT_EMPTY))
@@ -2041,16 +2044,16 @@ static uint8_t menu_wordsShown(void)
 		&& (copyClear_showClearMenu != 1);
 }
 //-----------------------------------------------------------------
-/** LICHOMAT v0.13: over the page as it is painted: the help in both rows, or the text in the first */
+/** LICHOMAT v0.13: over the page as it is painted: the help in the second row, or the text in the first; v0.14: and
+ * while the pots are on their way the bars that are left, in the place of the > */
 static void menu_paintWords(void)
 {
+	if((menu_activePage == PERF_PAGE) && !editModeActive && perfHome_bars())
+		editDisplayBuffer[0][15] = (char)('0' + perfHome_bars());
 	if(!menu_wordsShown())
 		return;
 	if(menu_words.help == HELP_SHOWN)
-	{	/* the ways back, all that SHIFT holds there */
-		memcpy(&editDisplayBuffer[0][0], "5home   7morph  ", 16);
-		memcpy(&editDisplayBuffer[1][0], "8undo   13reload", 16);
-	}
+		memcpy(&editDisplayBuffer[1][0], "8undo   13reload", 16);	/* v0.14: all that SHIFT holds there */
 	else if(menu_words.on)
 	{
 		memset(&editDisplayBuffer[0][0], ' ', 16);
@@ -3541,6 +3544,8 @@ static void menu_encoderChangeParameter(int8_t inc)
 }
 
 //-----------------------------------------------------------------
+/** LICHOMAT v0.14: PLAY's twelve pots make a ring for the encoder: one step to the left of the first is the tempo */
+#define PLAY_POTS 12
 // given an encoder wheel change, will set the menu item to the correct new one
 // or not change it if boundaries are reached
 static void menu_moveToMenuItem(int8_t inc)
@@ -3554,6 +3559,13 @@ static void menu_moveToMenuItem(int8_t inc)
 
 	// clamp encoder to +/- 1 to make logic simpler
 	inc = inc>0?1:-1;
+
+	if(menu_activePage == PERF_PAGE)	// LICHOMAT v0.14: a ring, see PLAY_POTS
+	{
+		const uint8_t at = (uint8_t)((menuIndex + PLAY_POTS + inc) % PLAY_POTS);
+		menuIndex = at;
+		return;
+	}
 
 checkvalid:
 	DISABLE_CONV_WARNING
@@ -3852,8 +3864,8 @@ void menu_switchPage(uint8_t pageNr)
 	case PERF_PAGE:
 	{
 		//LICHOMAT v0.14: PLAY goes between its two screens of pots; from another page always to the first:
-		//in the dark the hand has to know what it holds. The third is the tempo's, BAR> or the encoder
-		//goes there, and PLAY comes back from it to the first
+		//in the dark the hand has to know what it holds. The third is the tempo's, the encoder goes there,
+		//and PLAY comes back from it to the first
 		menu_showPlayScreen((menu_activePage == PERF_PAGE) && (menu_playScreen() == 0));
 	}
 
@@ -4453,6 +4465,23 @@ uint8_t getMenuIndx(void)
   return menuIndex;
 }
 //-----------------------------------------------------------------
+/** LICHOMAT v0.14: the DJ filter's middle holds a pot that comes by for four steps: flat is found without looking */
+static int16_t menu_catchMiddle(int16_t diff)
+{
+	static uint8_t holds;
+	const int16_t at = activeParameters[PAR_DJ_FILTER], to = (int16_t)(at + diff);
+	if(at == 64)
+	{
+		const int16_t held = (abs(diff) < holds) ? (int16_t)abs(diff) : holds;
+		holds = (uint8_t)(holds - held);
+		return (int16_t)((diff < 0) ? diff + held : diff - held);
+	}
+	if((at < 64) ? (to < 64) : (to > 64))
+		return diff;
+	holds = 4;
+	return (int16_t)(64 - at);
+}
+//-----------------------------------------------------------------
 uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 {
 	menu_quiet();	// LICHOMAT v0.13: the knobs' names and values come first
@@ -4490,6 +4519,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 
 	//parameter fetch. given the value of the pot, and the parameter number
 	// fetch the actual numeric value that the parameter should be set to
+	if(paramNr == PAR_DJ_FILTER) diff = menu_catchMiddle(diff);	// LICHOMAT v0.14
 	uint8_t dtypeValue = limitPotValue(diff, paramNr);//getDtypeValue(potValue,paramNr);
 
 	menu_processSpecialCaseValues(paramNr/*,&dtypeValue*/);

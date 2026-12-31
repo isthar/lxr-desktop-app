@@ -1837,8 +1837,8 @@ def V09_perform(t):
 
 @case
 def V14_pattern(t):
-    # v0.14: the pattern plays as it is written whatever the PLAY page does: every knob of it up, all of
-    # SHIFT's keys there, the way home and the morph change no hit of any voice
+    # v0.14: the pattern plays as it is written whatever the PLAY page does: every knob of it up, SHIFT's
+    # keys there, the way home and back at once and as a glide change no hit of any voice
     seed = t.seed()
     lines = []
     for voice, steps in ((6, (1, 3, 5, 7, 9, 11, 13, 15)), (4, (5, 13)), (1, (1, 5, 9, 13))):
@@ -1846,9 +1846,10 @@ def V14_pattern(t):
         lines += ['+80ms press step%d' % s for s in steps]
     base = '\n'.join(lines + ['1900ms press mode2', '2000ms press start']) + '\n'
     knobs = ''.join('2100ms param %s=%d\n' % x for x in (('fx_dub', 110), ('fx_void', 127), ('fx_dirt', 127), ('bed_colour', 20),
-                                                          ('bed_move', 127), ('bed_sound', 127), ('bed_kind', 60)))
+                                                          ('bed_move', 127), ('bed_sound', 127), ('bed_gate', 127)))
     keys = ''.join('%dms down shift\n%dms press step%d\n%dms up shift\n' % (3000 + 400 * k, 3020 + 400 * k, n, 3100 + 400 * k)
-                   for k, n in enumerate((1, 2, 3, 4, 6, 5, 7, 7)))
+                   for k, n in enumerate((1, 2, 3, 4, 5, 6, 7)))
+    keys += '6000ms press bar-\n6400ms press bar-\n6800ms press bar+\n7400ms press bar+\n9500ms press bar+\n'
     logs = []
     for name, more in (('plain', ''), ('played', knobs + keys)):
         logs.append(t.path(name + '.log'))
@@ -1860,18 +1861,17 @@ def V14_pattern(t):
 
 @case
 def V11_home(t):
-    # v0.11: the way home that takes its time (perfHome.c). SHIFT + step 7: the knobs glide and are home on
-    # the phrase's line, bar 4. v0.14: no hit is missing before it, nothing is cut there, and when what
+    # v0.11: the way home that takes its time (perfHome.c), v0.14: with BAR>. The knobs glide and are home on
+    # the phrase's line, bar 4; no hit is missing before it, nothing is cut there, and when what
     # still rang is gone the mix is the dry one bit for bit
     seed = t.seed()
     steps = '0ms press voice1\n' + ''.join('+100ms press step%d\n' % n for n in (1, 5, 9, 13)) + '1000ms press mode2\n1200ms press start\n'
     fx = ''.join('1500ms param %s=%d\n' % x for x in (('fx_dub', 110), ('fx_void', 90), ('fx_dirt', 80), ('bed_sound', 90),
                                                        ('bed_move', 70), ('bed_colour', 100), ('dj_filter', 110)))
-    tap = lambda ms, n: '%dms down shift\n%dms press step%d\n%dms up shift\n' % (ms, ms + 20, n, ms + 100)
     log, plain, panel = t.path('a.log'), t.path('c.log'), t.path('p.log')
     _, dry, _ = t.render(seed, ['--no-start', '--seconds', '22', '--trig-log', plain, '--events', t.script(steps)])
     _, wet, _ = t.render(seed, ['--no-start', '--seconds', '22', '--trig-log', log, '--panel-log', panel, '--events', t.script(
-        steps + fx + tap(2500, 7) + '9100ms mark before\n9300ms mark after\n')])
+        steps + fx + '2500ms press bar+\n9100ms mark before\n9300ms mark after\n')])
     rate = 44140.625
     t0 = trig_frames(plain, 0)[0] / rate
     d, w = wav_info(dry), wav_info(wet)
@@ -1884,24 +1884,24 @@ def V11_home(t):
     check(gone is not None and gone <= 16, 'the dry mix is back %r s after the start' % gone)
     check(trig_frames(plain, 0) == trig_frames(log, 0), 'the way home changes the kick')
     rows = {x.split()[2]: panel_rows(x) for x in log_lines(panel, PANEL_LINE)}
-    check(rows['after'] == ['home            ', ' 64   0   0  64 '], 'the knobs are not home on the line: %r' % rows)
+    check(rows['before'][0] == 'DJF dub voi col1' and rows['after'] == ['DJF dub voi col>', ' 64   0   0  64 '],
+          'the knobs are not home on the line: %r' % rows)
 
 @case
 def V10_play(t):
     # v0.10: the macro effects work on the whole mix from the PLAY screen, whatever the kit's FX slot; the
-    # drop (SHIFT + step 5 in the performance mode) puts the untouched mix back, bit for bit; the pages
+    # drop (v0.14: BAR<) puts the untouched mix back, bit for bit; the pages
     seed = t.seed()
     steps = '0ms press voice1\n+100ms press step1\n+100ms press step9\n+100ms press voice6\n' + ''.join(
         '+50ms press step%d\n' % n for n in range(1, 17, 2)) + '1000ms press mode2\n1200ms press start\n'
     fx = ('2000ms param fx_dub=110\n2000ms param fx_void=90\n2000ms param fx_dirt=80\n2000ms param bed_sound=90\n'
-          '4000ms down shift\n4020ms press step5\n4100ms up shift\n')
+          '4000ms press bar-\n')
     log = t.path('p.log')
     _, dry, _ = t.render(seed, ['--no-start', '--seconds', '6', '--events', t.script(steps)])
     _, wet, _ = t.render(seed, ['--no-start', '--seconds', '6', '--panel-log', log, '--events', t.script(
-        steps + '1494ms mark _\n1500ms mark play\n' + fx + '5000ms press mode2\n5194ms mark _\n5200ms mark two\n'
-        '5250ms press mode2\n5290ms mark one\n5300ms press bar+\n5400ms press bar+\n5494ms mark _\n5500ms mark three\n'
-        '5550ms press mode2\n5590ms mark one2\n5600ms press bar+\n5700ms press bar-\n5740ms mark one3\n'
-        '5750ms press mode1\n5900ms mark voice\n')])
+        steps + '1500ms mark play\n' + fx + '5000ms press mode2\n5200ms mark two\n5250ms press mode2\n5290ms mark one\n'
+        '5300ms press mode2\n5400ms encoder +4\n5700ms mark three\n5750ms press mode2\n5800ms mark one2\n'
+        '5810ms press mode2\n5850ms press mode1\n5900ms mark voice\n')])
     d, w = wav_info(dry), wav_info(wet)
     size, rate = d[0] * d[2], d[1]
     part = lambda x, a, b: x[4][int(a * rate) * size:int(b * rate) * size]
@@ -1909,23 +1909,21 @@ def V10_play(t):
     check(part(d, 2.5, 3.9) != part(w, 2.5, 3.9), 'the effects do nothing')
     check(part(d, 4.3, 5.9) == part(w, 4.3, 5.9), 'the drop does not bring the mix back bit for bit')
     lines = {x.split()[2]: x for x in log_lines(log, PANEL_LINE)}
-    # v0.14: PLAY goes between the first two, BAR through all three, and the BAR LEDs tell which: left,
-    # right, both
-    for name, want, leds in (('play', 'djf dub voi col', 'o-'), ('two', 'snd knd mov drt', '-o'), ('one', 'djf dub voi col', None),
-                             ('three', 'bpm rrt mrp srt', 'oo'), ('one2', 'djf dub voi col', None), ('one3', 'djf dub voi col', None),
-                             ('voice', 'coa fin wav pwm', None)):	# its first sub-page, though PLAY was on its second
-        rows, w = panel_rows(lines[name]), panel_leds(lines[name])
-        got = ''.join('o' if w >> b & 1 else '-' for b in (40, 0))	# LED_PAGE_DOWN, LED_PAGE_UP
-        print('%-6s |%s| %s' % (name, rows[0], got))
-        check(rows[0].lower().startswith(want), '%s: %r' % (name, rows))
-        check(leds in (None, got), '%s: the BAR LEDs %s' % (name, got))
+    # v0.14: PLAY goes between its two screens of pots, the encoder over all twelve, and PLAY comes back to the first
+    for name, want in (('play', 'djf dub voi col>'), ('two', 'mov gat snd drt<'), ('one', 'djf dub voi col>'),
+                       ('three', 'srt mrp rrt bpm<'), ('one2', 'djf dub voi col>'),
+                       ('voice', 'coa fin wav pwm ')):	# its first sub-page, though PLAY was on its second
+        rows = panel_rows(lines[name])
+        print('%-6s |%s|' % (name, rows[0]))
+        check(rows[0].lower() == want, '%s: %r' % (name, rows))
 
 # SHIFT's keys on the PLAY screen (v0.13, v0.14)
 STEP_BITS = [39, 38, 37, 36, 31, 30, 29, 28]	# LED_STEP1..8 (ledHandler.h)
+BAR_BITS = [40, 0]				# LED_PAGE_DOWN, LED_PAGE_UP
 
 def panel_snaps(t, seed, script, seconds, *more):
-    """a render with --panel-log: {mark's name: (the two rows, steps 1-8 as 'o' and '-')}. The LED word
-    holds what was lit at any time since the mark before, so each mark has one 6 ms before it"""
+    """a render with --panel-log: {mark's name: (the two rows, steps 1-8 as 'o' and '-', BAR< and BAR> so)}. The
+    LED word holds what was lit at any time since the mark before, so each mark has one 6 ms before it"""
     log, out = t.path('snap.log'), []
     for x in script.splitlines(True):
         m = re.match(r'(\d+)ms mark ', x)
@@ -1934,94 +1932,94 @@ def panel_snaps(t, seed, script, seconds, *more):
     snaps = {}
     for x in log_lines(log, PANEL_LINE):
         w = panel_leds(x)
-        snaps[x.split()[2]] = (panel_rows(x), ''.join('o' if w >> b & 1 else '-' for b in STEP_BITS))
+        snaps[x.split()[2]] = (panel_rows(x), *(''.join('o' if w >> b & 1 else '-' for b in bits) for bits in (STEP_BITS, BAR_BITS)))
     return snaps
 
 @case
 def V13_shift(t):
-    # v0.13: SHIFT held on the PLAY screen lights its keys, v0.14: steps 5, 7 and 8; after 0.4 s the display
-    # says what they do; a knob or the encoder has the names back; each key says what it did, for a second;
-    # the other steps do nothing
-    lit, dark, blink = '----o-oo', '--------', set()
+    # v0.13: SHIFT held on the PLAY screen lights its key, v0.14: step 8 alone; after 0.4 s the second row
+    # says what it holds, under the names; a knob or the encoder has the values back; undo says so for a
+    # second; the other steps do nothing
+    lit, dark = '-------o', '--------'
     script = ('0ms press mode2\n500ms mark play\n600ms down shift\n900ms mark lit\n1200ms mark help\n'
               '3200ms mark more\n3300ms up shift\n3400ms mark up\n'
               '3500ms down shift\n4100ms mark again\n4200ms encoder +1\n4300ms mark turned\n5300ms mark quiet\n'
-              '5400ms up shift\n5500ms encoder -1\n5600ms param fx_dub=90\n5700ms down shift\n')
-    script += ''.join('%dms mark b%d\n' % (5800 + 60 * n, n) for n in range(20))
-    script += ('7000ms press step5\n7100ms mark home\n7200ms mark lit2\n7300ms press step8\n7400ms mark undo\n'
-               '8450ms press step1\n8460ms press step2\n8470ms press step3\n8480ms press step4\n8490ms press step6\n'
-               '8600ms mark free\n8700ms up shift\n9400ms mark names\n'
-               '9500ms press start\n9600ms param fx_dub=90\n9700ms down shift\n9720ms press step7\n9800ms up shift\n'
-               '10000ms mark four\n12500ms mark three\n16500ms mark one\n17700ms mark landed\n18800ms mark end\n'
-               '18900ms press mode1\n19000ms down shift\n19600ms mark voice\n')
-    s = panel_snaps(t, t.seed(), script, 20)
-    names, home = 'DJF dub voi col>', ' 64   0   0  64 '
+              '5400ms up shift\n5500ms encoder -1\n5600ms param fx_dub=90\n5700ms down shift\n'
+              '7300ms press step8\n7400ms mark undo\n'
+              '8450ms press step1\n8460ms press step2\n8470ms press step3\n8480ms press step4\n8490ms press step5\n'
+              '8500ms press step6\n8510ms press step7\n8600ms mark free\n8700ms up shift\n9400ms mark names\n'
+              '9500ms press mode1\n9600ms down shift\n10200ms mark voice\n')
+    s = panel_snaps(t, t.seed(), script, 11)
+    names, home, up = 'DJF dub voi col>', ' 64   0   0  64 ', ' 64  90   0  64 '
+    held = '8undo   13reload'
     for name, top, low in (
-            ('play', names, home), ('lit', names, None), ('help', '5home   7morph  ', '8undo   13reload'),
-            ('more', '5home   7morph  ', '8undo   13reload'), ('up', names, None),
-            ('again', '5home   7morph  ', '8undo   13reload'), ('turned', 'djf DUB voi col>', None),
-            ('quiet', 'djf DUB voi col>', None), ('home', 'home', home), ('undo', 'undo', home), ('free', names, home),
-            ('names', names, None), ('four', 'morph 4 bars', None), ('three', 'morph 3 bars', None),
-            ('one', 'morph 1 bar', None), ('landed', 'home', home), ('end', names, None)):
+            ('play', names, home), ('lit', names, home), ('help', names, held), ('more', names, held), ('up', names, home),
+            ('again', names, held), ('turned', 'djf DUB voi col>', home), ('quiet', 'djf DUB voi col>', home),
+            ('undo', 'undo', up), ('free', names, up), ('names', names, up)):
         print('%-8s |%s|%s|  %s' % (name, s[name][0][0], s[name][0][1], s[name][1]))
-        check(s[name][0][0] == top.ljust(16), '%s: the first row %r' % (name, s[name][0][0]))
-        check(low is None or s[name][0][1] == low, '%s: the second row %r' % (name, s[name][0][1]))
-    check(not s['voice'][0][0].startswith('5home'), 'the help shows on a voice page of its own')
-    for name in ('lit', 'help', 'more', 'turned', 'lit2', 'free'):
+        check(s[name][0] == [top.ljust(16), low], '%s: %r' % (name, s[name][0]))
+    check(s['voice'][0][1] != held, 'the help shows on a voice page of its own')
+    for name in ('lit', 'help', 'more', 'turned', 'free'):
         check(s[name][1] == lit, 'SHIFT is down, steps 1-8 are %s at %s' % (s[name][1], name))
     for name in ('play', 'up', 'names'):
         check(s[name][1] == dark, 'steps 1-8 are %s at %s' % (s[name][1], name))
-    for n in range(20):
-        blink.add(s['b%d' % n][1])
-    check(blink >= {lit} and all(b[:4] + b[5] + b[7] == '-----o' for b in blink)
-          and any(b[4] == '-' for b in blink) and any(b[6] == '-' for b in blink),
-          'with a knob away 5 and 7 do not blink alone: %r' % sorted(blink))
 
 @case
-def V14_kind(t):
-    # v0.14: what the bed's sounds are: knd's value is the word itself, the edit mode has the long name and the
-    # number; the knob goes over all five; going home leaves it
-    tap = lambda ms, n: '%dms down shift\n%dms press step%d\n%dms up shift\n' % (ms, ms + 20, n, ms + 60)
-    script = '0ms press mode2\n100ms press mode2\n' + ''.join(
-        '%dms knob 2 +%d\n%dms mark k%d\n' % (300 + 300 * n, v, 550 + 300 * n, n) for n, v in enumerate((0, 64, 64, 64, 70)))	# degrees
-    script += (tap(1900, 5) + '3100ms mark kept\n3200ms encoder +1\n3300ms push\n3400ms mark edit\n3500ms push\n'
-               '3600ms knob 2 -128\n3900ms mark knob\n')
-    s = panel_snaps(t, t.seed(), script, 4.2)
-    names, words = 'SND knd mov drt*', ('hum', 'wnd', 'cal', 'stl', 'stm')
-    for n, w in enumerate(words):
-        check(s['k%d' % n][0] == [names, '  0 %s   0   0 ' % w], 'knd at %d: %r' % (n, s['k%d' % n][0]))
-    check(s['kept'][0] == [names, '  0 stm   0   0 '], 'the way home changes the kind: %r' % s['kept'][0])
-    check(re.match(r'Fx +Kind', s['edit'][0][0]) and re.match(r'steam +127', s['edit'][0][1]), 'the edit mode: %r' % s['edit'][0])
-    check(s['knob'][0][1][4:7] == 'cal', 'pot 2 turned back: %r' % s['knob'][0])
+def V14_bar(t):
+    # v0.14: BAR< takes the PLAY pots home at once and, once more, back; BAR> glides there and counts the bars
+    # to the line. BAR< is lit while anything is up, BAR> blinks on the way; a pot turned meanwhile stays;
+    # from power-up there is a quiet bed to come back to
+    script = ('0ms press mode2\n300ms mark play\n400ms press bar-\n600ms mark first\n700ms press bar-\n900ms mark gone\n'
+              '1000ms press start\n1100ms knob 2 +180\n1300ms knob 4 -40\n1500ms press mode2\n1600ms knob 1 +90\n1900ms mark set\n'
+              '4500ms press bar-\n4700ms mark home\n4800ms press mode2\n5000ms mark dry\n5100ms press bar-\n5300ms mark back\n'
+              '7100ms press bar+\n7200ms mark four\n')			# 120 BPM, bars of 2 s: the line is at 17 s
+    script += ''.join('%dms mark g%d\n' % (7300 + 60 * n, n) for n in range(20))
+    script += ('10000ms mark three\n10100ms knob 2 +20\n16000ms mark one\n17300ms mark landed\n'
+               '17500ms knob 2 -254\n17800ms mark shut\n19500ms press bar+\n19700ms press bar+\n19800ms mark soon\n21300ms mark there\n')
+    s = panel_snaps(t, t.seed(), script, 22, '--bpm', '120')
+    first, second = 'DJF dub voi col%s', 'MOV gat snd drt%s'
+    for name, rows, leds in (
+            ('play', [first % '>', ' 64   0   0  64 '], '--'), ('first', [first % '>', ' 64   0  64  64 '], 'o-'),
+            ('gone', [first % '>', ' 64   0   0  64 '], '--'), ('set', [second % '<', ' 45   0   0   0 '], 'o-'),
+            ('home', [second % '<', '  0   0   0   0 '], '--'), ('dry', [first % '>', ' 64   0   0  64 '], '--'),
+            ('back', [first % '>', ' 64  90   0  44 '], 'o-'), ('four', [first % '5', None], None), ('three', [first % '4', None], None),
+            ('one', [first % '1', None], None), ('landed', [first % '>', None], 'o-'), ('shut', [first % '>', ' 64   0   0  64 '], '--'),
+            ('soon', [first % '1', None], None), ('there', [first % '>', None], 'o-')):
+        print('%-8s |%s|%s|  %s' % (name, s[name][0][0], s[name][0][1], s[name][2]))
+        check(s[name][0][0] == rows[0] and rows[1] in (None, s[name][0][1]), '%s: %r' % (name, s[name][0]))
+        check(leds in (None, s[name][2]), '%s: BAR< and BAR> are %s' % (name, s[name][2]))
+    dub = [int(s[k][0][1][4:7]) for k in ('back', 'three', 'landed')]
+    check(dub[0] > dub[1] and dub[2] >= 10, 'a pot turned on the way does not stay: %r' % dub)
+    blink = set(s['g%d' % n][2][1] for n in range(20))
+    check(blink == {'-', 'o'}, 'BAR> does not blink on the way: %r' % blink)
 
 @case
-def V13_words(t):
-    # v0.13: SHIFT + step 7 once more says so again, a knob has the names back; PLAY opens on its first
-    # screen from anywhere; and without a clock from outside no LED of SHIFT's keys stays dark
-    s = panel_snaps(t, t.seed(), '0ms press mode2\n100ms press mode2\n300ms encoder +2\n1300ms push\n'
-                    '1500ms mark edit\n1600ms push\n1700ms press mode1\n1800ms press mode2\n1900ms mark play\n'
-                    '5000ms press start\n5050ms knob 3 +60\n5100ms down shift\n5120ms press step7\n'
-                    '5300ms press step7\n5400ms mark one\n5500ms knob 4 +5\n5600ms mark knob\n5700ms press step7\n5800ms mark again\n'
-                    '5900ms up shift\n8000ms press mode1\n8100ms press select1\n8200ms encoder +5\n9300ms press mode2\n9400ms mark half\n', 10)
-    for name, top in (('play', 'DJF dub voi col>'), ('one', 'morph 1 bar'), ('knob', 'DJF dub voi col>'), ('again', 'morph 1 bar'),
-                      ('half', 'DJF dub voi col>')):
-        print('%-8s |%s|%s|' % (name, s[name][0][0], s[name][0][1]))
-        check(s[name][0][0] == top.ljust(16), '%s: the first row %r' % (name, s[name][0][0]))
-    s = panel_snaps(t, t.seed(), '0ms press mode2\n300ms param fx_dub=60\n500ms down shift\n'
-                    + ''.join('%dms mark b%d\n' % (600 + 100 * n, n) for n in range(10)), 2, '--bpm', 'mid')
-    for n in range(10):
-        check(s['b%d' % n][1] == '----o-oo', 'no clock: steps 1-8 are %s' % s['b%d' % n][1])
+def V14_ring(t):
+    # v0.14: the encoder goes round PLAY's twelve pots, and one step to the left of the first is the tempo:
+    # there a push and a turn change it by one. The DJ filter's middle holds a pot that comes by for four steps.
+    # PLAY opens on its first screen from anywhere, on a pot, not in the edit mode
+    s = panel_snaps(t, t.seed(), '0ms press mode2\n100ms encoder -1\n300ms mark tempo\n400ms push\n500ms encoder +3\n1300ms mark edit\n'
+                    '1400ms push\n1500ms mark done\n1600ms encoder +1\n1800ms mark round\n1900ms encoder +8\n3500ms mark right\n'
+                    '3600ms press mode2\n3700ms press mode2\n3800ms mark two\n3900ms press mode1\n4000ms press mode2\n4100ms mark play\n'
+                    '4200ms knob 1 -20\n4400ms mark low\n4500ms knob 1 +26\n4700ms mark flat\n4800ms knob 1 +12\n5000ms mark high\n', 6,
+                    '--bpm', '128')
+    for name, top, low in (('tempo', 'srt mrp rrt BPM<', '127   0 16  128 '), ('done', 'srt mrp rrt BPM<', '127   0 16  131 '),
+                           ('round', 'DJF dub voi col>', None), ('right', 'SRT mrp rrt bpm<', None), ('two', 'MOV gat snd drt<', None),
+                           ('play', 'DJF dub voi col>', None), ('low', None, ' 54   0   0  64 '), ('flat', None, ' 64   0   0  64 '),
+                           ('high', None, ' 69   0   0  64 ')):
+        print('%-8s |%s|%s|' % (name, *s[name][0]))
+        check(top in (None, s[name][0][0]) and low in (None, s[name][0][1]), '%s: %r' % (name, s[name][0]))
+    check(s['edit'][0][1].rstrip().endswith('131'), 'the tempo in the edit mode: %r' % s['edit'][0])
 
 @case
 def V14_bed(t):
-    # v0.14: the bed as it is heard. With voi and snd at 0 colour, movement and kind are nothing at all; snd
-    # sounds without voi; each of the five kinds and each end of the colour is a sound of its own; home cuts
-    # it to the dry mix bit for bit, and the knob up again has the bed back; stopped, the sounds go
+    # v0.14: the bed as it is heard. With voi and snd at 0 colour, movement and gate are nothing at all; snd
+    # sounds without voi; each end of the colour, the movement and the gate is a sound of its own; home cuts
+    # it to the dry mix bit for bit, and the same key again has the bed back
     seed = t.seed()
     base = ('0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 5, 9, 13))
             + '+50ms press voice4\n+50ms press step5\n+50ms press step13\n+50ms press voice6\n'
             + ''.join('+30ms press step%d\n' % n for n in range(1, 17, 2)) + '1000ms press mode2\n')
-    tap = lambda ms, n: '%dms down shift\n%dms press step%d\n%dms up shift\n' % (ms, ms + 10, n, ms + 30)
     def hear(more, seconds=8, **knobs):
         script = base + ''.join('1200ms param %s=%d\n' % x for x in knobs.items()) + '1300ms press start\n' + more
         return samples(t.render(seed, ['--no-start', '--seconds', str(seconds), '--events', t.script(script)])[1])
@@ -2031,13 +2029,13 @@ def V14_bed(t):
     def rms(x, a, b):
         p = [u - v for u, v in zip(part(x, a, b), part(dry, a, b))]
         return 20 * math.log10(max(math.sqrt(sum(v * v for v in p) / max(len(p), 1)), 1e-3) / 32768)
-    check(hear('', bed_colour=0, bed_move=127, bed_kind=90)[1] == dry, 'the bed is heard with voi and snd at 0')
+    check(hear('', bed_colour=0, bed_move=127, bed_gate=90)[1] == dry, 'the bed is heard with voi and snd at 0')
     seen = [dry]
-    for name, knobs in (('hum', dict(bed_sound=127, bed_kind=0)), ('wind', dict(bed_sound=127, bed_kind=32)),
-                        ('calls', dict(bed_sound=127, bed_kind=64)), ('steel', dict(bed_sound=127, bed_kind=96)),
-                        ('steam', dict(bed_sound=127, bed_kind=127)), ('voi', dict(fx_void=80)),
+    for name, knobs in (('sounds', dict(bed_sound=127)), ('low', dict(bed_sound=127, bed_colour=0)),
+                        ('high', dict(bed_sound=127, bed_colour=127)), ('voi', dict(fx_void=80)),
                         ('cellar', dict(fx_void=80, bed_colour=0)), ('air', dict(fx_void=80, bed_colour=127)),
-                        ('moving', dict(fx_void=80, bed_move=100))):
+                        ('moving', dict(fx_void=80, bed_move=100)), ('pumped', dict(fx_void=80, bed_gate=64)),
+                        ('chopped', dict(fx_void=80, bed_gate=127))):
         x = hear('', **knobs)[1]
         db = rms(x, 5, 8)
         print('%-7s %.1f dBFS beside the mix' % (name, db))
@@ -2050,7 +2048,7 @@ def V14_bed(t):
     print('closed: ' + ' '.join('%.1f' % v for v in out) + ' dBFS')
     check(out[1] > out[0] - 45 and out[2] > -100 and all(b <= a for a, b in zip(out, out[1:])), 'voi closed: %r' % out)
     check(part(dry, 6.5, 8) == part(x, 6.5, 8), 'the room stays on after voi is closed')
-    x = hear(tap(4000, 5) + '5000ms knob 3 +100\n', fx_void=80, bed_sound=100)[1]
+    x = hear('4000ms press bar-\n5000ms press bar-\n', fx_void=80, bed_sound=100)[1]
     check(part(dry, 4.4, 4.99) == part(x, 4.4, 4.99), 'home is not the dry mix')
     check(part(dry, 5.5, 8) != part(x, 5.5, 8), 'the bed does not come back')
 
@@ -2128,6 +2126,32 @@ def V14_lfo_steps(t):
         check(len(set(h.tobytes() for h in hits)) == 1, 'wave %d: the kicks differ' % wave)
 
 @case
+def V14_lfo_line(t):
+    # v0.14: an LFO of 8 or 16 bars goes with the sequencer's: whenever it was set and whenever START comes, a
+    # falling saw stands at the same place of the phrase and is up again for the hit on the line; one that a
+    # voice restarts does not
+    def kicks(at, sync, *more):
+        script = ('0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 5, 9, 13))
+                  + ''.join('600ms param %s\n' % p for p in ('sync_lfo1=%d' % sync, 'wave_lfo1=3', 'amount_lfo1=127',
+                            'target_lfo1=32', 'vol1=100') + more) + '%dms press start\n' % at)
+        log = t.path('l.log')
+        ch, x = samples(t.render(t.seed(), ['--no-start', '--bpm', '240', '--seconds', '18.5', '--stereo', 'out1', '--trig-log', log,
+                                            '--events', t.script(script)])[1])
+        x = x[::ch]
+        return [max(map(abs, x[int(a):int(a) + 3000])) for a in trig_frames(log, 0) if a + 3000 < len(x)]
+    for sync, turn in ((12, 32), (13, 64)):
+        a, b = kicks(1000, sync), kicks(1730, sync)
+        n = min(len(a), len(b))
+        print('%d kicks a turn: %s' % (turn, ' '.join('%d' % v for v in a[:turn + 2:4])))
+        check(n >= 64 and max(a) > 3000, 'nothing to compare')
+        check(all(abs(p - q) <= 0.03 * max(a) for p, q in zip(a[:n], b[:n])), 'START at another time: another place\n%r\n%r' % (a, b))
+        check(all(q <= p for p, q in zip(a[:turn - 1], a[1:turn])) and a[turn - 1] < 0.1 * a[0], 'no saw over the turn: %r' % a)
+        if n > turn:
+            check(a[turn] > 0.9 * a[0], 'the hit on the line is not up yet: %r' % a[turn - 2:turn + 2])	# the volume slews
+    a = kicks(1000, 12, 'retrigger_lfo1=1')
+    check(min(a) > 0.95 * max(a), 'restarted by each kick it still falls: %r' % a)
+
+@case
 def V14_lists(t):
     # v0.14: the PLAY knobs in the lists of targets: after the voice's own, in capitals and without the
     # voice's digit; an LFO that goes over to another voice keeps one; a kit keeps it; two more rates for sync
@@ -2193,7 +2217,7 @@ def V13_first(t):
                     + '3200ms encoder +1\n3300ms mark next\n3400ms encoder +3\n4000ms mark fifth\n4100ms encoder -1\n4300ms mark back\n', 5)
     first = 'clv len dst swg>'
     for name, top in (('half', 'slt            <'), ('voice', first), ('half2', 'slt            <'), ('shift', first), ('two', 'hmt hmv dly rot*'), ('three', 'tpl amt tmp    *'),
-                      ('four', 'vtp vdp sav    *'), ('play2', 'snd knd mov drt*'), ('fromplay', first), ('next', first), ('fifth', 'hmt hmv dly rot*'),
+                      ('four', 'vtp vdp sav    *'), ('play2', 'mov gat snd drt<'), ('fromplay', first), ('next', first), ('fifth', 'hmt hmv dly rot*'),
                       ('back', first)):
         print('%-8s |%s|' % (name, s[name][0][0]))
         check(s[name][0][0].lower() == top, '%s: %r' % (name, s[name][0][0]))

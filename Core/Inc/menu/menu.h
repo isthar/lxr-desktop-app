@@ -714,8 +714,8 @@ void menu_repaint();
 //-----------------------------------------------------------------
 /** LICHOMAT v0.13: words on the PLAY screen, all from the main loop. menu_say(): text (16 characters
  * at most) over the names for ms, the values stay in view under it; a knob, the encoder or a button
- * gives the names back. menu_help(1), SHIFT is down: if nothing else is touched for 0.4 s its keys take
- * both rows, until menu_help(0). menu_quiet(): a hand is on something, both go. Elsewhere none shows */
+ * gives the names back. menu_help(1), SHIFT is down: if nothing else is touched for 0.4 s its keys stand in
+ * the values' row, until menu_help(0). menu_quiet(): a hand is on something, both go. Elsewhere none shows */
 void menu_say(const char *text, uint16_t ms);
 void menu_help(uint8_t on);
 void menu_quiet(void);
@@ -746,8 +746,7 @@ void menu_switchPage(uint8_t pageNr);
 void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle);
 //-----------------------------------------------------------------
 void menu_firstScreen(void);	//LICHOMAT v0.11
-/** LICHOMAT v0.14: which four pots the PLAY page shows, and to others: PLAY_SCREENS of them, 0 the first */
-#define PLAY_SCREENS 3
+/** LICHOMAT v0.14: which four pots the PLAY page shows, and to others: 0, 1 or the tempo's, 2 */
 uint8_t menu_playScreen(void);
 void menu_showPlayScreen(uint8_t n);
 void menu_resetActiveParameter();
