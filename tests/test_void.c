@@ -15,9 +15,10 @@
  * top than the mix; VO14 the sounds alone: the groove is not in the room, their level is the knob's, as loud in each
  * colour; VO15 they stay when the groove goes and go when the sequencer stops; VO16 no knob clicks; VO17 nothing makes
  * it run away; VO18 it does not push the speaker to one side; VO19 they are tuned to the kick; VO20 without a
- * kick the bed opens over four bars, and goes back over four; VO21 the reverb, the smear and the strings share four
+ * kick the bed opens over four bars, and gives half of it back at once and the rest over two; VO21 the reverb, the smear and the strings share four
  * rings, and none reads what another wrote; VO22 what is muted stays in the room, and a stop lets it go; VO23 the
- * gate: its loops, no louder and no softer on the whole, no edge that clicks, and the sounds are cut in the room.
+ * gate: its loops, no louder and no softer on the whole, no edge that clicks, and the sounds are cut in the room;
+ * VO24 the room of the old kit stays three bars under a new one.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -708,7 +709,8 @@ TEST(VO12_the_movement)
 		}
 	}
 	bed_set(BED_MOVE, 0);
-	/* six bars without a kick: it opens over four, and when the kick is back it is over in four more */
+	/* six bars without a kick: it opens over four; the kick is back and presses half of that down at once, and two bars
+	 * later it is as before */
 	double shut = 0, two = 0, open = 0;
 	for (int i = 0; i < 8 * 48; i++) {
 		const double bar = i / 8., without = (bar > 20 && bar < 26) ? bar - 20 : 0;
@@ -722,7 +724,9 @@ TEST(VO12_the_movement)
 			open = t;
 			ASSERT_TRUE(w->open == 1);
 		}
-		ASSERT_TRUE(bar < 31 || fabs(t - shut) < 0.1);
+		if (bar == 26)
+			ASSERT_TRUE(w->open <= 0.5 && t < shut + 0.6 * (open - shut));
+		ASSERT_TRUE(bar < 28.2 || fabs(t - shut) < 0.1);
 	}
 	printf("without a kick the top is up by %.1f dB after two bars and %.1f after five\n", two - shut, open - shut);
 	ASSERT_TRUE(two - shut > 0.5 && two - shut < 3 && open - shut > 3 && open - shut < 5);
