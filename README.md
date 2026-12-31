@@ -1,20 +1,21 @@
 # LICHOMAT: custom firmware for the Erica Synths LXR-02
 
-**Free, unofficial firmware that makes the Erica Synths LXR-02 something to play: one knob, one effect, on
-the whole mix.** A tape echo, a huge dark space that every kick pushes down, dirt and a DJ filter. One screen
-on, the same knobs put ghosts, rolls, threes and holes into every bar. Gone too far? Hold SHIFT + step 6 and
-the kick drops out; let go, and the whole pattern lands on the one with the effects off.
+**Free, unofficial firmware that puts a living background under the groove of the Erica Synths LXR-02, on four
+knobs.** One says how much of it there is, one what colour it has, from a cellar to all air; beside them a DJ filter
+and a tape echo. Under the same knobs: how it moves over 16 bars, how the beat cuts it, soft sounds far behind, and
+dirt. Your pattern plays exactly as you wrote it. Mute the kick and the room opens. Gone too far? One button takes it all
+home, pressed again it brings it all back.
 
-![LICHOMAT Emu on the PLAY screen: the knobs voi, dub, drt and djf come up one after another and go back while the pattern runs](docs/lichomat/img/emu-play.gif)
+![LICHOMAT Emu on the PLAY screen: djf, dub, voi and col while the pattern runs](docs/lichomat/img/emu-play.png)
 
 LICHOMAT turns the drum machine into a groovebox for minimal groove techno. It is built on the source Erica
 Synths published under the GPL, and not made, approved or supported by them. The same firmware also runs on
 a Mac, as an app and as a VST3/AU plugin.
 
-> **Status: in development, played on one LXR-02.** Version 0.12 passes its tests in the emulator, and
-> on 31 December 2026 it was installed and played on one real LXR-02: it starts, the echo, the dark
-> space, the dirt and the four scatter knobs work, and the CPU page read 70 %, 92 % at its peak, with
-> four effects at full. The full checks on the device are still open
+> **Status: in development, played on one LXR-02.** Versions 0.12 and 0.13 were installed and played on one
+> real LXR-02 on 31 December 2026; with 0.12 the CPU page read 70 %, 92 % at its peak, with four effects at
+> full. Version 0.14, this source, passes its tests in the emulator and has not run on a device yet. The full
+> checks on the device are still open
 > ([hardware checklist](docs/lichomat/hardware-checklist.md)). Installing it is safe to undo: the
 > LXR's SD-card updater never changes, so the official firmware goes back on the same way.
 
@@ -31,9 +32,10 @@ then [Praca z LICHOMAT](docs/lichomat/praca-z-lichomat.md), a groove in five min
   rotation, and a rhythm page: 20 ready rhythms, hits spread evenly, swing.
 - **Atmosphere** (0.4): a reverb with freeze and ducking by one voice, a delay synced to the tempo
   and a DJ filter.
-- **Playing live** (0.3, 0.12): a DJ filter, a dub echo, a dark space behind the mix, dirt, a frequency
-  shifter and scatter in four parts, one knob each; a throw into the echo, a landing on the one, all
-  effects off at once and undo on the step buttons; fill mode, mute scenes, rolls down to 1/32, slides on Drum 1–3.
+- **Playing live** (0.3, 0.14): a background under the groove with its amount, colour, movement, gate and sounds on
+  a knob each; a DJ filter, a dub echo and dirt; two buttons that take it all home and back, at once or as a glide to
+  the next four bars. LFOs, velocity and steps reach the same knobs. Fill mode, mute scenes, rolls down to 1/32, slides
+  on Drum 1–3.
 - **Timing** (0.1, 0.5): an exact tempo, a shuffle that moves whole steps, no dropped notes as a MIDI
   clock slave, one Note On per hit, every voice starting at its own sample.
 - **Kits**: twelve kits in slots 52–63, most of them for groove techno, with demos
@@ -69,12 +71,12 @@ the encoder while switching the LXR on, until "LXR Updater" appears; after "Upda
 LICHOMAT, and the start-up screen shows `LICHOMAT` and `v0.12 unofficial`. The official update file,
 `LXR_V2_V1.7.img`, goes back on the same way.
 
-For a first try, start a pattern, press the second mode button until the display shows `djf dub voi drt`, and
-turn knob 3 (`voi`, the dark space): quiet up to about 40, most of it from 64 to 100.
+For a first try, start a pattern, press the second mode button until the display shows `djf dub voi` on its left, and
+turn knob 3 (`voi`, the dark space) to the middle.
 
 To build the file yourself on a Mac, run `tools/setup-toolchain.sh` once, then `tools/check.sh`. This source
-is version 0.13, which has not run on a device yet: `voi` in four kinds, the kick out by hand, and a display that
-says what the buttons do.
+is version 0.14, which has not run on a device yet: the background on the knobs, and kits that sound as on
+firmware 1.7 again.
 Everything about building, installing, going back and troubleshooting:
 [building and installing](docs/building.md).
 

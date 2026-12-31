@@ -389,21 +389,19 @@ enum ParamEnums
 	PAR_GEN_UND,
 	PAR_GEN_SRC,
 	PAR_GEN_SHF,
-	// LICHOMAT v0.9: the performance page's first screen, menu only, not saved (plan v0.9 S2)
+	// LICHOMAT v0.9: the PLAY page, not saved (plan v0.9 S2); v0.14: voi, col, snd and dub have numbers of their
+	// own as targets, playTarget.h
 	PAR_FX_DUB,		// 324
-	PAR_SCT_GHOST,
-	PAR_SCT_ROLL,
-	PAR_FX_WARP,		// LICHOMAT v0.10
-	PAR_FX_VOID,
+	PAR_FX_VOID,		// LICHOMAT v0.10
 	PAR_FX_DIRT,
-	PAR_SCT_TRI,		// LICHOMAT v0.11
-	PAR_SCT_GAP,
+	PAR_BED_COLOUR,		// LICHOMAT v0.14
+	PAR_BED_MOVE,
+	PAR_BED_SOUND,
+	PAR_BED_GATE,
 	// LICHOMAT v0.11: the rhythm page, menu only; its len, dst and rot are PAR_EUKLID_LENGTH..ROTATION
 	PAR_RHY_CLAVE,
 	PAR_RHY_SWING,
-	// LICHOMAT v0.13: what the void is made of (perfFx_void_t), menu only, not saved, as its knob
-	PAR_VOID_KIND,		// 334
-	NUM_PARAMS	// 335
+	NUM_PARAMS	// 333
 */
 };
 #endif

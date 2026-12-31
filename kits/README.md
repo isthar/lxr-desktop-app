@@ -561,8 +561,8 @@ groove. W `ECHO` ryk jest ok. 2 dB niżej niż w przepisie, bo przechodzi przez 
 
 **Zamrożenie ręcznie.** B1, B5 i B7 zamrażają ogon pogłosu (`frz`) zdarzeniem renderu. Kit go nie
 zapisuje (zapisany kit ma zawsze `frz` wyłączone), krok nie może go zablokować (p-lock), a LFO
-i velocity nie mają go za cel. Na LXR zamrożenie włącza się ręcznie: SHIFT + krok 3 w trybie
-performance albo `frz` na podstronie pogłosu (strona FX, SHIFT + krok 15). `ECHO` i `RYK`: na pierwszym
+i velocity nie mają go za cel. Na LXR zamrożenie włącza się ręcznie:
+`frz` na podstronie pogłosu (strona FX, SHIFT + krok 15). `ECHO` i `RYK`: na pierwszym
 takcie po ryku, wyłączyć dwa takty później (w demach takty 2–3 i 10–11). `TLO`: na ostatniej
 ćwierćnucie taktu jąkania, wyłączyć w połowie następnego taktu. Zamrożony pogłos trzyma też rumble:
 przez te trzy ćwierćnuty nie bierze nowych stóp (zamrożony pogłos nie przyjmuje sygnału).

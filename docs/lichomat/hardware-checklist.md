@@ -1,4 +1,4 @@
-# LICHOMAT 0.1–0.13: hardware checklist (H1–H13, U1–U45, U50–U61, X4, optional X1–X3)
+# LICHOMAT 0.1–0.14: hardware checklist (H1–H13, U1–U45, U50–U67, X4, optional X1–X3)
 
 These are the checks of spec §13.2, written out as procedures for the LXR-02. Only the owner can run
 them, on the real device; nothing here is ever marked as passed by an agent. Record every result in
@@ -141,8 +141,13 @@ of their own version; where 0.12 moved something, "Where things are on the LXR" 
 
 **LICHOMAT 0.13.** 0.12 with four kinds of `voi`, the kick out by hand, words on the display and a lower CPU peak.
 Install `LXR_V2_LICHOMAT_0.13.img`; H1 then shows `v0.13 unofficial`. **0.13 changes no file format** and does not
-save the kind. Run U57–U61 on it, first of all U57; it has not been on a device yet. The open steps of U51–U56 can be
-run on it too, except U54 step 5: SHIFT + steps 1 and 2 have a job on PLAY now.
+save the kind. On 31 December 2026 the owner played it on one LXR-02; it was a trial and is not released. What the owner
+said is in the run sheet, and 0.14 is the answer: the kinds, the kick by hand and the scatter are gone.
+
+**LICHOMAT 0.14.** PLAY is two screens for the bed under the groove, `djf dub voi col` and `mov gat snd drt`; BAR < and
+BAR > take them home and back; the display's wrong letters are fixed, and the ping-pong delay and the LFOs of kits made on
+1.7 sound as there again. Install `LXR_V2_LICHOMAT_0.14.img`; H1 then shows `v0.14 unofficial`. **0.14 changes no file
+format.** Run U62–U67 on it, on a project of your own. It takes the place of U50–U61, except U55 (the rhythm page) and U56.
 
 **What you need**
 
@@ -302,8 +307,14 @@ misbehaves badly, go back to 1.7 with H13 and report what happened.
   ghosts, `rol` roll in, `tri` 3 over 4, `gap` gaps; 0 is off for all but `djf` and `wrp`. SHIFT + a step
   button: 3 freeze, 4 held the throw into the echo, 5 home at once, 6 held the landing, 7 the morph home, 8
   the undo. "Home" is off for `djf dub voi drt`, `gst rol tri gap` and `wrp`; `bpm rrt mrp srt` stay as they
-  are. SHIFT + steps 1 and 2 (the rotation) do nothing there. **From 0.13** SHIFT + step 1 is the next kind of
+  are. SHIFT + steps 1 and 2 (the rotation) do nothing there. **In 0.13 only** SHIFT + step 1 is the next kind of
   `voi` (also `vkd`, after `srt`: `rom scr met roa`), SHIFT + step 2 held the kick out, SHIFT alone the help.
+- PLAY (from 0.14): screen 1 `djf dub voi col`, screen 2 `mov gat snd drt` (the second mode button's LED blinks), the
+  second mode button goes between them. `voi` how much bed, `col` its colour (64 the middle), `mov` its movement over 16
+  bars, `gat` how the beat cuts it, `snd` soft sounds in it. BAR < all eight home at once, once more: back; BAR > the same as a
+  glide to a line of four bars. SHIFT + step 8 the undo of the pattern, SHIFT + step 13 the reload. One step of the
+  encoder to the left of `djf`: `srt mrp rrt bpm`. No scatter, no `wrp`, no throw, landing or freeze on the steps; the freeze
+  is `frz` on the reverb's sub-page. A held roll has 1.7's even level again.
 - PLAY (0.9 only): `djf` the DJ filter; `ech` 0–127, the send into the delay (only when the FX slot's `typ` is
   `del`, and only for voices with MIX `out` `FX`; 127 is 1.7's sound, echoes already in the delay keep
   repeating); `sct` the scatter type, `rep rev hlf dbl gat rnd` (the kick left alone) then `Rep Rev Hlf
@@ -322,7 +333,7 @@ misbehaves badly, go back to 1.7 with H13 and report what happened.
   (voices 1–3) have `slt`, the slide time (0–127, × 4 ms), on the second screen of their oscillator
   page (select button 1). `slt` belongs to the kit.
 - The FX page (0.4): SHIFT + step 15 opens it on the sub-page of the FX type, as in 1.7 (knob 1
-  `typ`; with `del`, the delay, knob 4 is the delay type, `Del` or `Pp`, and the second screen is
+  `typ`; with `del`, the delay, knob 4 is the delay type, `Del` or `Pp`, from 0.14 also `LR`, and the second screen is
   `tim rng ton fbk`). Each further SHIFT + step 15 moves on: the reverb sub-page, `lvl siz dec ton`
   and on its second screen `pre mod frz syn`; then `dck ddp djf djr`; then back to the FX type's
   sub-page. A select button leaves the FX page for voice mode.
@@ -2180,6 +2191,62 @@ alone. Save the pattern first.
 
 **Record:** pass or fail of 1–3; what was odd and after which load.
 
+## U62–U67: the bed on the knobs (0.14)
+
+Run these on `LXR_V2_LICHOMAT_0.14.img` with **a project of your own** and the kits you know best; the LXR alone. Save the
+pattern first.
+
+## U62: the display and the CPU
+
+1. The start-up screen shows `v0.14 unofficial`; your project plays as before.
+2. Playing, press the second mode button 30 times, slowly and fast, and hold SHIFT in between: the names are always whole
+   (`DJF dub voi col`, `MOV gat snd drt`), never `jf` or `*.F`.
+3. All eight knobs to 127 (`djf` to 100) on the heaviest kit. SHIFT + step 12 until `CPU ..% pk ..%`; read it for 30 s.
+
+**Record:** pass or fail of 1–2, and what a wrong display looked like; `CPU`, `pk`, the kit and the BPM.
+
+## U63: `voi` and `col`
+
+1. `voi` from 0 to 127 over a few bars: it is there from the first steps on and grows evenly, and the kick stays in front.
+2. `voi` 64, `col` from end to end: dark and low, the middle, all air. No click, no whistle.
+3. The same on three kits: is 64 the right amount on each?
+
+**Record:** pass or fail of 1–2; where `voi` stands when it is right for you, per kit.
+
+## U64: home and back
+
+1. A few knobs up for two bars, then BAR <: dry at once. BAR < again: all is back.
+2. BAR >: the bars count down in the display's right corner, and on the line of four bars the knobs are home. BAR > again: they
+   come back in the same way. Pressed twice: on the next bar line.
+3. Turn one knob while the others go home: it stays where you put it.
+
+**Record:** pass or fail of 1–3; whether the keys lie well in the hand.
+
+## U65: the break and the change of kit
+
+1. `voi` 64. Mute voice 1 on a bar line: the bed opens over four bars. Unmute it: the kick is in front at once.
+2. Mute everything but the hats: what was muted hangs on in the bed.
+3. Change the kit while it plays: the old room stays for three bars and goes; no gap, no click.
+
+**Record:** pass or fail of 1–3; whether the opening is too much or too little.
+
+## U66: `mov`, `gat`, `snd`, `drt`
+
+1. `voi` 64, `mov` 64, 32 bars: the bed gets brighter towards the end of 16 bars and lets go after it.
+2. `gat` from 0 to 64: it bends under each beat; to 127: only the off-beat is left. The groove itself does not change.
+3. `snd` 40, then 80, 32 bars each: soft sounds behind the groove that come back at the same places.
+
+**Record:** for each knob keep, change or drop, and what is wrong with it.
+
+## U67: the hats, the kits and the modulation
+
+1. All knobs home (BAR <) and your brightest kit: do the hats hiss? Then `dub` 64, `col` 64, and `col` 127.
+2. A kit with a ping-pong delay that you know from 1.7: it sounds as you remember it.
+3. LFO of any voice: `dst` `COL` (at the end of the list), `snc` `16B`, `amt` 40, `voi` 64: the bed opens and closes with the
+   phrase. `voi` 0: silence.
+
+**Record:** pass or fail of 1–3; the kit that hisses with all knobs home.
+
 ## X4: USB MIDI out
 
 Not in the spec's list: 1.7 defects of the USB MIDI out that LICHOMAT fixes (tracker E2.8).
@@ -2294,7 +2361,8 @@ Update files under test (filled in when the files were built):
 | `LXR_V2_LICHOMAT_0.7.img` | filled in when CI builds the release commit | `v0.7`, the release commit, built by CI, once 0.6's release is merged in | the artifact of that CI run (filled in then) |
 | `LXR_V2_LICHOMAT_0.8.img` | filled in when CI builds the release commit | `v0.8`, the release commit, built by CI, once 0.7's release is merged in | the artifact of that CI run (filled in then) |
 | `LXR_V2_LICHOMAT_0.12.img` | `94fda7e164387b5de464fbb4c65f8f56b5e41516d864f437b390a40759479187` | `8c329ba`, the code of the tag `v0.12`, built on a Mac; this is the file the owner installed on 31 December 2026 | the GitHub release `v0.12`; the checksum is in its notes |
-| `LXR_V2_LICHOMAT_0.13.img` | filled in when the release file is built | the release commit of 0.13 | the GitHub release `v0.13` (filled in then) |
+| `LXR_V2_LICHOMAT_0.13.img` | a trial, not released | ebe7f26 | the owner's trial folder |
+| `LXR_V2_LICHOMAT_0.14.img` | filled in when the release file is built | the release commit of 0.14 | the GitHub release `v0.14` (filled in then) |
 
 The LICHOMAT file is the one CI builds, the file the release attaches (spec §14). Download it with
 `gh run download 40435442579 --repo isthar/lxr-desktop-app -n lichomat-firmware-3527cbc935eac5d629f08c1970336a45e4a5606f`
@@ -2382,11 +2450,17 @@ Results (PASS, FAIL or SKIPPED, with the date and the values asked for under **R
 | U54 | | | |
 | U55 | | | |
 | U56 | | | |
-| U57 | | | |
-| U58 | | | |
-| U59 | | | |
-| U60 | | | |
+| U57 | | 2026-12-31 | the owner's report on 0.13: it plays; no reading of the CPU page. Replaced by U62 |
+| U58 | | 2026-12-31 | the owner's report on 0.13: `voi` liked, a little too loud, wants amount and colour on two knobs; the other kinds dropped. Replaced by U63 |
+| U59 | |  | dropped with 0.14 |
+| U60 | | 2026-12-31 | the owner's report on 0.13: the display shows `jf` or `*.F` for `DJF` at times, the second press repairs it (fixed in 0.14). Replaced by U62 |
 | U61 | | | |
+| U62 | | | |
+| U63 | | | |
+| U64 | | | |
+| U65 | | | |
+| U66 | | | |
+| U67 | | | |
 | X1 | | | |
 | X2 | | | |
 | X3 | | | |

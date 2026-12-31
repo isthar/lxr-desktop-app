@@ -131,7 +131,7 @@ When the build has finished it shows where the update file is and how to install
 ```
 ======================================================================
   Firmware update file:
-    .../lxr-desktop-app/build/release/LXR_V2_LICHOMAT_0.13.img
+    .../lxr-desktop-app/build/release/LXR_V2_LICHOMAT_0.14.img
   ...
 ```
 

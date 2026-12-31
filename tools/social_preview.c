@@ -65,7 +65,7 @@ int main(int argc, char **argv)
 	CTFontRef mid = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 27, NULL);
 	CTFontRef small = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 21, NULL);
 	text(c, "Custom firmware for the Erica Synths LXR-02", big, 0.93, 0.94, 0.96, 0, 128, 1, W);
-	text(c, "One knob, one effect: dub echo \xC2\xB7 dark space \xC2\xB7 dirt \xC2\xB7 scatter", mid, 0.70, 0.74, 0.80, 0, 82, 1, W);
+	text(c, "A living background under the groove, on the knobs", mid, 0.70, 0.74, 0.80, 0, 82, 1, W);
 	text(c, "Unofficial \xC2\xB7 GPL-3.0 \xC2\xB7 played on a real LXR-02", small, 1.0, 0.69, 0.0, 0, 42, 1, W);
 	CGImageRef out = CGBitmapContextCreateImage(c);
 	CFURLRef u = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8 *)argv[2], strlen(argv[2]), false);

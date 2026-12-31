@@ -101,7 +101,7 @@ Two options in the Audio window, both off until you turn them on:
 
 <table>
 <tr>
-<td width="33%"><img src="../docs/lichomat/img/emu-splash.png" alt="LICHOMAT Emu: the start-up screen, LICHOMAT v0.13 unofficial"></td>
+<td width="33%"><img src="../docs/lichomat/img/emu-splash.png" alt="LICHOMAT Emu: the start-up screen, LICHOMAT v0.14 unofficial"></td>
 <td width="33%"><img src="../docs/lichomat/img/emu-groove.png" alt="LICHOMAT Emu: the hihat track's groove template, swg at 100"></td>
 <td width="33%"><img src="../docs/lichomat/img/emu-reverb.png" alt="LICHOMAT Emu: the reverb's page, level, size, decay and tone"></td>
 </tr>

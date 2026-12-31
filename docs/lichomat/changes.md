@@ -9,7 +9,7 @@ the repository.
 
 # LICHOMAT, version by version
 
-What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.13 first, then what 0.1–0.3 brought, then
+What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.14 first, then what 0.1–0.3 brought, then
 the [fixed bugs of 1.7](#fixed-bugs-of-firmware-17) and [what older firmware does with the
 files](#files-in-older-firmware). How to play it, with every page and setting, is in the manual in Polish
 ([instrukcja.md](instrukcja.md)).
@@ -243,8 +243,8 @@ room for about two seconds. A lack of CPU is heard as a missing effect, not as a
 
 Voices, reverb and effects cost far less. In a cycle simulator a heavy kit with all effects took about
 97 % of an audio block in the 0.11 trial and takes about 54 % in 0.12. On an LXR-02 the CPU page read
-`CPU` 70 and `pk` 92 with `voi`, `dub`, `wrp` and `drt` at full. The kits sound the same: the voices compute
-what they did before to the last bit, and the reverb differs in the last bit of a few samples.
+`CPU` 70 and `pk` 92 with `voi`, `dub`, `wrp` and `drt` at full. The kits sound as in 0.11: the voices compute
+what they did there to the last bit, and the reverb differs in the last bit of a few samples.
 
 Also fixed: a late audio block is no longer lost (one half of the buffer played on over and over, a loud
 buzz), the kit's compressor limits instead of wrapping round when its make-up gain is high, and a sample
@@ -280,7 +280,60 @@ It has not run on an LXR-02 yet.
   0.12, bit for bit.
 - An edit or a mute within 3.6 ms after a 16th now reaches the early hits (swing, humanize) of the next 16th too.
 
-0.13 changes no file format and has no new MIDI or NRPN.
+0.13 changes no file format and has no new MIDI or NRPN. It was a trial, played on one LXR-02 and not released.
+
+Version 0.14 makes the PLAY page an instrument for what lies under the groove. The effects are on knobs, nothing of them
+is behind SHIFT, and the pattern plays exactly as it is written. It has not run on an LXR-02 yet.
+
+- **Two screens, eight knobs.** `djf dub voi col`, and under the same four knobs `mov gat snd drt`. The second mode button
+  opens the first and then goes between the two; its LED blinks on the second.
+  - `voi`: how much bed. 0.13's `room`, 3 to 4 dB softer, there from the first steps of the knob on and with a longer tail,
+    narrow at the bottom and wide over it. The mix itself stays as it is.
+  - `col`: its colour, 64 in the middle: from a cellar whose floor rumbles alone, over the dark room, to one that is all
+    air. It also says which sounds live in it, and how bright the echo of `dub` is.
+  - `mov`: a tide of 16 bars. The top comes up to the last bars of the phrase and lets go within three from its first bar
+    on, each time to another height, left and right apart from each other.
+  - `gat`: how the beat cuts the bed, never the groove. Up to the middle a pump on the beat, which goes on without the
+    kick; from there to the end only the off-beat is left, and the sounds go in loops of three sixteenths. It is no volume
+    knob.
+  - `snd`: four strings tuned to the kit's kick, far under the groove: a low tone, a wash into the line of eight bars, far
+    tones, steel. Each kit has a score of its own; a sound comes back every 16 bars at its place and its pitch, and every
+    16 bars one of the four gets a new part.
+- **Home and back.** BAR < on PLAY takes all eight knobs home at once and cuts the tails; pressed again, with nothing up, it
+  brings back the setting that last stood for a bar. BAR > does the same as a glide to the next four-bar line, at least two
+  bars away; the display counts the bars, a second press lands on the next bar line, and a knob you turn meanwhile stays
+  with you. After power-up there is a quiet bed to come back to. The LED of BAR < is lit while something is up, that of
+  BAR > blinks on the way.
+- **Without a kick** (muted, its fader down, or none in the pattern) the bed opens over four bars. When it
+  is back the bed gives way at once and is as before two bars later. What you mute stays in it. Over a change of kit the room of the old one stays for three bars under the
+  new groove and goes in two.
+- **The knobs as targets.** `VOI COL SND DUB DJF` come at the end of the target lists of the LFOs, of the velocity and of a
+  step; REC takes `voi col snd dub` from the knobs, NRPN 119 to 122 turn them. A knob at 0 stays silent whatever turns it.
+  A step's value on one of them goes back to the knob when its track is muted or the sequencer stops. NRPN 119 was the rate
+  of the rolls until now.
+- **LFOs of 8 and 16 bars**, `8B` and `16B` in `snc`. They go with the sequencer's phrase, unless a voice restarts them.
+- **The tempo** is one step of the encoder to the left of `djf`, in the row `srt mrp rrt bpm`: push it and turn, one BPM a step.
+  The encoder goes round all twelve knobs.
+- **Behind SHIFT** on PLAY there are only step 8, the pattern's undo, which leaves the knobs alone now, and step 13, the
+  reload of pattern and kit. The display says so while SHIFT is held.
+- **Knobs that keep their word.** A knob counts as far as it was turned: 1.7 lost up to a third of a quick turn. The middle
+  of `djf` holds for four steps, so that it is easy to find.
+- **`dub` and the hats.** What goes into the echo passes two low-passes that follow `col`: at 64 the hats no longer fill the
+  gaps between the hits with hiss, at the bright end it is what it was.
+- **Gone:** `gst rol tri gap`, `wrp`, the kinds of the void, the throw, the kick by hand, the landing, and freeze, home and
+  morph on SHIFT + a step. Freeze is still `frz` on the reverb's page. Held rolls have the factory's even velocity again.
+- **A held step with a knob** reads and writes the step of the voice you see, and gives back what the knobs had: 1.7 took
+  the kick's step, the wrong parameter from number 128 on, and with a third parameter it cleared a place on all 64 steps
+  of the kick or of drum 2.
+- Turning the knobs of PLAY no longer writes the kit to the card.
+- **Kits sound as on 1.7 again.** Two changes of this firmware could be heard in kits made on 1.7. The ping-pong delay
+  crossed the echoes of voices in the middle since 0.6: `Pp` is 1.7's again, and the crossing one is a type of its own, `LR`,
+  after it in the list. An LFO that a voice restarts went on with the audio block and not with the note since 0.5, which
+  made each hit a little different: it goes with the note again. Kits saved with `Pp` on 0.6 to 0.13 sound as on 1.7 now;
+  for the crossing echoes set them to `LR`.
+
+0.14 changes the format of no file. In a kit or a pattern the new targets are numbers that older firmware plays as nothing,
+and `LR`, `8B` and `16B` are values past the end of its lists.
 
 It keeps everything of 0.4–0.12 but 0.9's `ech`, `sct` and `scd`, and of 0.3, which added tools for
 playing live and for acid lines. In the performance mode (the second mode button) holding step 8 turns
@@ -306,13 +359,13 @@ the step sequencer a new timing core and fixed the timing and MIDI problems of 1
   appears, right after the page with the clock in and clock out PPQ.
 
 Kits, patterns, projects, songs and global settings saved with 1.7 load unchanged. The start-up
-screen shows `LICHOMAT` and `v0.13 unofficial`. The main changes of 0.1 are listed in its
+screen shows `LICHOMAT` and `v0.14 unofficial`. The main changes of 0.1 are listed in its
 [release notes](release-notes-v0.1.md), and every change against 1.7 in section 2 of the
 [stage 1 report](reports/stage1-report.md). Each version has its release notes
 (in Polish): [0.2](release-notes-v0.2.md), [0.3](release-notes-v0.3.md), [0.4](release-notes-v0.4.md),
 [0.5](release-notes-v0.5.md), [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md),
 [0.8](release-notes-v0.8.md), [0.9](release-notes-v0.9.md), [0.12](release-notes-v0.12.md) and
-[0.13](release-notes-v0.13.md).
+[0.14](release-notes-v0.14.md).
 
 ## Fixed bugs of firmware 1.7
 
@@ -340,7 +393,8 @@ In 0.6:
 - Long names in edit mode wrote past the LCD's top row; they have at most 8 characters now, such as `Slide tm`,
   `SceneChg`, `DJ filtr`, `Trig tmg` (E4.10).
 - The PWM oscillator read its saw table one past the row; only the highest row changes, from 14,080 Hz (E4.11).
-- The ping-pong delay did not alternate the echoes of centred voices (E7.8).
+- The ping-pong delay did not alternate the echoes of centred voices (E7.8). That is how 1.7 sounds, and since 0.14 `Pp`
+  is so again; the one that alternates is `LR`.
 - After a start from an empty card an LFO's `dst` with `voi` 0 offered only `off` and one target of another voice;
   now it has voice 1's targets (E4.13).
 - A menu parameter set by NRPN beyond its list of names showed garbage, such as the roll from NRPN 119 = 14; now the
@@ -358,15 +412,16 @@ In 0.1 and 0.2:
   garbage and lost messages on USB MIDI out, a reset on the jack that got lost.
 - Loading a kit and Bank Select wrote a byte into the pattern; Bank Select 64–127 could hang the LXR. Saving a project
   again changed the name of kit 0.
-- Ping-pong switched on while playing wrote outside its memory. The filters of the hat, cymbal and snare could fall
-  silent until power-off. Pitch EG slope 127 took the tone away.
+- Ping-pong switched on while playing wrote outside its memory. Pitch EG slope 127 took the tone away.
+- The filters of the hat, cymbal and snare could run away and fall silent until power-off. That was seen in our own build
+  of the source of 1.7; its test for it is there, and the official file may well have kept it.
 - Smaller ones: the song page after a stop at position 255, p-locks and notes written into the next track (SHIFT + a
   select button, NRPN 121), a step without SHIFT in the global menu that changed the lengths of the tracks, morph
   without a card, garbage on the Euclid page.
 
 ## Files in older firmware
 
-What older firmware does with files saved by 0.7. All of it loads them without errors. 0.8, 0.9, 0.12 and 0.13 change no
+What older firmware does with files saved by 0.7. All of it loads them without errors. 0.8, 0.9 and 0.12 to 0.14 change no
 file format, so the table holds for them too.
 
 | File of 0.7 | 1.7 and 0.1 | 0.2–0.5 | 0.6 |

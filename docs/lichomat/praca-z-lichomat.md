@@ -1,7 +1,7 @@
-# LICHOMAT 0.13: praca z firmware w praktyce
+# LICHOMAT 0.14: praca z firmware w praktyce
 
-LICHOMAT 0.13 zamienia LXR-02 w groovebox do minimal groove techno: długie, hipnotyczne groove'y z ghostami,
-cichą perkusją i rzadkimi zdarzeniami w tle. Wszystko robisz na samym LXR. Ten plik prowadzi przez pierwszy groove
+LICHOMAT 0.14 zamienia LXR-02 w groovebox do minimal groove techno: długie, hipnotyczne groove'y z ghostami,
+cichą perkusją i żywym tłem pod gałkami. Wszystko robisz na samym LXR. Ten plik prowadzi przez pierwszy groove
 i granie na żywo. Klawisze na jednym ekranie, instalacja i pełny opis każdej funkcji są w
 [instrukcji](instrukcja.md).
 
@@ -64,8 +64,7 @@ dopóki generator ich nie wydłuży.
     SHIFT + krok 15 dwa razy otwiera pogłos (`lvl siz dec ton`, drugi ekran `pre mod frz syn`); zacznij od
     `lvl` 100, `siz` 110, `dec` 105, `ton` 30, `pre` 10. Rzadkie uderzenia z głosu 5 najlepiej wchodzą
     w pogłos jako tło.
-    - **Freeze:** PERF, potem SHIFT + krok 3: ogon trzyma się bez końca, nowe
-      uderzenia słychać na sucho. Ten sam SHIFT + krok 3 wyłącza.
+    - **Freeze:** `frz` na drugim ekranie pogłosu: ogon trzyma się bez końca, nowe uderzenia słychać na sucho.
     - **Ducking przez stopę:** SHIFT + krok 15 trzeci raz (`dck ddp djf djr`). `dck` `dr1` (stopa), `ddp` 110:
       pogłos pompuje się w rytm stopy, ogon puchnie między uderzeniami i chowa się pod nimi.
 12. **Groove: szablony na hihatach.** Głos 6, strona rytmu, ekran 3 (`tpl amt`): `tpl` `lay`, `amt` 100
@@ -84,36 +83,33 @@ dopóki generator ich nie wydłuży.
     4 i 6, a `vol` należy do kitu. Ustawienia generatora (`typ`, `sed` i reszta) nie zapisują się, zapisują się
     kroki. Po wyłączeniu i włączeniu LXR każde `typ` to `---`, a wzorzec gra tak samo.
 
-## Na imprezę: granie na żywo (0.13)
+## Na imprezę: granie na żywo (0.14)
 
 W domu:
 
-1. Zapisz każdy wzorzec, którego użyjesz. SHIFT + krok 8 cofa do zapisu, więc to Twój punkt powrotu.
-2. Efekty z ekranu PLAY nie potrzebują przygotowania: biorą cały miks, bez `out` `FX` i bez slotu efektu.
-3. Sprawdź najcięższy kit: `voi`, `dub`, `wrp` i `drt` na maksimum, potem SHIFT + krok 12, aż pojawi się
-   `CPU ..% pk ..%`. Gdy efekt sam znika na ok. 2 sekundy, to bezpiecznik: na tym kicie zabrakło mocy.
+1. Zapisz każdy wzorzec, którego użyjesz. SHIFT + krok 8 na PLAY cofa do tego zapisu.
+2. Gałki z PLAY nie potrzebują przygotowania: biorą cały miks, bez `out` `FX` i bez slotu efektu.
+3. Sprawdź najcięższy kit: wszystkie osiem gałek w górę, potem SHIFT + krok 12, aż pojawi się `CPU ..% pk ..%`. Gdy efekt
+   sam znika na ok. 2 sekundy, to bezpiecznik: na tym kicie zabrakło mocy.
 
-Na scenie: PERF (drugi przycisk trybu) otwiera ekrany PLAY, każde następne naciśnięcie to następny ekran. Co robi
-każda gałka: [ściąga](instrukcja.md#ściąga-granie-na-żywo).
+Na scenie: PERF otwiera PLAY, PERF jeszcze raz przechodzi na drugą stronę. Całość na jednym ekranie:
+[ściąga](instrukcja.md#ściąga-granie-na-żywo).
 
-**Cofnij (undo):** PERF, potem SHIFT i **krok 5**: efekty i scatter wyłączone od razu. **Krok 7:** płynnie, na początek
-frazy. **Krok 8:** razem z krokami wzorca. Przećwicz to w domu. Nie pamiętasz kroku? Trzymaj samo SHIFT: LCD go pokaże.
+1. **Tło wjeżdża.** Kręć `voi` do 64. Albo BAR >: gałki same dojadą na początek czterotaktu, do tego, co grało ostatnio.
+2. **Barwa zamiast głośności.** Przez następne minuty kręć już tylko `col`: od piwnicy w lewo do powietrza w prawo. Druga
+   strona, `mov` 40: tło oddycha samo co 16 taktów i masz wolne ręce.
+3. **Dźwięki w tle.** `snd` do ok. 40. Są ciche i dalekie, wracają co 16 taktów w tych samych miejscach.
+4. **Pompowanie.** `gat` do 64: tło ugina się pod stopą. Wyżej zostaje z niego sam offbeat. Rytm gra cały czas swoje.
+5. **Break.** Wycisz stopę głosem 1. Tło samo się otwiera przez cztery takty, a to, co wyciszysz, zostaje w nim jako ogon.
+   Odcisz na jedynce.
+6. **Echo.** `dub` na chwilę do 50–60 i z powrotem. Od ok. 95 trzyma się samo.
+7. **Porządek.** BAR < i jest sucho. Jeszcze raz BAR < i jest to, co było. Tak robi się drop jednym palcem.
+8. **Zmiana kitu.** Tło starego kitu stoi jeszcze trzy takty pod nowym groovem, więc przejście samo się skleja.
 
-- **Echo:** kręć `dub` albo zostaw na 0 i rzucaj: SHIFT + krok 4, trzymaj krok 4 na jednym uderzeniu werbla, puść,
-  echo wybrzmiewa. W echo wchodzi wszystko, co gra w tej chwili, bez dołu.
-- **Przestrzeń:** kręć `voi` od 64 do 100, niżej jest bardzo cicho. Echo i przestrzeń grają dalej, gdy
-  zamkniesz `djf`. SHIFT + krok 1 włącza następny rodzaj: pokój, skrzek, metal, ryk i znów pokój. Z `djf` do końca
-  w prawo zostaje prawie sama przestrzeń, więc przy skrzeku skręć najpierw `voi`.
-- **Stopa pod palcem:** SHIFT + krok 2 i trzymaj krok 2: stopa milknie, cała reszta gra. Puść chwilę przed jedynką,
-  a wraca na jedynce. Puszczona tuż po niej wraca na drugiej ćwierćnucie; LCD mówi, gdzie: `kick on the 1` albo
-  `kick on the 2`. Gałki i efekty zostają tam, gdzie były.
-- **Build-up:** SHIFT + krok 6 i trzymaj krok 6 dwa do czterech taktów: stopa znika, werble się zagęszczają. Puść
-  przed ostatnią ćwierćnutą taktu: na jedynce wraca cały wzorzec, a efekty i scatter są wyłączone. Puszczony
-  później wraca takt dalej.
-- **Przejście:** podnieś kilka gałek, a potem SHIFT + krok 7: gałki wracają same i lądują na początku frazy.
-  Gałka poruszona w trakcie zostaje w ręce.
-- Reszta jak dotąd: rolki (trzymaj krok 1–7, tempo `rrt`), fill (krok 8), sceny (krok 9–16), freeze (SHIFT +
-  krok 3), wyciszanie przyciskami głosów.
+- Reszta jak dotąd: rolki (trzymaj krok 1–7), fill (krok 8), sceny (krok 9–16), wyciszanie przyciskami głosów. Tempo:
+  enkoder o jedno kliknięcie w lewo od `djf`.
+- **Tło, które gra samo:** daj LFO głosu cel `COL` albo `VOI` (na końcu listy `dst`) i `snc` `16B`. Zapisz kit, a będzie
+  tak za każdym razem, gdy podniesiesz `voi`.
 - **Nie zapisuj projektu w trakcie grania:** na końcu zapisu może krótko zabrzęczeć, jak w oryginalnym firmware.
 
 ## Generator w szczegółach
@@ -180,29 +176,25 @@ Dla ciekawych: do grania wystarczy to, co wyżej. Jak go otworzyć i jak cofną�
 | Warunki trigów | `prb` do 100 | `prb` 101–115: `1:2 … 4:4 Fil !Fl 1st !1s Pre !Pr` | 0.2 | strona kroku, `prb` |
 | Rotacja ścieżki | brak | kroki całej ścieżki o jeden wcześniej albo później | 0.2 | SHIFT + krok 1 albo 2, nie na ekranie PLAY |
 | Slide | brak | `sld` na Drum 1–3 jak w 303, czas `slt` | 0.3 | strona kroku `sld`; `slt` OSC, drugi ekran |
-| Rolki | stara lista temp | nowa lista 11 temp, także 1/32 i triole (`rrt`); rolki idą po krokach ścieżki, trzymana rolka narasta przez ćwierćnutę | 0.3 (narastanie 0.12) | ekran PLAY, trzymaj krok 1–7; `rrt` na trzecim ekranie |
+| Rolki | stara lista temp | nowa lista 11 temp, także 1/32 i triole (`rrt`); rolki idą po krokach ścieżki | 0.3 | ekran PLAY, trzymaj krok 1–7; `rrt` enkoderem w lewo od `djf` |
 | Fill | brak | trzymaj krok 8: kroki `Fil` grają, `!Fl` milkną | 0.3 | ekran PLAY, krok 8 |
 | Sceny mute | brak | 8 scen: COPY + krok 9–16 zapisuje, krok 9–16 przywołuje; `scn` `bar` albo `stp` | 0.3 | ekran PLAY; `scn`: SHIFT + krok 12 piąty raz |
-| Ekran PLAY | `bpm rol mrp srt`, na drugim ekranie `shu` | cztery ekrany: efekty, scatter, `bpm rrt wrp mrp`, `srt vkd`; zawsze otwiera się pierwszy | 0.12 (`vkd` 0.13) | PERF, kolejne naciśnięcia |
-| Podpowiedź na PLAY | brak | trzymane SHIFT zapala kroki 1–8 i pokazuje, co robią; każde naciśnięcie potwierdza LCD | 0.13 | ekran PLAY, trzymaj SHIFT |
-| Efekty na cały miks | brak | `dub` echo, `voi` przestrzeń za bitem, `drt` przester z osobnym dołem, `wrp` phaser i przesuwnik częstotliwości | 0.12 | ekran PLAY 1; `wrp` ekran 3 |
-| Rodzaj przestrzeni | brak | `voi` w czterech rodzajach: pokój, skrzek, metal, ryk | 0.13 | ekran PLAY, SHIFT + krok 1; `vkd` na czwartym ekranie |
-| Scatter | brak | `gst rol tri gap`: cztery gałki, działają w każdym takcie, wzorzec zostaje nietknięty | 0.12 | ekran PLAY 2 |
-| Rzut w echo | brak | miks wchodzi w echo `dub`, dopóki trzymasz krok 4 | 0.12 (w 0.9 w delay kitu) | ekran PLAY, SHIFT + krok 4 |
-| Powrót | brak | efekty i scatter do domu od razu albo morfem na początek frazy | 0.12 | ekran PLAY, SHIFT + krok 5 albo 7 |
-| Stopa pod palcem | brak | trzymany krok zabiera samą stopę, puszczenie oddaje ją na jedynce | 0.13 | ekran PLAY, SHIFT + krok 2 |
-| Lądowanie | brak | trzymany krok zabiera stopę i zacieśnia groove, puszczenie wraca na jedynce | 0.12 | ekran PLAY, SHIFT + krok 6 |
-| Cofnij wszystko | brak | kroki wszystkich ścieżek do ostatniego zapisu, efekty i scatter do domu, freeze off | 0.9 | ekran PLAY, SHIFT + krok 8 |
+| Ekran PLAY | `bpm rol mrp srt`, na drugim ekranie `shu` | dwie strony: `djf dub voi col` i `mov gat snd drt`; tempo o kliknięcie enkodera w lewo | 0.14 | PERF, jeszcze raz PERF |
+| Efekty na cały miks | brak | `dub` echo, `drt` przester z osobnym dołem | 0.12 | ekran PLAY |
+| Tło | brak | `voi` ile, `col` jaka barwa, `mov` ruch, `gat` bit w tle, `snd` ciche dźwięki; bez stopy samo się otwiera, przy zmianie kitu zostaje na trzy takty | 0.14 (`voi` 0.12) | ekran PLAY |
+| Modulacja gałek PLAY | brak | `VOI COL SND DUB DJF` jako cele LFO, velocity i kroków; `snc` `8B` i `16B` z frazą | 0.14 | koniec listy `dst` |
+| Powrót | brak | wszystkie gałki PLAY do domu i z powrotem: od razu albo płynnie na początek czterotaktu | 0.14 | ekran PLAY, BAR < i BAR > |
+| Cofnij wzorzec | brak | kroki wszystkich ścieżek do ostatniego zapisu; gałki zostają | 0.9 | ekran PLAY, SHIFT + krok 8 |
 | Bezpiecznik | przeciążenie psuje dźwięk | gdy brakuje CPU, efekty z ekranu PLAY znikają na chwilę po kolei | 0.12 | zawsze |
 | Pogłos | brak | `lvl siz dec ton pre mod`; w połowie częstotliwości próbkowania | 0.4 | SHIFT + krok 15 drugi raz |
-| Freeze | brak | ogon trzyma się bez końca; kontrolka na żywo, nie zapisuje się w kicie | 0.4 | ekran PLAY, SHIFT + krok 3; `frz` |
+| Freeze | brak | ogon trzyma się bez końca; kontrolka na żywo, nie zapisuje się w kicie | 0.4 | `frz` na podstronie pogłosu |
 | Ducking pogłosu (rumble) | brak | `dck ddp`: wybrany głos przycisza pogłos | 0.4 | SHIFT + krok 15 trzeci raz |
-| Delay | czas `tim`/`rng` | `syn`: delay za tempem, też za zewnętrznym zegarem; ping-pong `Pp` także dla głosów z centrum | 0.4 (ping-pong 0.6) | SHIFT + krok 15 drugi raz, `syn` |
+| Delay | czas `tim`/`rng` | `syn`: delay za tempem, też za zewnętrznym zegarem; ping-pong `Pp` jak w 1.7, `LR` także dla głosów z centrum | 0.4 (`LR` 0.14) | SHIFT + krok 15 drugi raz, `syn` |
 | Filtr DJ | brak | `djf djr` na wyjściach stereo 1 i 2, z własnym rezonansem i lekkim przesterem | 0.4 (charakter 0.12) | `djf`: ekran PLAY, gałka 1; `djr`: SHIFT + krok 15 trzeci raz |
 | MIDI out | Note On i Note Off bez przesunięcia, nuty dwa razy | Note On z przesunięciem (`shf`, `mic`, `tpl`, `dly`), velocity z `vtp`, zawsze Note Off | 0.2 (`mic` `tpl` 0.6, `vtp` 0.7) | zawsze |
 | Slave, zegar | tempo bez ułamków, brak SPP, gubiony reset jacka | tempo ułamkowe, Song Position Pointer, poprawki jacków `cki cko` | 0.2 | `bpm`: SHIFT + krok 12; `cki cko`: trzeci raz |
 | Strona CPU | brak | `CPU pk Qmax ovf`: obciążenie i kolejka sekwencera | 0.1 | SHIFT + krok 12 czwarty raz |
-| Pliki i zgodność | – | 0.8–0.13 nie zmieniają żadnego formatu; wszystkie wersje wczytują pliki 0.13. fw 1.7 gra kroki z warunkiem w każdej pętli (jak `prb` 100) | 0.8 | [zgodność z 1.7](instrukcja.md#zgodność-z-17) |
+| Pliki i zgodność | – | 0.8–0.14 nie zmieniają żadnego formatu; wszystkie wersje wczytują pliki 0.14. fw 1.7 gra kroki z warunkiem w każdej pętli (jak `prb` 100) | 0.8 | [zgodność z 1.7](instrukcja.md#zgodność-z-17) |
 
 ## Czego unikać
 
@@ -221,12 +213,10 @@ Dla ciekawych: do grania wystarczy to, co wyżej. Jak go otworzyć i jak cofną�
   tam kroków z warunkiem, bo starszy edytor zamieni warunek na 100.
 - **Freeze nie zapisuje się.** To kontrolka na żywo: kit zawsze zapisuje się z `frz` `off`, a wczytanie kitu
   i morph jej nie zmieniają.
-- **Cofnięcie wraca do ostatniego zapisu.** Niezapisane zmiany kroków przepadają razem z bałaganem. `swg`, `tmp`,
-  szablony i kit zostają, jak były.
+- **Undo (SHIFT + krok 8) wraca do ostatniego zapisu.** Niezapisane zmiany kroków przepadają razem z bałaganem. `swg`, `tmp`,
+  szablony, kit i gałki PLAY zostają, jak były.
 - **Kliknięcie na gotowym rytmie zmienia, do czego wraca `---`.** Od ręcznej zmiany kroku własnym rytmem ścieżki
   jest to, co właśnie gra. Do zapisu wraca SHIFT + krok 8.
-- **Scatter omija ścieżki z własnym tempem** (`tmp` inne niż `x1`), wyciszone i te z opuszczonym faderem.
-- **`ech`, `sct` i `scd` z 0.9 już nie ma.** Zastąpiły je `dub` i cztery gałki scatter. Delay w slocie efektu działa
-  dalej, jak w 0.8.
+- **`gst rol tri gap`, `wrp` i rodzajów `voi` z 0.12 już nie ma.** Wzorzec gra zawsze tak, jak jest zapisany.
 - **Pogłos gra w połowie częstotliwości** (tak jest od 0.4), a shuffle z szablonami `tpl` się sumuje: z szablonami
   trzymaj `shu` na 0.

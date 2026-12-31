@@ -132,8 +132,8 @@ static inline float softClipTwo(float in)	//LICHOMAT v0.12: inline
 // A NaN or Inf in the filter state never clears by itself (the state feeds back), and
 // a high cutoff with a high resonance can make the state diverge. The firmware is
 // built with -ffast-math, under which the compiler may assume that no float is NaN or
-// Inf and remove a test for them: fw 1.7's test x != x was removed on the device, so
-// the voice stayed silent until power-off (E4.9). This test reads the stored bits
+// Inf and remove a test for them: GCC 14 removes fw 1.7's test x != x, and in our build
+// of 1.7 the voice stayed silent until power-off (E4.9). This test reads the stored bits
 // (exponent all ones: NaN or Inf) through a volatile read, which the compiler cannot
 // tie to that assumption (clang removes a test of the bits of the float itself).
 static void removeMaliciousSample(float* state)

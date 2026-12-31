@@ -21,8 +21,8 @@ same parameter every 80 ms instead; on the device the LFO moves smoothly.
   on knob 4 and `tim rng ton fbk` on the second screen). SHIFT + step 15 again opens the reverb's
   sub-page: `lvl siz dec ton` on the first screen, `pre mod frz syn` on the second. Once more opens
   `dck ddp djf djr` (rumble and the DJ filter); once more goes back to the slot.
-- **Performance mode** (the second mode button): SHIFT + step 3 toggles the freeze, and step 3's
-  LED shows it while SHIFT is held. The second screen of its page has `djf` and `djr`.
+- **Freeze:** `frz` on the second screen of the reverb's sub-page. The DJ filter `djf` is also the first knob of the
+  PLAY page (the second mode button).
 
 ## What to keep in mind
 
@@ -57,9 +57,9 @@ A bed of filtered noise that keeps moving, frozen at the end of a phrase.
 - **Routing:** MIX `out` `FX`. FX page: `typ` `off`, `out` `St1`.
 - **Reverb:** `lvl` 100, `siz` 127, `dec` 115, `ton` 40, `pre` 30, `mod` 80. Rumble sub-page:
   `dck` `off`.
-- **Playing it:** after the last hit of a phrase, stop the sequencer and press SHIFT + step 3: the
-  wash holds, losing about 0.3 dB a minute. Hits played while frozen are heard dry. SHIFT + step 3
-  again lets it decay.
+- **Playing it:** after the last hit of a phrase, stop the sequencer and turn `frz` on: the
+  wash holds, losing about 0.3 dB a minute. Hits played while frozen are heard dry. `frz` off
+  lets it decay.
 - **Render:** `v04-8-przepis-noise-wash.wav` (4 bars, stopped, frozen for 6 s, thawed).
 
 ## 2. FM drone
@@ -105,7 +105,7 @@ A short cymbal stab thrown into tempo-synced echoes, the echoes reverberated.
 - **Delay (the slot):** `typ` `del`, knob 4 `typ` `Del`, `fbk` 90, `ton` 64. Reverb sub-page, second
   screen: `syn` `8d` (360 ms at 125 BPM); `tim` and `rng` then do nothing.
 - **Reverb:** `lvl` 110, `siz` 100, `dec` 80, `ton` 50, `pre` 10, `mod` 40.
-- **Ping-pong:** knob 4 `typ` `Pp` spreads the echoes. Its line holds about 370 ms, so `8d` fits
+- **Ping-pong:** knob 4 `typ` `LR` (up to 0.13 `Pp`) spreads the echoes. Its line holds about 370 ms, so `8d` fits
   from 122 BPM; below that the time is halved to a 1/16 dotted. The normal line takes `8d` at any
   tempo from 61 BPM.
 - **Render:** `v04-11-przepis-dub-stab.wav` (on the render's pattern the stab plays on the beat).
