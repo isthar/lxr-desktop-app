@@ -64,6 +64,13 @@ uint8_t screensaver_pseudoRng()
 	return (screensaver_rng >> 2) & 0xFF;
 }
 //------------------------------------------------------------------
+/** LICHOMAT v0.14: in the half second between two signs, nothing is on its way to the display */
+static uint8_t screensaver_pauses(void)
+{
+	return (screensaver_cellState == CELL_NEW_POS) || (screensaver_cellState == CELL_OFF_WAIT)
+		|| (screensaver_cellState == CELL_1_WAIT) || (screensaver_cellState == CELL_2_WAIT);
+}
+//------------------------------------------------------------------
 void screensaver_touch()
 {
 	screensaver_timer = 0;
@@ -72,7 +79,8 @@ void screensaver_touch()
 	if(screensaver_Active)
 	{
 		//while(sendDisplayBuffer() != 0); //wrong! we wan't to clean the screensaver pipeline, noit the normal menu one!
-		while(screensaver_process() != 0) soundengine_process();
+		//LICHOMAT v0.14: the pause is not waited for, the first key came up to half a second late
+		while(!screensaver_pauses() && (screensaver_process() != 0)) soundengine_process();
 		//lcd_turnOn(1,0);
 		screensaver_Active = 0;
 		menu_repaintAll();

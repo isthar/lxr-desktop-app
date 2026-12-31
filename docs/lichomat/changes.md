@@ -380,6 +380,7 @@ In 0.14:
   LXR was switched off, or stop everything: no key answered and the last 3 ms of sound went round as a tone.
 - The text of a card error stayed when a card that could not be read was put in while playing. Under the screensaver
   it could come out as garbage, and with it all that followed.
+- The first key, knob or turn of the encoder after the screensaver took effect up to half a second late.
 
 In 0.12:
 

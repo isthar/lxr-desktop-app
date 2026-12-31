@@ -3,8 +3,8 @@
  *
  * M3 and M4 with the firmware (stage 1b spec 3.3, 4.2, 12.1): the HAL_GetTick()
  * rule in a normal pass and an immediate kit load; the tier hook during the
- * long firmware calls, menu_showSdError()'s HAL_Delay(2000) and a screensaver
- * wake, and during the boot splash; TIM2 parked by every pass, and firing every
+ * long firmware calls, menu_showSdError()'s HAL_Delay(2000), called and inside
+ * a pass, and during the boot splash; TIM2 parked by every pass, and firing every
  * 6,004 cycles inside a HAL_Delay(); v0.5: a kit load inside soundengine_process() leaves
  * TIM2 masked. Each test boots without a card (fast, no files) unless it says otherwise.
  *
@@ -198,12 +198,12 @@ static void nearTimeout(void *arg) { (void)arg; screensaver_timer = 2u * 60u * 1
 /* The longest pass, from a hook that copies the trail: the start of the pass that
  * runs now is the trail's last EMU_TRAIL_PASS entry, which the first hook in it
  * still finds; the pass lasts at least to the last hook in it. */
-static uint64_t passStart, wakeStart, wakeLength, dinAtWakeEnd;
+static uint64_t passStart, longStart, longLength, dinAtLongEnd;
 /* A block hook comes at its request's body (spec 3.3): the trail's last block
- * body is at the hook's time. In the wake, usb_flushMidi() holds PRIMASK around
- * a paid HAL_GetTick(), and a body released there was hooked up to 248 us late. */
+ * body is at the hook's time. usb_flushMidi() holds PRIMASK around a paid
+ * HAL_GetTick(), and a body released there was hooked up to 248 us late. */
 static unsigned blockHooksSeen, lateBlockHooks;
-static void wakeExtra(uint64_t now, emu_hookReason_t why)
+static void longPassExtra(uint64_t now, emu_hookReason_t why)
 {
 	emu_trailEntry_t e[EMU_TRAIL_LENGTH];
 	const unsigned n = emu_trail(e, EMU_TRAIL_LENGTH);
@@ -224,13 +224,13 @@ static void wakeExtra(uint64_t now, emu_hookReason_t why)
 			}
 	}
 	injectExtra(now, why);
-	if (emu_inPass() && now - passStart > wakeLength)
+	if (emu_inPass() && now - passStart > longLength)
 	{
-		wakeStart = passStart;
-		wakeLength = now - passStart;
+		longStart = passStart;
+		longLength = now - passStart;
 		emu_counters_t c;
 		emu_getCounters(&c);
-		dinAtWakeEnd = c.dinIn;		/* at the last hook in the longest pass */
+		dinAtLongEnd = c.dinIn;		/* at the last hook in the longest pass */
 	}
 }
 
@@ -241,36 +241,45 @@ TEST(M3_fw_screensaver)
 	emu_directCall(nearTimeout, NULL);	/* the test hook of spec 5.3: near its 2-minute timeout */
 	emu_testRunMs(200);
 	ASSERT_EQ(screensaver_Active, 1);	/* it started */
+	emu_tier.extra = longPassExtra;
+	const uint64_t pressAt = emu_now();
+	emu_inButton(pressAt, 1u, 1);		/* voice 1 wakes it */
+	emu_inButton(pressAt + 50u * EMU_CYCLES_PER_MS, 1u, 0);
+	emu_testRunMs(20);
+	/* v0.14: the wake is over in the pass that sees the press. It waited for the end of the
+	 * screensaver's SCREENSAVER_PROCESS_SPEED step (500 ms), 350 ms of it for this press; the
+	 * specs' 361-465 ms (3.3) were other presses. */
+	ASSERT_EQ(screensaver_Active, 0);
+	ASSERT_TRUE(longLength < EMU_CYCLES_PER_MS);
+
+	/* The screensaver again, and a card that cannot be read is put in: menu_showSdError() wakes
+	 * the display and waits in HAL_Delay(2000), inside one pass. */
+	emu_directCall(nearTimeout, NULL);
+	emu_testRunMs(200);
+	ASSERT_EQ(screensaver_Active, 1);
 	emu_counters_t c0, c1;
 	emu_getCounters(&c0);
 	const uint64_t timeHooks0 = emu_tier.timeHooks;
 	const double wall0 = emu_tier.wall;
 	blockCalls = 0;
-	emu_tier.extra = wakeExtra;
-	const uint64_t pressAt = emu_now();
-	emu_inButton(pressAt, 1u, 1);		/* voice 1 wakes it */
-	emu_inButton(pressAt + 50u * EMU_CYCLES_PER_MS, 1u, 0);
-	emu_testRunMs(1000);
+	blockHooksSeen = 0;
+	longLength = 0;
+	const uint64_t cardAt = emu_now();
+	emu_inCard(cardAt, 1);
+	emu_testRunMs(2500);
 	ASSERT_EQ(screensaver_Active, 0);
-	/* The wake loop (screensaver.c:75) runs inside one pass until screensaver_process()
-	 * changes state, at the end of its current SCREENSAVER_PROCESS_SPEED wait (500 ms).
-	 * The screensaver started 50 ms after the boot, at the pass after the 50th
-	 * SysTick; two passes later its CELL_OFF_WAIT began, still in that ms. So the
-	 * wake runs from the press, 200 ms after the boot, to 550 ms after it: 350 ms.
-	 * Its length is the rest of a 500 ms wait and depends on the phase of the
-	 * press; spec 3.3's 361-465 ms were other presses. */
-	ASSERT_TRUE(wakeStart >= pressAt && wakeStart - pressAt < EMU_CYCLES_PER_MS);	/* seen within 1 ms */
-	ASSERT_EQ(wakeStart + wakeLength, c0.bootEnd + 550u * EMU_CYCLES_PER_MS);
-	/* the hook ran once per ms throughout the wake, and nowhere else */
-	ASSERT_NEAR((double)(emu_tier.timeHooks - timeHooks0), (double)wakeLength / EMU_CYCLES_PER_MS, 1.0);
-	ASSERT_TRUE(emu_tier.wall - wall0 > 0.99);	/* the blocks were paced throughout */
-	ASSERT_TRUE(blockHooksSeen > 680u);			/* about 689 in 1 s */
+	ASSERT_TRUE(longStart >= cardAt && longStart - cardAt < EMU_CYCLES_PER_MS);
+	ASSERT_NEAR((double)longLength / EMU_CYCLES_PER_MS, 2000.0, 2.0);
+	/* the hook ran once per ms throughout that pass, and nowhere else */
+	ASSERT_NEAR((double)(emu_tier.timeHooks - timeHooks0), (double)longLength / EMU_CYCLES_PER_MS, 2.0);
+	ASSERT_TRUE(emu_tier.wall - wall0 > 2.49);	/* the blocks were paced throughout */
+	ASSERT_TRUE(blockHooksSeen > 1700u);		/* about 1,724 in 2.5 s */
 	ASSERT_EQ(lateBlockHooks, 0);
 	emu_getCounters(&c1);
 	ASSERT_EQ(c1.underruns, c0.underruns);
 	ASSERT_EQ(dinAt300, c0.dinIn + 1u);
-	/* the byte injected at the 100th block, about 145 ms into the wake, arrived in it */
-	ASSERT_EQ(dinAtWakeEnd, c0.dinIn + 1u);
+	/* the byte injected at the 100th block, about 145 ms into the pass, arrived in it */
+	ASSERT_EQ(dinAtLongEnd, c0.dinIn + 1u);
 	const uint64_t passes = c1.passes;
 	emu_testRunMs(100);
 	emu_getCounters(&c1);

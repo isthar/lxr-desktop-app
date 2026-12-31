@@ -214,7 +214,8 @@ Every call happens on the firmware thread.
 - the screensaver's wake loop, `while (screensaver_process() != 0) soundengine_process();`
   (`screensaver.c:75`), inside a pass, until the screensaver's current 500 ms step
   (`SCREENSAVER_PROCESS_SPEED`, `screensaver.c:36`) ends: from 0 to 500 ms, depending on when the button
-  is pressed (361–465 ms in the probe's presses; R1's test pins one press exactly).
+  is pressed (361–465 ms in the probe's presses; R1's test pins one press exactly). Since v0.14 the wake
+  does not wait for the end of that step, and a card error inside a pass takes its place in R1's test.
 
 A single-threaded core cannot return from 'run until t' in the middle of such a call. So the scheduler
 calls the tier hook on the firmware thread whenever `HAL_Delay()` or `HAL_GetTick()` advance the clock,

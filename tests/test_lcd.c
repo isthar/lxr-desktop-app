@@ -245,10 +245,15 @@ static frame_t onLcd(void)
 	return f;
 }
 
-static uint32_t msRead;		/* HAL_GetTick(): the screensaver's half seconds pass at once */
-uint32_t HAL_GetTick(void) { return msRead += 500; }
+static uint32_t msRead, usReal;	/* HAL_GetTick(): the screensaver's half seconds pass at once, or in real time */
+static int realTime;
+uint32_t HAL_GetTick(void) { return realTime ? usReal / 1000u : (msRead += 500); }
 
-void soundengine_process(void) { now += 50u * US; }
+void soundengine_process(void)
+{
+	now += 50u * US;
+	usReal += 50;
+}
 
 static frame_t atDelay;		/* what the main loop shows while it waits */
 void HAL_Delay(uint32_t ms)
@@ -303,6 +308,7 @@ static void tim14(void)
 	const int from = level;
 	level = TIM14;
 	now += 54004u;
+	usReal += 250;
 	systick_ticks++;
 	if (watching)
 		sample();
@@ -802,6 +808,31 @@ TEST(LC10_a_card_error_in_the_screensaver)
 	printf("  200 errors, wrong texts %d, wrong pages after them %d\n", texts, pages);
 	ASSERT_EQ(texts, 0);
 	ASSERT_EQ(pages, 0);
+	ASSERT_EQ(lcd.hurried, 0);
+}
+
+/** the screensaver pauses for half a second between two signs, and the first key waited for the end of it */
+TEST(LC11_the_first_key_does_not_wait)
+{
+	uint32_t longest = 0;
+	powerOn();
+	playPage();
+	settle();
+	const frame_t page = onLcd();
+	realTime = 1;
+	for (int at = 0; at < 150; at++) {
+		screensaverComes();
+		for (uint32_t from = usReal; usReal - from < at * 17000u; tim14())	/* a round is 2 s */
+			screensaver_check();
+		const uint32_t pressed = usReal;
+		screensaver_touch();
+		if (usReal - pressed > longest)
+			longest = usReal - pressed;
+		settle();
+		ASSERT_TRUE(same(onLcd(), page));
+	}
+	printf("  150 keys, the longest wait %u us\n", (unsigned)longest);
+	ASSERT_TRUE(longest < 11000);	/* the display's own time for a clear is 10 ms */
 	ASSERT_EQ(lcd.hurried, 0);
 }
 
