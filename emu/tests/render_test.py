@@ -2044,6 +2044,12 @@ def V14_bed(t):
         check(all(x != y for y in seen), '%s is like another one' % name)
         check(-65 < db < -15, '%s: %.1f dBFS' % (name, db))
         seen.append(x)
+    # voi closed by hand: the room rings out, without what is played meanwhile, and is then gone
+    x = hear('4000ms param fx_void=0\n', fx_void=80)[1]
+    out = [rms(x, 4 + a, 4 + a + .1) for a in (0, .3, .6, 1, 1.5, 2)]
+    print('closed: ' + ' '.join('%.1f' % v for v in out) + ' dBFS')
+    check(out[1] > out[0] - 45 and out[2] > -100 and all(b <= a for a, b in zip(out, out[1:])), 'voi closed: %r' % out)
+    check(part(dry, 6.5, 8) == part(x, 6.5, 8), 'the room stays on after voi is closed')
     x = hear(tap(4000, 5) + '5000ms knob 3 +100\n', fx_void=80, bed_sound=100)[1]
     check(part(dry, 4.4, 4.99) == part(x, 4.4, 4.99), 'home is not the dry mix')
     check(part(dry, 5.5, 8) != part(x, 5.5, 8), 'the bed does not come back')

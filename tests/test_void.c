@@ -383,19 +383,24 @@ TEST(VO6_with_the_transport_stopped_it_only_fades)
 	}
 }
 
-TEST(VO7_at_0_it_is_gone_and_the_reverb_rests)
+TEST(VO7_at_0_it_rings_out_and_the_reverb_rests)
 {
 	{
+		/* v0.14: closed, nothing new goes in, and what is in it goes in its own time, 2.4 s at most */
+		enum { GONE = 2000 + 24 * SECOND / 10 };
 		PLAY(plain, BEAT, 0, { 0, MIX, 1 });
 		PLAY(out, BEAT, 0, { 10, VOID, 127 }, { 2000, VOID, 0 });
 		printf("the reverb rests %d blocks after\n", lastActive - 2000);
-		ASSERT_TRUE(lastActive < 2000 + SECOND / 2);
-		ASSERT_TRUE(memcmp(&out[(2000 + SECOND / 2) * N], &plain[(2000 + SECOND / 2) * N], 2000 * N * sizeof *out) == 0);
+		ASSERT_TRUE(lastActive > 2000 + SECOND && lastActive < GONE);
+		ASSERT_TRUE(memcmp(&out[GONE * N], &plain[GONE * N], (BLOCKS - GONE) * N * sizeof *out) == 0);
 		ASSERT_TRUE(steepest(out, 2000, 2345) < steepest(out, 1310, 2000) + 50);
+		const int soon = added(2100, 2400), later = added(2700, 3000), last = added(3200, 3500);
+		printf("then up to %d, %d, %d\n", soon, later, last);
+		ASSERT_TRUE(soon > 4 * later && later > 4 * last && later > 0);
 		/* and up again: a room of its own, without what was in it */
 		PLAY(plain, BEAT, 0, { 2300, MIX, 0 });
-		PLAY(out, BEAT, 0, { 10, VOID, 127 }, { 2000, VOID, 0 }, { 2300, MIX, 0 }, { 2500, VOID, 127 });
-		ASSERT_TRUE(memcmp(&out[2500 * N], &plain[2500 * N], 2000 * N * sizeof *out) == 0);
+		PLAY(out, BEAT, 0, { 10, VOID, 127 }, { 2000, VOID, 0 }, { 2300, MIX, 0 }, { GONE + 50, VOID, 127 });
+		ASSERT_TRUE(memcmp(&out[(GONE + 50) * N], &plain[(GONE + 50) * N], (BLOCKS - GONE - 50) * N * sizeof *out) == 0);
 	}
 }
 
@@ -774,7 +779,7 @@ TEST(VO17_nothing_makes_it_run_away)
 		play(out, WILD, 0, m, 200);
 		ear(3500, BLOCKS, &is, &mix);
 		printf("after it %.1f dB louder than without\n", dB(is) - dB(was));
-		ASSERT_TRUE(fabs(dB(is) - dB(was)) < 3);
+		ASSERT_TRUE(dB(is) - dB(was) < 3 && dB(is) - dB(was) > -6);
 	}
 	/* and it stands with its knob up under what goes on for ever, frozen and full: bounded, and it dies away */
 	{

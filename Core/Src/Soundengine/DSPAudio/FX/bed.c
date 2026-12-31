@@ -287,6 +287,13 @@ void bed_set(bed_knob_t knob, uint8_t value)
 		bed_knob[knob] = (value > 127) ? 127 : value;
 }
 
+/* the colour's place, 0..1: its home is the exact middle */
+static float bed_colour(void)
+{
+	const int32_t d = (int32_t)bed_knob[BED_COLOUR] - BED_COLOUR_HOME;
+	return 0.5f + (float)d * ((d < 0) ? 0.5f / BED_COLOUR_HOME : 0.5f / (127 - BED_COLOUR_HOME));
+}
+
 uint8_t bed_sounding(void) { return (bed_knob[BED_SOUND] != 0) || bed.on; }
 
 void bed_cut(void) { bed.on = 0; }
@@ -321,7 +328,7 @@ void bed_play(const float *send, float note, uint8_t running, float *out, uint32
 	}
 	const float block = (float)n / FS_HALF, n1 = 1.f / (float)n;
 	bed.knob += 0.05f * (bed_knob[BED_SOUND] * (1.f / 127.f) - bed.knob);
-	bed.up = bed_knob[BED_COLOUR] * (1.f / 127.f);
+	bed.up = bed_colour();
 
 	/* the kick's note, in the octave from C1 */
 	while(note > 65.4f)
@@ -405,7 +412,7 @@ static struct
 	bed_way_t way;
 	float colour, move, open;
 	Walk both, left, right;
-} look = { .colour = BED_COLOUR_HOME / 127.f };
+} look = { .colour = 0.5f };
 
 static float walk(Walk *w, float far)
 {
@@ -423,7 +430,7 @@ static float walk(Walk *w, float far)
 
 const bed_way_t *bed_look(float bars, float without)
 {
-	look.colour += 0.2f * (bed_knob[BED_COLOUR] * (1.f / 127.f) - look.colour);
+	look.colour += 0.2f * (bed_colour() - look.colour);
 	look.move += 0.2f * (bed_knob[BED_MOVE] * (1.f / 127.f) - look.move);
 	const float c = look.colour, m = look.move;
 
@@ -441,7 +448,7 @@ const bed_way_t *bed_look(float bars, float without)
 	look.way.gain = expf(0.1151f * (even + deep * (6.f * a - 2.5f) + 4.5f * look.open));
 	look.way.lowL = expf(mid + deep * (0.55f * a + 0.4f * l));
 	look.way.lowR = expf(mid + deep * (0.55f * a + 0.4f * r));
-	look.way.high = (c > 0.5f) ? 60.f * octaves(9.2f * (c - 0.5f)) : 60.f;
+	look.way.high = 60.f * octaves(((c > 0.5f) ? 9.2f : 2.5f) * (c - 0.5f));
 	look.way.send = (c < 0.5f) ? 90.f + 300.f * c : 240.f;
 	return &look.way;
 }
