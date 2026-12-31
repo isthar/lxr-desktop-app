@@ -440,7 +440,7 @@ Klawisze ekranu PLAY (drugi przycisk trybu). Trzymaj SHIFT i naciśnij krok:
 | 2, trzymaj | stopa milknie; po puszczeniu wraca na jedynce | `kick out`, potem `kick on the 1` | 0.13 |
 | 3 | freeze pogłosu, włącz i wyłącz | `freeze on`, `freeze off` | 0.4 |
 | 4, trzymaj | rzut w echo | `throw` | 0.9 |
-| 5 | **do domu:** wszystkie gałki PLAY i freeze od razu na zero, kroki zostają | `home` | 0.11 |
+| 5 | **do domu:** wszystkie gałki PLAY od razu na swoje miejsce (`djf` i `wrp` 64, reszta 0), freeze wyłączony, kroki zostają | `home` | 0.11 |
 | 6, trzymaj | lądowanie: stopa znika, werbel się zagęszcza; po puszczeniu wszystko wraca na jedynce | `land`, potem `land on the 1` | 0.11 |
 | 7 | **morf:** gałki same wracają do domu i lądują na początku frazy; drugi raz: na najbliższym takcie | `morph 4 bars` … `morph 1 bar`, `home` | 0.11 |
 | 8 | **cofnij wszystko:** kroki wracają do ostatniego zapisu, gałki do domu | `undo` | 0.9 |
@@ -450,6 +450,7 @@ Klawisze ekranu PLAY (drugi przycisk trybu). Trzymaj SHIFT i naciśnij krok:
   trzymane. Po 0,4 s bez innego ruchu ekran pokazuje `5home 6land` / `7morph 8undo`, po dwóch sekundach
   `1void 2kick` / `3freeze 4throw` i dalej na zmianę. Znika po puszczeniu SHIFT, a gałka, enkoder albo krok
   od razu oddaje ekran nazwom i wartościom.
+- Kroki 2 i 6 działają tylko podczas grania; przy zatrzymanym sekwencerze ekran pokazuje `not playing`.
 - Napis po naciśnięciu stoi w górnej linii około sekundy, wartości gałek widać cały czas pod nim. Morf odlicza
   takty aż do lądowania. Ruch gałki przywraca nazwy od razu.
 - **Stopa poza grą (0.13):** SHIFT + krok 2 i trzymaj krok 2. Głos 1 milknie od następnej szesnastki, cała
@@ -464,7 +465,7 @@ Klawisze ekranu PLAY (drugi przycisk trybu). Trzymaj SHIFT i naciśnij krok:
   dolna linia pokazuje pełną nazwę. Nie zapisuje się nigdzie, jak same gałki PLAY: po włączeniu `room`. Do domu,
   morf i cofnięcie go nie zmieniają.
 - Od 0.12 pierwszy ekran PLAY to `djf dub voi drt`, drugi `gst rol tri gap`, trzeci `bpm rrt wrp mrp`; opis
-  `ech`, `sct` i `scd` poniżej dotyczy 0.9.
+  `ech`, `sct` i `scd` poniżej dotyczy 0.9. Od 0.13 PLAY zawsze otwiera się na pierwszym.
 
 - **Ekran PLAY:** drugi przycisk trybu. Gałki 1–4: `djf` filtr DJ (opis w „Efektach”), `ech` wysyłka do
   delaya, `sct` rodzaj scatter, `scd` jego głębokość. Te cztery wartości się nie zapisują; po włączeniu
