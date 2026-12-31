@@ -2267,6 +2267,9 @@ void menu_handleSaveScreenKnobValue(uint8_t potNr, uint8_t value)
 //-----------------------------------------------------------------
 void menu_showSdError(uint8_t res)
 {
+	//LICHOMAT v0.14: the screensaver may have half a byte on its way, and all that followed was garbage.
+	//It goes before TIM2 starts: while it waits the audio is rendered in here, not in TIM2
+	screensaver_touch();
 
 #if USE_INTERRUPT_ONLY_DURING_SAVE_PROJ
 	HAL_TIM_Base_Start_IT(&htim2);	//calc sample interrupt - prio 1
@@ -2275,6 +2278,9 @@ void menu_showSdError(uint8_t res)
 #endif
 
 	lcd_process_display_interrupt = 0;
+	//LICHOMAT v0.14: menu_tick() is off before its state is read. GCC read it first, and a tick in between
+	//moved it on: both went on with the same byte
+	atomic_signal_fence(memory_order_seq_cst);
 	while(sendDisplayBuffer() != 0);
 
 	lcd_clear();

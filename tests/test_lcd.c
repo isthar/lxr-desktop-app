@@ -778,6 +778,33 @@ TEST(LC8_the_text_of_a_card_error_goes)
 	ASSERT_EQ(lcd.hurried, 0);
 }
 
+/** a card that cannot be read is put in (appMain_loopOnce()) with a byte of the screensaver on its way */
+TEST(LC10_a_card_error_in_the_screensaver)
+{
+	int texts = 0, pages = 0;
+	powerOn();
+	playPage();
+	settle();
+	const frame_t page = onLcd();
+	for (int passes = 0; passes < 200; passes++) {	/* of the main loop; a round of the signs is 90 */
+		screensaverComes();
+		for (int pass = 0; pass < passes; pass++) {
+			screensaver_check();
+			tim14();
+		}
+		menu_showSdError(FR_NOT_READY);
+		settle();
+		texts += strcmp(text(atDelay), "SD Card error:  |No Card!        ") != 0;
+		pages += !same(onLcd(), page);
+		if (texts + pages == 1)
+			printf("  after %d passes: \"%s\", then \"%s\"\n", passes, text(atDelay), text(onLcd()));
+	}
+	printf("  200 errors, wrong texts %d, wrong pages after them %d\n", texts, pages);
+	ASSERT_EQ(texts, 0);
+	ASSERT_EQ(pages, 0);
+	ASSERT_EQ(lcd.hurried, 0);
+}
+
 /** the cursor off, 32 times the place and the character, the place of the cursor and the cursor: three
  * interrupts each, 50 ms in all, as in fw 1.7 */
 TEST(LC9_a_whole_frame_takes_no_longer)
