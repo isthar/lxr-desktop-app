@@ -1,6 +1,6 @@
-# LICHOMAT 0.12: praca z firmware w praktyce
+# LICHOMAT 0.13: praca z firmware w praktyce
 
-LICHOMAT 0.12 zamienia LXR-02 w groovebox do minimal groove techno: długie, hipnotyczne groove'y z ghostami,
+LICHOMAT 0.13 zamienia LXR-02 w groovebox do minimal groove techno: długie, hipnotyczne groove'y z ghostami,
 cichą perkusją i rzadkimi zdarzeniami w tle. Wszystko robisz na samym LXR. Ten plik prowadzi przez pierwszy groove
 i granie na żywo. Klawisze na jednym ekranie, instalacja i pełny opis każdej funkcji są w
 [instrukcji](instrukcja.md).
@@ -84,7 +84,7 @@ dopóki generator ich nie wydłuży.
     4 i 6, a `vol` należy do kitu. Ustawienia generatora (`typ`, `sed` i reszta) nie zapisują się, zapisują się
     kroki. Po wyłączeniu i włączeniu LXR każde `typ` to `---`, a wzorzec gra tak samo.
 
-## Na imprezę: granie na żywo (0.12)
+## Na imprezę: granie na żywo (0.13)
 
 W domu:
 
@@ -97,12 +97,16 @@ Na scenie: PERF (drugi przycisk trybu) otwiera ekrany PLAY, każde następne nac
 każda gałka: [ściąga](instrukcja.md#ściąga-granie-na-żywo).
 
 **Cofnij (undo):** PERF, potem SHIFT i **krok 5**: efekty i scatter wyłączone od razu. **Krok 7:** płynnie, na początek
-frazy. **Krok 8:** razem z krokami wzorca. Przećwicz to w domu.
+frazy. **Krok 8:** razem z krokami wzorca. Przećwicz to w domu. Nie pamiętasz kroku? Trzymaj samo SHIFT: LCD go pokaże.
 
 - **Echo:** kręć `dub` albo zostaw na 0 i rzucaj: SHIFT + krok 4, trzymaj krok 4 na jednym uderzeniu werbla, puść,
   echo wybrzmiewa. W echo wchodzi wszystko, co gra w tej chwili, bez dołu.
 - **Przestrzeń:** kręć `voi` od 64 do 100, niżej jest bardzo cicho. Echo i przestrzeń grają dalej, gdy
-  zamkniesz `djf`.
+  zamkniesz `djf`. SHIFT + krok 1 włącza następny rodzaj: pokój, skrzek, metal, ryk i znów pokój. Z `djf` do końca
+  w prawo zostaje prawie sama przestrzeń, więc przy skrzeku skręć najpierw `voi`.
+- **Stopa pod palcem:** SHIFT + krok 2 i trzymaj krok 2: stopa milknie, cała reszta gra. Puść chwilę przed jedynką,
+  a wraca na jedynce. Puszczona tuż po niej wraca na drugiej ćwierćnucie; LCD mówi, gdzie: `kick on the 1` albo
+  `kick on the 2`. Gałki i efekty zostają tam, gdzie były.
 - **Build-up:** SHIFT + krok 6 i trzymaj krok 6 dwa do czterech taktów: stopa znika, werble się zagęszczają. Puść
   przed ostatnią ćwierćnutą taktu: na jedynce wraca cały wzorzec, a efekty i scatter są wyłączone. Puszczony
   później wraca takt dalej.
@@ -179,11 +183,14 @@ Dla ciekawych: do grania wystarczy to, co wyżej. Jak go otworzyć i jak cofną�
 | Rolki | stara lista temp | nowa lista 11 temp, także 1/32 i triole (`rrt`); rolki idą po krokach ścieżki, trzymana rolka narasta przez ćwierćnutę | 0.3 (narastanie 0.12) | ekran PLAY, trzymaj krok 1–7; `rrt` na trzecim ekranie |
 | Fill | brak | trzymaj krok 8: kroki `Fil` grają, `!Fl` milkną | 0.3 | ekran PLAY, krok 8 |
 | Sceny mute | brak | 8 scen: COPY + krok 9–16 zapisuje, krok 9–16 przywołuje; `scn` `bar` albo `stp` | 0.3 | ekran PLAY; `scn`: SHIFT + krok 12 piąty raz |
-| Ekran PLAY | `bpm rol mrp srt`, na drugim ekranie `shu` | cztery ekrany: efekty, scatter, `bpm rrt wrp mrp`, `srt` | 0.12 | PERF, kolejne naciśnięcia |
+| Ekran PLAY | `bpm rol mrp srt`, na drugim ekranie `shu` | cztery ekrany: efekty, scatter, `bpm rrt wrp mrp`, `srt vkd`; zawsze otwiera się pierwszy | 0.12 (`vkd` 0.13) | PERF, kolejne naciśnięcia |
+| Podpowiedź na PLAY | brak | trzymane SHIFT zapala kroki 1–8 i pokazuje, co robią; każde naciśnięcie potwierdza LCD | 0.13 | ekran PLAY, trzymaj SHIFT |
 | Efekty na cały miks | brak | `dub` echo, `voi` przestrzeń za bitem, `drt` przester z osobnym dołem, `wrp` phaser i przesuwnik częstotliwości | 0.12 | ekran PLAY 1; `wrp` ekran 3 |
+| Rodzaj przestrzeni | brak | `voi` w czterech rodzajach: pokój, skrzek, metal, ryk | 0.13 | ekran PLAY, SHIFT + krok 1; `vkd` na czwartym ekranie |
 | Scatter | brak | `gst rol tri gap`: cztery gałki, działają w każdym takcie, wzorzec zostaje nietknięty | 0.12 | ekran PLAY 2 |
 | Rzut w echo | brak | miks wchodzi w echo `dub`, dopóki trzymasz krok 4 | 0.12 (w 0.9 w delay kitu) | ekran PLAY, SHIFT + krok 4 |
 | Powrót | brak | efekty i scatter do domu od razu albo morfem na początek frazy | 0.12 | ekran PLAY, SHIFT + krok 5 albo 7 |
+| Stopa pod palcem | brak | trzymany krok zabiera samą stopę, puszczenie oddaje ją na jedynce | 0.13 | ekran PLAY, SHIFT + krok 2 |
 | Lądowanie | brak | trzymany krok zabiera stopę i zacieśnia groove, puszczenie wraca na jedynce | 0.12 | ekran PLAY, SHIFT + krok 6 |
 | Cofnij wszystko | brak | kroki wszystkich ścieżek do ostatniego zapisu, efekty i scatter do domu, freeze off | 0.9 | ekran PLAY, SHIFT + krok 8 |
 | Bezpiecznik | przeciążenie psuje dźwięk | gdy brakuje CPU, efekty z ekranu PLAY znikają na chwilę po kolei | 0.12 | zawsze |
@@ -195,7 +202,7 @@ Dla ciekawych: do grania wystarczy to, co wyżej. Jak go otworzyć i jak cofną�
 | MIDI out | Note On i Note Off bez przesunięcia, nuty dwa razy | Note On z przesunięciem (`shf`, `mic`, `tpl`, `dly`), velocity z `vtp`, zawsze Note Off | 0.2 (`mic` `tpl` 0.6, `vtp` 0.7) | zawsze |
 | Slave, zegar | tempo bez ułamków, brak SPP, gubiony reset jacka | tempo ułamkowe, Song Position Pointer, poprawki jacków `cki cko` | 0.2 | `bpm`: SHIFT + krok 12; `cki cko`: trzeci raz |
 | Strona CPU | brak | `CPU pk Qmax ovf`: obciążenie i kolejka sekwencera | 0.1 | SHIFT + krok 12 czwarty raz |
-| Pliki i zgodność | – | 0.8–0.12 nie zmieniają żadnego formatu; wszystkie wersje wczytują pliki 0.12. fw 1.7 gra kroki z warunkiem w każdej pętli (jak `prb` 100) | 0.8 | [zgodność z 1.7](instrukcja.md#zgodność-z-17) |
+| Pliki i zgodność | – | 0.8–0.13 nie zmieniają żadnego formatu; wszystkie wersje wczytują pliki 0.13. fw 1.7 gra kroki z warunkiem w każdej pętli (jak `prb` 100) | 0.8 | [zgodność z 1.7](instrukcja.md#zgodność-z-17) |
 
 ## Czego unikać
 

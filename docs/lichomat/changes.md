@@ -9,7 +9,7 @@ the repository.
 
 # LICHOMAT, version by version
 
-What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.12 first, then what 0.1–0.3 brought, then
+What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.13 first, then what 0.1–0.3 brought, then
 the [fixed bugs of 1.7](#fixed-bugs-of-firmware-17) and [what older firmware does with the
 files](#files-in-older-firmware). How to play it, with every page and setting, is in the manual in Polish
 ([instrukcja.md](instrukcja.md)).
@@ -254,7 +254,34 @@ wave above 99 no longer writes past its place in the menu.
 The new settings are in the menu only, without MIDI or NRPN. Saving a project while playing can buzz
 briefly at the end, as in the original firmware.
 
-It keeps everything of 0.4–0.9 but 0.9's `ech`, `sct` and `scd`, and of 0.3, which added tools for
+Version 0.13 gives `voi` four kinds, puts the kick under a finger and says on the display what the buttons do.
+It has not run on an LXR-02 yet.
+
+- **Kinds of the void.** SHIFT + step 1 on the PLAY screens goes to the next one; it is also `vkd`, after `srt`.
+  `room` (`rom`) is 0.12's dark space, to the last bit. `screech` (`scr`): a howl answers the hits, jumps up or
+  down and slides back. `metal` (`met`): dark, out of tune, on another tone with each hit. `roar` (`roa`): the room
+  torn into a growl that rises into the next kick. At the same knob each is about as loud as the room, and the mix
+  itself stays as it is. A change takes about 50 ms, without a click. The ways home leave the kind alone; it is not
+  saved, and after switching on it is `room`.
+- **The kick out.** SHIFT + step 2, held: voice 1 is silent from the next 16th, all else plays on. Let go before
+  the one, it is back on the one; let go in a bar's first 16th, on beat 2 (`kick on the 1`, `kick on the 2`). The mutes
+  and the scenes stay as they are. While the LXR is stopped the display says `not playing`.
+- **Words on the display.** While SHIFT is held on PLAY, steps 1–8 are lit, and 5 and 7 blink when a knob is away
+  from home or the freeze is on. After 0.4 s the display names the keys, in turn `5home 6land / 7morph 8undo` and `1void
+  2kick / 3freeze 4throw`. A press is confirmed in the top row (`home`, `undo`, `throw`, `freeze on`), and the
+  morph counts its bars. A knob or the encoder brings the names back.
+- PLAY and the rhythm page always open on their first screen. In 0.12 they opened on the second one when the page
+  before was left on its second screen.
+- **A lower CPU peak.** The 16th that starts the voices no longer prepares the next one too, the compressor and the
+  RAT cost less, and the audio does not wait for the random generator. In the cycle simulator, in its
+  pessimistic model with all effects up, the worst block of 29 kits fell from 91.5 to 78.6 % of the block time, by 8 to
+  16 points a kit. The other kinds of `voi` cost about 1.3 points more than `room`. Kits, patterns and `room` sound as in
+  0.12, bit for bit.
+- An edit or a mute within 3.6 ms after a 16th now reaches the early hits (swing, humanize) of the next 16th too.
+
+0.13 changes no file format and has no new MIDI or NRPN.
+
+It keeps everything of 0.4–0.12 but 0.9's `ech`, `sct` and `scd`, and of 0.3, which added tools for
 playing live and for acid lines. In the performance mode (the second mode button) holding step 8 turns
 the fill mode on, steps 9–16 recall eight mute scenes and COPY + a step stores one; the scenes are saved
 with the project. Rolls go from a whole bar to 1/32, triplets included, on each track's own tempo. Drum
@@ -278,12 +305,13 @@ the step sequencer a new timing core and fixed the timing and MIDI problems of 1
   appears, right after the page with the clock in and clock out PPQ.
 
 Kits, patterns, projects, songs and global settings saved with 1.7 load unchanged. The start-up
-screen shows `LICHOMAT` and `v0.12 unofficial`. The main changes of 0.1 are listed in its
+screen shows `LICHOMAT` and `v0.13 unofficial`. The main changes of 0.1 are listed in its
 [release notes](release-notes-v0.1.md), and every change against 1.7 in section 2 of the
 [stage 1 report](reports/stage1-report.md). Each version has its release notes
 (in Polish): [0.2](release-notes-v0.2.md), [0.3](release-notes-v0.3.md), [0.4](release-notes-v0.4.md),
 [0.5](release-notes-v0.5.md), [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md),
-[0.8](release-notes-v0.8.md), [0.9](release-notes-v0.9.md) and [0.12](release-notes-v0.12.md).
+[0.8](release-notes-v0.8.md), [0.9](release-notes-v0.9.md), [0.12](release-notes-v0.12.md) and
+[0.13](release-notes-v0.13.md).
 
 ## Fixed bugs of firmware 1.7
 
@@ -328,7 +356,7 @@ In 0.1 and 0.2:
 
 ## Files in older firmware
 
-What older firmware does with files saved by 0.7. All of it loads them without errors. 0.8, 0.9 and 0.12 change no
+What older firmware does with files saved by 0.7. All of it loads them without errors. 0.8, 0.9, 0.12 and 0.13 change no
 file format, so the table holds for them too.
 
 | File of 0.7 | 1.7 and 0.1 | 0.2–0.5 | 0.6 |

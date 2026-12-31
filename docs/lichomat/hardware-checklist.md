@@ -1,4 +1,4 @@
-# LICHOMAT 0.1–0.12: hardware checklist (H1–H13, U1–U45, U50–U56, X4, optional X1–X3)
+# LICHOMAT 0.1–0.13: hardware checklist (H1–H13, U1–U45, U50–U61, X4, optional X1–X3)
 
 These are the checks of spec §13.2, written out as procedures for the LXR-02. Only the owner can run
 them, on the real device; nothing here is ever marked as passed by an agent. Record every result in
@@ -138,6 +138,11 @@ changes no file format** and does not save the effect and scatter knobs. Run U50
 of your own**, with the LXR alone. On 31 December 2026 the owner installed it on one LXR-02 and played it;
 what is confirmed by that stands in the run sheet, the rest is open. The checks before U50 name the screens
 of their own version; where 0.12 moved something, "Where things are on the LXR" says so.
+
+**LICHOMAT 0.13.** 0.12 with four kinds of `voi`, the kick out by hand, words on the display and a lower CPU peak.
+Install `LXR_V2_LICHOMAT_0.13.img`; H1 then shows `v0.13 unofficial`. **0.13 changes no file format** and does not
+save the kind. Run U57–U61 on it, first of all U57; it has not been on a device yet. The open steps of U51–U56 can be
+run on it too, except U54 step 5: SHIFT + steps 1 and 2 have a job on PLAY now.
 
 **What you need**
 
@@ -297,7 +302,8 @@ misbehaves badly, go back to 1.7 with H13 and report what happened.
   ghosts, `rol` roll in, `tri` 3 over 4, `gap` gaps; 0 is off for all but `djf` and `wrp`. SHIFT + a step
   button: 3 freeze, 4 held the throw into the echo, 5 home at once, 6 held the landing, 7 the morph home, 8
   the undo. "Home" is off for `djf dub voi drt`, `gst rol tri gap` and `wrp`; `bpm rrt mrp srt` stay as they
-  are. SHIFT + steps 1 and 2 (the rotation) do nothing there.
+  are. SHIFT + steps 1 and 2 (the rotation) do nothing there. **From 0.13** SHIFT + step 1 is the next kind of
+  `voi` (also `vkd`, after `srt`: `rom scr met roa`), SHIFT + step 2 held the kick out, SHIFT alone the help.
 - PLAY (0.9 only): `djf` the DJ filter; `ech` 0–127, the send into the delay (only when the FX slot's `typ` is
   `del`, and only for voices with MIX `out` `FX`; 127 is 1.7's sound, echoes already in the delay keep
   repeating); `sct` the scatter type, `rep rev hlf dbl gat rnd` (the kick left alone) then `Rep Rev Hlf
@@ -2119,6 +2125,61 @@ loads as saved.
 
 **Record:** pass or fail; how long the buzz was.
 
+## U57–U61: kinds of the void, the kick by hand, the CPU peak (0.13)
+
+Run these on `LXR_V2_LICHOMAT_0.13.img` with **the project, kit and pattern that gave 70 and 92 on 0.12**; the LXR
+alone. Save the pattern first.
+
+## U57: CPU and pk against 0.12
+
+1. The start-up screen shows `v0.13 unofficial`; your project plays as before.
+2. On PLAY turn `voi`, `dub`, `drt` and `wrp` to 127. SHIFT + step 12 until the display shows `CPU ..% pk ..%`;
+   read it for 30 s. 0.12 showed 70 and 92; the simulator expects less, above all in `pk`.
+3. Back to PLAY, SHIFT + step 1, and read it again; so for `screech`, `metal` and `roar`. About 1 point more
+   than `room` is expected.
+
+**Record:** `CPU` and `pk` for each of the four kinds, the kit and the BPM; whether an effect went away by itself.
+
+## U58: the kinds of the void
+
+1. `voi` at 90, then SHIFT + step 1 four times: `void: screech`, `metal`, `roar`, `room`. Each change is without a
+   click or a jump in level, and `room` sounds as in 0.12.
+2. Each kind for a minute at 64, 90 and 127, once with your darkest kit: the beat stays in front, nothing hurts.
+3. A kind other than `room`, then SHIFT + step 5: the knobs go home, the kind stays. After switching off and on: `room`.
+
+**Record:** pass or fail of 1–3; for each kind keep, change or drop, and what is wrong with it.
+
+## U59: the kick out by hand
+
+1. Playing, SHIFT + step 2, hold step 2 for two bars, let go a moment before the one: `kick out`, only the kick is
+   silent; `kick on the 1`, and it is back exactly on the one.
+2. The same, let go just after the one (in the first 16th): `kick on the 2`, and it is back on beat 2 of that bar.
+3. Stopped, SHIFT + step 2: `not playing`; after START the kick plays.
+
+**Record:** pass or fail of 1–3; whether the way it comes back suits you.
+
+## U60: the help and the words
+
+1. On PLAY hold SHIFT alone: steps 1–8 are lit, soon `5home 6land / 7morph 8undo`, about 2 s later `1void 2kick /
+   3freeze 4throw`, and so in turn. Let go: the names of the knobs.
+2. Turn `voi` up, hold SHIFT: steps 5 and 7 blink. SHIFT + step 7: `morph .. bars` counts down to `home`; a knob
+   turned meanwhile brings the names back.
+3. Leave a voice page on its second screen (`slt`): PLAY opens on `djf dub voi drt`, the rhythm page on `clv len
+   dst swg`.
+
+**Record:** pass or fail of 1–3; whether the help comes too soon, too late or in the way.
+
+## U61: buttons, LEDs and jacks after a card load
+
+0.13 has a new handler for the timer behind the buttons, the LEDs and the trigger pulses.
+
+1. While playing, load a kit, then save a kit to a spare slot, three times each.
+2. After each: the step LEDs run and blink at their usual speed, a tap and a hold of a button do what they did, the
+   display is clean. With something on the clock out: the pulses are as before.
+3. Play for ten minutes with noisy voices (hats, snare): no click, no gap.
+
+**Record:** pass or fail of 1–3; what was odd and after which load.
+
 ## X4: USB MIDI out
 
 Not in the spec's list: 1.7 defects of the USB MIDI out that LICHOMAT fixes (tracker E2.8).
@@ -2233,6 +2294,7 @@ Update files under test (filled in when the files were built):
 | `LXR_V2_LICHOMAT_0.7.img` | filled in when CI builds the release commit | `v0.7`, the release commit, built by CI, once 0.6's release is merged in | the artifact of that CI run (filled in then) |
 | `LXR_V2_LICHOMAT_0.8.img` | filled in when CI builds the release commit | `v0.8`, the release commit, built by CI, once 0.7's release is merged in | the artifact of that CI run (filled in then) |
 | `LXR_V2_LICHOMAT_0.12.img` | `94fda7e164387b5de464fbb4c65f8f56b5e41516d864f437b390a40759479187` | `8c329ba`, the code of the tag `v0.12`, built on a Mac; this is the file the owner installed on 31 December 2026 | the GitHub release `v0.12`; the checksum is in its notes |
+| `LXR_V2_LICHOMAT_0.13.img` | filled in when the release file is built | the release commit of 0.13 | the GitHub release `v0.13` (filled in then) |
 
 The LICHOMAT file is the one CI builds, the file the release attaches (spec §14). Download it with
 `gh run download 40435442579 --repo isthar/lxr-desktop-app -n lichomat-firmware-3527cbc935eac5d629f08c1970336a45e4a5606f`
@@ -2320,6 +2382,11 @@ Results (PASS, FAIL or SKIPPED, with the date and the values asked for under **R
 | U54 | | | |
 | U55 | | | |
 | U56 | | | |
+| U57 | | | |
+| U58 | | | |
+| U59 | | | |
+| U60 | | | |
+| U61 | | | |
 | X1 | | | |
 | X2 | | | |
 | X3 | | | |
