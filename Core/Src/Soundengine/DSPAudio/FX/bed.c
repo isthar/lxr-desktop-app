@@ -721,7 +721,8 @@ const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, floa
 	const float swell = 22.f * m * (t - 0.35f) * (1.f - 0.35f * open);
 	const float up = 3.f * open + swell - 0.25f * lift;
 	look.way.open = open;
-	look.way.rise = decibels(2.f * fmaxf(swell + 4.f * fmaxf(c - 1.f, 0.f), 0.f));
+	/* what voi leaves free is the tide's and the bright end's as well, but 6 dB of it at most: both together made a riser of it */
+	look.way.rise = decibels(fminf(2.f * fmaxf(swell + 4.f * fmaxf(c - 1.f, 0.f), 0.f), 12.f));
 	look.way.soft = (c < 1.f) ? expf(logf(shade[i].soft) + u * logf(shade[i + 1].soft / shade[i].soft)) : 0.f;
 	look.way.floor = decibels(shade[i].floor + u * (shade[i + 1].floor - shade[i].floor));
 	look.way.top = decibels(shade[i].top + u * (shade[i + 1].top - shade[i].top) + up);

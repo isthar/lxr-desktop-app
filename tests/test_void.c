@@ -30,7 +30,8 @@
  *
  * LICHOMAT v0.15: VO38 voi turns a bed that stays as it turns any other; VO39 the sounds and the key stay without the room
  * too; VO40 the sounds are as loud past a room that stays as in one that is open; VO41 an empty room is not kept;
- * VO42 the sounds are as loud wherever in a beat they begin; VO43 and they come in over a bed that stays.
+ * VO42 the sounds are as loud wherever in a beat they begin; VO43 and they come in over a bed that stays;
+ * VO44 the movement and the bright end together are no riser.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -1212,6 +1213,26 @@ TEST(VO43_the_sounds_come_in_over_a_bed_that_stays)
 	}
 	printf("the sounds and what they lift: %.1f dB in a room that is open, %.1f over one that stays\n", is[0], is[1]);
 	ASSERT_TRUE(is[1] > is[0] - 6 && is[1] < is[0] + 2);
+}
+
+TEST(VO44_mov_and_col_together_are_no_riser)
+{
+	/* what they add may have 6 dB of what voi leaves free. With both at their end and all of that the bed went up to where
+	 * voi's own end has it, wherever voi stood: 20 dB in eight bars */
+	static const int at[][2] = { { 127, 127 }, { 64, 127 }, { 127, 64 }, { 0, 127 }, { 0, 64 } };
+	for (int k = 0; k < 5; k++) {
+		double most = 0;
+		bed_set(BED_MOVE, (uint8_t)at[k][0]);
+		bed_set(BED_COLOUR, (uint8_t)at[k][1]);
+		for (int i = 0; i < 200; i++)		/* the knobs are where they are to be */
+			bed_look(0.01f, 0, 0, 0, 1);
+		for (int i = 0; i <= 8 * 64; i++)
+			most = fmax(most, dB(bed_look(0.125f, 0, 0, (float)i / 8, 1)->rise) / 2);	/* it is a power */
+		printf("mov %3d, col %3d: %.1f dB at most\n", at[k][0], at[k][1], most);
+		ASSERT_TRUE(most < 6.1 && (k != 4 || most < 0.1) && (k > 2 || most > 4));
+	}
+	bed_set(BED_MOVE, 0);
+	bed_set(BED_COLOUR, BED_COLOUR_HOME);
 }
 
 TEST(VO25_narrow_at_the_bottom_and_wide_on_top)
