@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2027-01-01 19:49",
-    "phase": "Etap 5: 0.14 wydane; 0.15 gotowe do próby na LXR",
-    "focus": "0.15 na Twoim LXR: czy tło zostaje i jak gra voi; w tle trzy nowe kity do nagrań: kick, sub kick, sub bass, clap, perkusjonalia, hi-haty",
-    "branch": "v0.15-bed",
-    "head": "c6d455d",
-    "next": "Ty: 0.15 na LXR według CO-SPRAWDZIC.txt. Ja: nagrania do odsłuchu na nowych kitach. Wydanie 0.15 po Twoim słowie",
-    "updated_at": "2027-01-01T19:49:00+01:00",
-    "now": "W tle: agenci składają trzy nowe kity i sprawdzają ich brzmienie"
+    "updated": "2027-01-01 21:44",
+    "phase": "Etap 5: 0.15 wydane",
+    "focus": "Nagrania na trzech nowych kitach do Twojego odsłuchu; poprawki z oficjalnego 1.8 do następnej wersji",
+    "branch": "main",
+    "head": "d5d6000",
+    "next": "Ty: przed zapisem projektu zapisz kit w jego slocie. Ja: nagrania do odsłuchu, potem poprawki z 1.8",
+    "updated_at": "2027-01-01T21:44:00+01:00",
+    "now": "W tle: dwóch agentów ocenia trzy nowe kity; zaczynam poprawki z oficjalnego 1.8"
   },
   "epics": [
     {
@@ -989,7 +989,7 @@
       "id": "E8.18",
       "epic": "E8",
       "status": "do zrobienia",
-      "title": "Ty (1 min): obrazek podglądu repo: Settings → General → Social preview → Edit → Upload, plik docs/lichomat/img/social-preview.png (GitHub nie ma do tego API). Obrazek w repo pokazuje już ekran PLAY z 0.14",
+      "title": "Ty (1 min): obrazek podglądu repo: Settings → General → Social preview → Edit → Upload, plik docs/lichomat/img/social-preview.png (GitHub nie ma do tego API). Obrazek w repo pokazuje już ekran PLAY z 0.15",
       "updated": "2027-01-01"
     },
     {
@@ -1532,6 +1532,20 @@
       "updated": "2027-01-01"
     },
     {
+      "id": "E8.29",
+      "epic": "E8",
+      "status": "zrobione",
+      "title": "0.15 na LXR, werdykt 1.01: „fest dobrze”. Pięć pytań z listy (stary akord pod nową stopą, miejsce voi, dolna ćwiartka voi, dub, CPU i pk) zostaje na później",
+      "updated": "2027-01-01"
+    },
+    {
+      "id": "E8.30",
+      "epic": "E8",
+      "status": "zrobione",
+      "title": "Wydanie 0.15 na GitHubie: ten sam plik .img, który gra na Twoim LXR, licencje, sumy; tag v0.15, main d5d6000. Bez nagrań: dojdą, gdy ich posłuchasz. Opis mówi też o oficjalnym 1.8 i o pułapce przy zapisie projektu",
+      "updated": "2027-01-01"
+    },
+    {
       "id": "E10.30",
       "epic": "E10",
       "status": "zrobione",
@@ -1590,8 +1604,8 @@
     {
       "id": "E10.38",
       "epic": "E10",
-      "status": "w toku",
-      "title": "0.15: tło zostaje przy zmianie wzorca, kitu i projektu; voi z dawnym 25 w środku gałki, a głośna góra na finał; mov, col, dub i LFO dają więcej. Uwagi z kontroli naprawione, plik czeka na próbę na LXR",
+      "status": "zrobione",
+      "title": "0.15: tło zostaje przy zmianie wzorca, kitu i projektu; voi z dawnym 25 w środku gałki, a głośna góra na finał; mov, col, dub i LFO dają więcej. Zagrane na LXR i wydane 1.01",
       "updated": "2027-01-01"
     },
     {
@@ -1599,6 +1613,13 @@
       "epic": "E10",
       "status": "w toku",
       "title": "Nagrania na właściwym składzie: kick, sub kick, sub bass, soczysty clap, perkusjonalia zamiast crasha, przygaszone CHH i OHH; bez cowbelli i kong. Trzy nowe kity, na nich odsłuch 0.15",
+      "updated": "2027-01-01"
+    },
+    {
+      "id": "E10.40",
+      "epic": "E10",
+      "status": "w toku",
+      "title": "Poprawki z oficjalnego 1.8 (14.12.2026), których jeszcze nie mamy: zapis projektu nie nadpisuje oglądanego kitu; kit wczytany z wzorcem gra z własnym drv stopy; nowy projekt ma własne tempo i MIDI; po włączeniu wzorzec wraca ze swoim kitem; spokojniejsze potencjometry",
       "updated": "2027-01-01"
     }
   ],
@@ -1752,6 +1773,12 @@
       "date": "2027-01-01",
       "title": "v0.14 wydane: tło na gałkach (E10.33–E10.36, E8.27, E8.28)",
       "summary": "Ekran PLAY gra tym, co leży pod groovem: djf dub voi col, na drugiej stronie mov gat snd drt, a BAR < zabiera wszystko do domu i oddaje z powrotem. Nic pod SHIFT poza undo, wzorzec gra dokładnie tak, jak jest zapisany. Wyświetlacz bez połówek znaków, kity z 1.7 brzmią znów jak tam. Ten sam plik gra na Twoim LXR od 1.01: „ogólnie jest dobrze”. 275 testów na hoście, 385 w emulatorze (1 pominięty), 156 we wtyczce. Otwarte: odczyt CPU z 0.14 i pełna lista sprawdzeń na sprzęcie."
+    },
+    {
+      "id": "M26",
+      "date": "2027-01-01",
+      "title": "v0.15 wydane: tło zostaje (E10.37, E10.38, E8.29, E8.30)",
+      "summary": "Tło zrobione z bitu zostaje pod każdym następnym wzorcem, kitem i projektem, w tej samej tonacji i z podobną głośnością; nowe robi BAR < dwa razy. voi ma dawne 25 w środku i głośną górę na finał, mov, col i dub dają więcej. Ten sam plik gra na Twoim LXR od 1.01: „fest dobrze”. 288 testów na hoście (też z kontrolą pamięci), 386 w emulatorze (1 pominięty), 156 we wtyczce. Otwarte: pełna lista sprawdzeń na sprzęcie, odczyt CPU z LXR, nagrania na nowych kitach."
     }
   ],
   "questions": [
@@ -5716,6 +5743,11 @@
       "n": 727,
       "at": "2027-01-01 19:49",
       "text": "E10.38: 0.15 jest gotowe do próby na LXR, w folderze build/images/0.15-proba: plik na kartę, ściąga i lista sprawdzeń na kwadrans. Trzech agentów próbowało obalić uwagi z kontroli i żadnej nie obaliło, więc dziesięć poprawek jest w gałęzi, każda za pełnym zestawem testów. Najważniejsze: tło po zmianie kitu jest tak głośne jak przedtem, gdziekolwiek stało voi; finał z voi, mov i col do końca nie wychodzi już ponad bit o 9 dB, tylko najwyżej o 4; nic z nowego bitu nie dokleja się do starego tła; dalekie dźwięki snd po zmianie nie stoją z jednego boku. Testy: 288 na komputerze, te same z kontrolą pamięci, 386 w emulatorze (1 pominięty). Symulator: CPU 72–77 i pk 84–91 z wszystkimi gałkami do końca. Na LXR 0.15 jeszcze nie grało i nikt go nie słuchał. E10.39: głosy do trzech nowych kitów są zaprojektowane i zmierzone, zostało złożenie kitów, ich kontrola i nagrania."
+    },
+    {
+      "n": 728,
+      "at": "2027-01-01 21:44",
+      "text": "E8.29, E8.30, E10.38: 0.15 jest wydane na GitHubie, z tym samym plikiem, który gra na Twoim LXR. Pięciu agentów czytało opis i paczkę przed publikacją: plik bez uwag, w tekstach poprawiłem kilkadziesiąt zdań. Dwie nowości z tej kontroli. Erica Synths wydała 14 grudnia oficjalne 1.8; większość jego poprawek mieliśmy już wcześniej, reszta idzie do następnej wersji (E10.40). I stara pułapka z 1.7: zapis projektu wkłada grający dźwięk do slotu kitu oglądanego ostatnio na LOAD albo SAVE, więc najpierw zapisz kit w jego slocie, potem projekt. Sprawdzone w emulatorze, tak samo jak obejście. E10.39: trzy nowe kity są złożone, ocenia je dwóch agentów."
     }
   ]
 }
