@@ -949,8 +949,8 @@ static void __attribute__((noinline)) IN_ITCM_RAM pfx_echo(const float *in, floa
 	const float n1 = 1.f / (float)n, dSend = (sendTo - s.send) * 2.f * n1;
 	const float cHp = onePole(170.f + 530.f * walk, FS_HALF), cLp = onePole(6500.f - 4000.f * k - 5000.f * walk, FS_HALF);
 	/* what the echo is fed goes through two low-passes: hats in it fill the gaps between the hits with hiss. It is as dark
-	 * or as bright as the bed is, and LICHOMAT v0.15: opens with the knob; and its two heads go further apart */
-	const float k2 = k * k, cIn = onePole(2874.f * expf(1.3863f * (2.f * bed_colour() - 1.f) + 0.5f * k), FS_HALF);
+	 * or as bright as the bed is, wherever the knob stands. LICHOMAT v0.15: with the knob its two heads go further apart */
+	const float k2 = k * k, cIn = onePole(2874.f * expf(1.3863f * (2.f * bed_colour() - 1.f)), FS_HALF);
 	const float toL = 0.25f - 0.2f * k2, toR = 0.3f - 0.2f * k2;
 	const float wow = 3.f + 9.f * k;
 	/* the slow LFO and the flutter, stepped per block and drawn as lines */
