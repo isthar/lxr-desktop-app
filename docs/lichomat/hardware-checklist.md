@@ -154,7 +154,8 @@ steps of U62–U67 were not reported one by one, so they stay open.
 **LICHOMAT 0.15.** 0.14 with a bed that stays over another pattern, kit or project, and with more even knobs on PLAY: the
 middle of `voi` is what 25 was. Install `LXR_V2_LICHOMAT_0.15.img`; H1 then shows `v0.15 unofficial`. **0.15 changes no file
 format.** Run U68–U70 on it first, on a project of your own, then what is open of U62–U67: U68 takes the place of step 3
-of U65, and U70 has the figures for step 3 of U62.
+of U65, and U70 has the figures for step 3 of U62. On 1 January 2027 the owner played it on one LXR-02 and had it
+released; what the owner said is in the run sheet. The steps of U68–U70 were not reported one by one, so they stay open.
 
 **What you need**
 
@@ -2417,7 +2418,7 @@ Update files under test (filled in when the files were built):
 | `LXR_V2_LICHOMAT_0.12.img` | `94fda7e164387b5de464fbb4c65f8f56b5e41516d864f437b390a40759479187` | `8c329ba`, the code of the tag `v0.12`, built on a Mac; this is the file the owner installed on 31 December 2026 | the GitHub release `v0.12`; the checksum is in its notes |
 | `LXR_V2_LICHOMAT_0.13.img` | a trial, not released | ebe7f26 | the owner's trial folder |
 | `LXR_V2_LICHOMAT_0.14.img` | `20aa12450073c1315dc1faa65a8265a9757e1c86997d448e53ac591967d2c1d3` | `403065b`, the tag `v0.14`, built on a Mac | the GitHub release `v0.14` |
-| `LXR_V2_LICHOMAT_0.15.img` | `b3b98c9164dd7e10b41187fae66a686ce7be4207102c6e7a364f6b26f343caa4` | `7585d88`, branch `v0.15-bed`, built on a Mac | the owner's trial folder |
+| `LXR_V2_LICHOMAT_0.15.img` | `b3b98c9164dd7e10b41187fae66a686ce7be4207102c6e7a364f6b26f343caa4` | the tag `v0.15`, built on a Mac; the same file as the trial of `7585d88` | the GitHub release `v0.15` |
 
 The LICHOMAT file is the one CI builds, the file the release attaches (spec §14). Download it with
 `gh run download 40435442579 --repo isthar/lxr-desktop-app -n lichomat-firmware-3527cbc935eac5d629f08c1970336a45e4a5606f`
@@ -2516,9 +2517,9 @@ Results (PASS, FAIL or SKIPPED, with the date and the values asked for under **R
 | U65 | | 2027-01-01 | the owner asks whether the bed can be kept over a change of kit, pattern and so on. Open: all steps |
 | U66 | | 2027-01-01 | the owner's report: the modulations could do a little more. Open: all steps |
 | U67 | | 2027-01-01 | the owner's report: `dub` and the modulations could do a little more; no word of hissing hats or changed kits. Open: all steps |
-| U68 | | | |
-| U69 | | | |
-| U70 | | | |
+| U68 | | 2027-01-01 | the owner's report on 0.15: very good, nothing to repair. Open: all steps |
+| U69 | | 2027-01-01 | the same report; no place of `voi` named. Open: all steps |
+| U70 | | 2027-01-01 | no reading of the CPU page. Open: all steps |
 | X1 | | | |
 | X2 | | | |
 | X3 | | | |

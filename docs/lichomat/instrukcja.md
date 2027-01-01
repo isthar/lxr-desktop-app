@@ -5,8 +5,7 @@ i nie wspiera.
 
 - Instalacja i droga z powrotem: [Instalacja i powrót do 1.7](#instalacja-i-powrót-do-17).
 - Pierwszy groove krok po kroku: [praca z LICHOMAT](praca-z-lichomat.md).
-- **Stan:** 0.15 czeka na pierwsze granie na LXR, 0.14 grał na jednym. Pełna [lista sprawdzeń](hardware-checklist.md) jest
-  jeszcze otwarta.
+- **Stan:** 0.15 grał na jednym LXR-02; pełna [lista sprawdzeń](hardware-checklist.md) jest jeszcze otwarta.
 
 ## Ściąga: granie na żywo
 

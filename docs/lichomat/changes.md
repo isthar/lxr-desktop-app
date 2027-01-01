@@ -347,7 +347,7 @@ to 30 and gets loud above that; the full checks on the device are still open.
 and `LR`, `8B` and `16B` are values past the end of its lists.
 
 Version 0.15 keeps the bed when everything above it changes, and gives the knobs of PLAY more way and a more even one. It
-has not been played on an LXR-02 yet.
+has been played on one LXR-02; the full checks on the device are still open.
 
 - **The bed stays.** A bed that has been up for two bars stays when the pattern, the kit or the project changes while
   the sequencer runs: the same chord in the same key at about the same level, over as many changes as you make. The new

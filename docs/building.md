@@ -15,7 +15,7 @@ repository's root folder.
 
 ## Installing LICHOMAT
 
-Download `LXR_V2_LICHOMAT_0.14.img` from the
+Download `LXR_V2_LICHOMAT_0.15.img` from the
 [releases](https://github.com/isthar/lxr-desktop-app/releases) (0.12 was the first version with a
 ready-made update file) or [build it](#building-lichomat-on-a-mac). `shasum -a 256 <file>` (on Windows
 `certutil -hashfile <file> SHA256`) prints the checksum of a downloaded file; it must be the one in the
@@ -24,7 +24,7 @@ release's notes.
 Back up the SD card, then install the file like any other update, see
 [Installing the update](#installing-the-update). First delete every other `LXR*.img` file from the SD
 card: the updater installs the first one it finds. After the update the start-up screen shows
-`LICHOMAT` and `v0.14 unofficial`.
+`LICHOMAT` and `v0.15 unofficial`.
 
 ## Going back to the official firmware
 
@@ -131,7 +131,7 @@ When the build has finished it shows where the update file is and how to install
 ```
 ======================================================================
   Firmware update file:
-    .../lxr-desktop-app/build/release/LXR_V2_LICHOMAT_0.14.img
+    .../lxr-desktop-app/build/release/LXR_V2_LICHOMAT_0.15.img
   ...
 ```
 

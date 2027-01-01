@@ -3,8 +3,9 @@
 **Free, unofficial firmware that puts a living background under the groove of the Erica Synths LXR-02, on four
 knobs.** One says how much of it there is, one what colour it has, from a cellar to all air; beside them a DJ filter
 and a tape echo. Under the same knobs: how it moves over 16 bars, how the beat cuts it, soft sounds far behind, and
-dirt. Your pattern plays exactly as you wrote it. Mute the kick and the room opens. Gone too far? One button takes it all
-home, pressed again it brings it all back.
+dirt. Your pattern plays exactly as you wrote it. Go to another pattern, kit or project: the drums change, the
+background stays. Mute the kick and the room opens. Gone too far? One button takes it all home, pressed again it brings
+it all back.
 
 ![LICHOMAT Emu on the PLAY screen: voi, col and dub are turned up, then mov, gat and snd on the second page; BAR < takes it all home and brings it back](docs/lichomat/img/emu-play.gif)
 
@@ -12,9 +13,9 @@ LICHOMAT turns the drum machine into a groovebox for minimal groove techno. It i
 Synths published under the GPL, and not made, approved or supported by them. The same firmware also runs on
 a Mac, as an app and as a VST3/AU plugin.
 
-> **Status: in development, played on one LXR-02.** Version 0.14 was installed and played on one real LXR-02 on
-> 1 January 2027, 0.12 the day before. With 0.12 the CPU page of that device read 70 %, 92 % at its peak, with four
-> effects at full; for 0.14 there is no reading yet. The full checks on the device are still open
+> **Status: in development, played on one LXR-02.** Versions 0.14 and 0.15 were installed and played on one real
+> LXR-02 on 1 January 2027, 0.12 the day before. With 0.12 the CPU page of that device read 70 %, 92 % at its peak, with
+> four effects at full; for 0.15 there is no reading yet. The full checks on the device are still open
 > ([hardware checklist](docs/lichomat/hardware-checklist.md)). Installing it is safe to undo: the
 > LXR's SD-card updater never changes, so the official firmware goes back on the same way.
 
@@ -31,10 +32,10 @@ then [Praca z LICHOMAT](docs/lichomat/praca-z-lichomat.md), a groove in five min
   rotation, and a rhythm page: 20 ready rhythms, hits spread evenly, swing.
 - **Atmosphere** (0.4): a reverb with freeze and ducking by one voice, a delay synced to the tempo
   and a DJ filter.
-- **Playing live** (0.3, 0.14): a background under the groove with its amount, colour, movement, gate and sounds on
-  a knob each; a DJ filter, a dub echo and dirt; two buttons that take it all home and back, at once or as a glide to
-  the next four bars. LFOs, velocity and steps reach the same knobs. Fill mode, mute scenes, rolls down to 1/32, slides
-  on Drum 1–3.
+- **Playing live** (0.3, 0.14, 0.15): a background under the groove with its amount, colour, movement, gate and sounds
+  on a knob each, which stays over a change of pattern, kit or project; a DJ filter, a dub echo and dirt; two buttons
+  that take it all home and back, at once or as a glide to the next four bars. LFOs, velocity and steps reach the same
+  knobs. Fill mode, mute scenes, rolls down to 1/32, slides on Drum 1–3.
 - **Timing** (0.1, 0.5): an exact tempo, a shuffle that moves whole steps, no dropped notes as a MIDI
   clock slave, one Note On per hit, every voice starting at its own sample.
 - **Kits**: twelve kits in slots 52–63, most of them for groove techno, with demos
@@ -62,17 +63,18 @@ Audio Unit are made from source for now.
 
 ## On the LXR-02
 
-The ready-made update file, `LXR_V2_LICHOMAT_0.14.img`, is in the
-[releases](https://github.com/isthar/lxr-desktop-app/releases), with sound examples.
+The ready-made update file, `LXR_V2_LICHOMAT_0.15.img`, is in the
+[releases](https://github.com/isthar/lxr-desktop-app/releases).
 
 Back up the SD card first. Copy the file to its top folder and delete any other `LXR*.img` there. Hold
 the encoder while switching the LXR on, until "LXR Updater" appears; after "Update OK!" it starts
-LICHOMAT, and the start-up screen shows `LICHOMAT` and `v0.14 unofficial`. The official update file,
+LICHOMAT, and the start-up screen shows `LICHOMAT` and `v0.15 unofficial`. The official update file,
 `LXR_V2_V1.7.img`, goes back on the same way.
 
-For a first try, start a pattern, press the second mode button until the display shows `djf dub voi col`, and turn
-knob 3 (`voi`, how much background) to 20 or 30: there it sits under the groove. Higher up it gets loud, which is
-for a break or a finale. Then turn knob 4 (`col`, its colour) from end to end.
+For a first try, switch the LXR on, start a pattern, press the second mode button until the display shows
+`djf dub voi col`, and press BAR <: a ready-made background comes in, with knob 3 (`voi`, how much of it) in the middle.
+Turn that one to taste, up to the end for a break or a finale, and knob 4 (`col`, its colour) from end to end. A few bars
+later go to another pattern: SHIFT and step 16, then the pattern's step. The drums change, the background stays.
 
 To build the file yourself on a Mac, run `tools/setup-toolchain.sh` once, then `tools/check.sh`. Everything about
 building, installing, going back and troubleshooting: [building and installing](docs/building.md).
