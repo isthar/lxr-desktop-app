@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2027-01-01 21:44",
+    "updated": "2027-01-01 22:21",
     "phase": "Etap 5: 0.15 wydane",
     "focus": "Nagrania na trzech nowych kitach do Twojego odsłuchu; poprawki z oficjalnego 1.8 do następnej wersji",
     "branch": "main",
     "head": "d5d6000",
     "next": "Ty: przed zapisem projektu zapisz kit w jego slocie. Ja: nagrania do odsłuchu, potem poprawki z 1.8",
-    "updated_at": "2027-01-01T21:44:00+01:00",
-    "now": "W tle: dwóch agentów ocenia trzy nowe kity; zaczynam poprawki z oficjalnego 1.8"
+    "updated_at": "2027-01-01T22:21:00+01:00",
+    "now": "W tle: trzech agentów naprawia braki względem 1.8, jeden poprawia trzy nowe kity do nagrań"
   },
   "epics": [
     {
@@ -1543,6 +1543,13 @@
       "epic": "E8",
       "status": "zrobione",
       "title": "Wydanie 0.15 na GitHubie: ten sam plik .img, który gra na Twoim LXR, licencje, sumy; tag v0.15, main d5d6000. Bez nagrań: dojdą, gdy ich posłuchasz. Opis mówi też o oficjalnym 1.8 i o pułapce przy zapisie projektu",
+      "updated": "2027-01-01"
+    },
+    {
+      "id": "E8.31",
+      "epic": "E8",
+      "status": "w toku",
+      "title": "Modwerk: wpis LICHOMAT opisuje wydanie 0.15 (tło z własnego bitu, które zostaje przy zmianie wzorca, kitu i projektu) zamiast 0.12 ze scatterem; PR #3323 wysłany 1.01 po Twoim „tak”, czeka na scalenie po ich stronie",
       "updated": "2027-01-01"
     },
     {
@@ -5748,6 +5755,11 @@
       "n": 728,
       "at": "2027-01-01 21:44",
       "text": "E8.29, E8.30, E10.38: 0.15 jest wydane na GitHubie, z tym samym plikiem, który gra na Twoim LXR. Pięciu agentów czytało opis i paczkę przed publikacją: plik bez uwag, w tekstach poprawiłem kilkadziesiąt zdań. Dwie nowości z tej kontroli. Erica Synths wydała 14 grudnia oficjalne 1.8; większość jego poprawek mieliśmy już wcześniej, reszta idzie do następnej wersji (E10.40). I stara pułapka z 1.7: zapis projektu wkłada grający dźwięk do slotu kitu oglądanego ostatnio na LOAD albo SAVE, więc najpierw zapisz kit w jego slocie, potem projekt. Sprawdzone w emulatorze, tak samo jak obejście. E10.39: trzy nowe kity są złożone, ocenia je dwóch agentów."
+    },
+    {
+      "n": 729,
+      "at": "2027-01-01 22:21",
+      "text": "E8.31: nowy opis LICHOMAT-a wysłany do Modwerka jako PR #3323, po Twoim „tak”. Mówi o 0.15 zamiast o 0.12 ze scatterem, którego już nie ma. Ich kontrola opisu przeszła, pozostałe testy u nich jeszcze trwają. E10.40: trzech agentów naprawia to, czego w porównaniu z oficjalnym 1.8 jeszcze brakuje, każdy błąd najpierw z testem, który go pokazuje. Zapis projektu do właściwego kitu, drv stopy i długość ścieżki zapisana jako 0 są już w gałęziach; trwa autozapis i potencjometry."
     }
   ]
 }
