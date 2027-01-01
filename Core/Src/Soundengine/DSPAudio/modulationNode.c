@@ -251,7 +251,8 @@ void modNode_updateValue(ModulationNode* vm, float val)
 	{
 		if((knob == 0) && (PLAY_TARGET_BIT(vm->destination) & PLAY_TARGETS_HEARD))
 			return;		//nothing to turn, and what a step does there stays
-		newValue = playTarget_mod(vm->destination, originalValue, vm->amount * (val*2.f-1.f));
+		//the knob itself: with originalValue the compiler splits the sum above in two, and a voice's whole numbers land one beside 1.7's
+		newValue = playTarget_mod(vm->destination, knob, vm->amount * (val*2.f-1.f));
 	}
 	if(vm->destination < 128)
 	{

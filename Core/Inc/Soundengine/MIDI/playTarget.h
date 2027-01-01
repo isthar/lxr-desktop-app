@@ -36,7 +36,7 @@ static inline uint8_t playTarget_heard(uint8_t id)
 }
 uint8_t playTarget_id(uint16_t par);		/* 247-250 for one of the four knobs, 0 for any other parameter */
 uint16_t playTarget_par(uint16_t id);		/* and back; any other id is the parameter itself */
-float playTarget_mod(uint16_t id, float knob, float by);	/* what an LFO or the velocity makes of a knob that is up, by: -1..1 */
+float playTarget_mod(uint16_t id, uint8_t par, float by);	/* what an LFO or the velocity makes of a knob that is up, by: -1..1 */
 void playTarget_apply(uint16_t id, uint8_t value);	/* to the sound; the knob stays where it is (ParameterArray.c) */
 
 #endif /* PLAYTARGET_H_ */
