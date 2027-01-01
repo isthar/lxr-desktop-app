@@ -98,9 +98,10 @@ static struct
 	uint8_t gone;				/* there has been no kick for more than a beat */
 	float free;				/* how far the bed has come up since: most of the way in a bar, all of it in four */
 	float mean, now, hold;			/* the room's mean square in the groove, and what it is now; how far it is held */
-	float cl, cr, bh, lp[6], hp[6];		/* the top's corner, left and right; the low cuts */
+	float cl, cr, bh, lp[8], hp[6];		/* the top's corner, left and right; the low cuts */
+	float soft, rise;			/* the floor's second pole; what the leveller lets the tide and the bright end add */
 	int16_t last[2], out[N_MAX];		/* the return at half the rate, L and R in turn; before it, the sounds beside it */
-} v = { .norm = 1.f, .open = 0.5f, .held = 1.f };
+} v = { .norm = 1.f, .open = 0.5f, .held = 1.f, .rise = 1.f };
 
 static inline float clamp01(float x) { return fminf(fmaxf(x, 0.f), 1.f); }
 static inline float pfx_dB(float x) { return expf(0.11512925f * x); }
@@ -390,7 +391,7 @@ static void pfx_voidOff(void)
 	v.norm = norm;
 	v.fb = fb;
 	v.open = 0.5f;
-	v.held = 1.f;
+	v.held = v.rise = 1.f;
 	bed_cut();	/* its sounds are in this room: when the guard has taken it they begin anew */
 	bed_chordClear();
 	bed_forget();
@@ -438,6 +439,8 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 		v.floor = way->floor;
 		v.topTo = way->top / way->floor;
 		v.airTo = way->air / way->floor;
+		v.soft = (way->soft > 0.f) ? onePole(way->soft, FS_HALF) : 1.f;
+		v.rise = way->rise;
 		v.free = way->open;
 		pfx_late = fmaxf(pfx_late - (float)BED_LOOK * bars, 0.f);
 	}
@@ -595,8 +598,9 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 	if(!v.gone)
 		v.open += VOID_SLOW * (0.5f * (low * low + over * over) - v.open);
 	/* one that is nearly all middle, with little under and over it, gives no more than the others. With no kick it may come
-	 * up by 3 dB; and in the bright, where an ear takes the same power for more, it has 1.5 dB less */
-	const float most = VOID_MOST * (1.f + v.free) * (1.f - 0.3f * clamp01(2.f * bed_colour() - 1.f));
+	 * up by 3 dB; and in the bright, where an ear takes the same power for more, it has 1.5 dB less. But it is measured
+	 * as if the knob were at its end: what the tide and the bright end add may have what the knob leaves */
+	const float most = VOID_MOST * (1.f + v.free) * (1.f - 0.3f * clamp01(2.f * bed_colour() - 1.f)) * fminf(v.rise, 1.f / (v.level * v.level));
 	v.held = sqrtf(fminf(1.f, most * v.loud / (v.wetMs + 1e-9f)) / fmaxf(v.open, 0.3f));
 	/* the louder of the two gains in all: of the kit's own the void takes over what it has itself, all of that
 	 * from a quarter of the knob on */
@@ -644,6 +648,17 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 		deep[i + 1] = fr;
 		rest[i] = l - fl;
 		rest[i + 1] = r - fr;
+	}
+	if(v.soft < 1.f)	/* in the dark the floor falls by another pole */
+		for(uint32_t i = 0; i + 1 < frames; i += 2)
+		{
+			deep[i] = v.lp[6] += v.soft * (deep[i] - v.lp[6]);
+			deep[i + 1] = v.lp[7] += v.soft * (deep[i + 1] - v.lp[7]);
+		}
+	else
+	{
+		v.lp[6] = fl;
+		v.lp[7] = fr;
 	}
 	for(uint32_t i = 0; i + 1 < frames; i += 2)
 	{

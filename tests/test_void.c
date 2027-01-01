@@ -729,7 +729,8 @@ TEST(VO33_the_bright_is_not_held_back)
 
 TEST(VO12_the_movement)
 {
-	/* the look of the room itself, eight times a bar over 192 bars with a kick in each */
+	/* the look of the room itself, eight times a bar over 192 bars with a kick in each. It lets go over six bars from a
+	 * phrase's line on, and from one bar to the next it is no step */
 	static double top[193];
 	for (int m = 0; m <= 127; m += (m < 120) ? 40 : 7) {
 		double lo = 99, hi = -99, peak = 0, last = -1;
@@ -754,13 +755,18 @@ TEST(VO12_the_movement)
 		}
 		double trough = 0;
 		for (int p = 1; p < 12; p++)
-			trough += top[16 * p + 3] / 11;		/* and three bars after the line it is down */
-		printf("movement %3d: the top moves by %.1f dB, %.1f from a phrase's fourth bar to its fifteenth\n", m, hi - lo, peak - trough);
+			trough += top[16 * p + 6] / 11;		/* and six bars after the line it is down */
+		double step = 0;
+		for (int b = 17; b < 193; b++)
+			step = fmax(step, fabs(top[b] - top[b - 1]));
+		printf("movement %3d: the top moves by %.1f dB, %.1f from a phrase's seventh bar to its fifteenth, %.1f at most from bar to bar\n", m,
+			hi - lo, peak - trough, step);
 		if (m == 0)
 			ASSERT_TRUE(hi - lo < 0.1);
 		else {
-			ASSERT_TRUE(peak - trough > 6 * m / 127.);
-			ASSERT_TRUE(hi - lo < 15);
+			ASSERT_TRUE(peak - trough > 10 * m / 127.);
+			ASSERT_TRUE(hi - lo > 18 * m / 127. && hi - lo < 24);
+			ASSERT_TRUE(step < 6);
 			ASSERT_TRUE(same < 4);
 		}
 	}
@@ -802,7 +808,7 @@ TEST(VO12_the_movement)
 				at[i / 8] = t;
 		}
 		up += (at[38] - at[25]) / 12;
-		down += (at[38] - at[41]) / 12;
+		down += (at[38] - at[44]) / 12;
 	}
 	printf("it moves up by %.1f dB in an eighth of a bar at most; from a break's end it opens by %.1f dB, and over the line %.1f down\n", rise, up, down);
 	ASSERT_TRUE(rise < 1.5);

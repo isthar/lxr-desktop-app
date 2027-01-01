@@ -70,6 +70,8 @@ typedef struct
 {
 	float floor, top, air;		/**< their gains */
 	float lowL, lowR;		/**< the top's corner, left and right, Hz */
+	float soft;			/**< the corner of the floor's second pole, Hz, 0: it has none */
+	float rise;			/**< the power the tide and the bright end add, 1 or more */
 	float open;			/**< how far it has come up since the kick went: 1 from four bars on */
 } bed_way_t;
 /** bars: the time since the last look; without: how many bars there was no kick; off: a hand has taken it away, so

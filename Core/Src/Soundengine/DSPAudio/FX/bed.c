@@ -610,11 +610,13 @@ void bed_gate(double tick, uint8_t running, bed_gate_t *p)
  * floor, the top and the air in decibels. The middle has the voice of 0.13's void and the balance of the background of
  * records of this kind; along the way from their darkest to their brightest it is the top, from some 500 Hz up, that
  * opens, and only at the end does the floor give way */
-static const struct { float hz, floor, top, air; } shade[3] =
+static const struct { float hz, soft, floor, top, air; } shade[5] =
 {
-	{ 2000.f, -0.5f, -18.f, -31.f },
-	{ 6500.f, -0.5f, -4.3f, -15.f },
-	{ 14000.f, -5.5f, -0.5f, 9.5f },
+	{ 2000.f, 300.f, 5.5f, -28.f, -31.f },
+	{ 3600.f, 640.f, 2.5f, -13.5f, -23.f },
+	{ 6500.f, 6000.f, -0.5f, -4.3f, -15.f },	/* from here on the floor has one pole only */
+	{ 8500.f, 6000.f, -3.f, -2.2f, -2.f },
+	{ 6300.f, 6000.f, -7.5f, -1.5f, 13.5f },
 };
 
 /* a value that goes from one place between -1 and 1 to another, smoothly, now sooner and now later */
@@ -630,6 +632,7 @@ static struct
 	float last, gap;			/* the bars without a kick at the last look, and the longest the pattern has of them */
 	uint8_t off;				/* a hand has taken it away */
 	float from, to, high;			/* how high it was when the phrase began, how high this one goes, and how high it is */
+	float fall;				/* the bars it goes down in */
 	Walk left, right;
 } look = { .colour = 0.5f, .groove = 1.f, .gap = 0.5f };
 
@@ -653,17 +656,18 @@ static float walk(Walk *w, float far)
 	return w->from + (w->to - w->from) * smooth(w->t);
 }
 
-/* The tide: over a phrase the top comes up to its last bars and lets go within two from the line on, each time to
- * another height */
+/* The tide: over a phrase the top comes up to its last bars and lets go from the line on, each time to another height. LICHOMAT
+ * v0.15: within two bars when the kick comes back, as on records, and over six by itself: a deep one would be a step */
 static float tide(float at, uint8_t back)
 {
 	if(bed_phrase(at, back))
 	{
+		look.fall = back ? 2.f : 6.f;
 		look.from = look.high;		/* no jump: the kick may come back when it is halfway up */
 		look.to = (look.to > 0.7f) ? bed_from(0.35f, 0.8f) : bed_from(0.6f, 1.f);
 	}
-	const float in = phrase.in;
-	return look.high = (in < 2.f) ? look.from * (1.f - smooth(0.5f * in)) : look.to * smooth((in - 2.f) * (1.f / 12.f));
+	const float in = phrase.in, fall = fmaxf(look.fall, 2.f);
+	return look.high = (in < fall) ? look.from * (1.f - smooth(in / fall)) : look.to * smooth((in - fall) / (14.5f - fall));
 }
 
 #define CHORD_LIFT 4.f			/* dB: a third of the bed is in the chord's lines, as on the records under a kick */
@@ -691,8 +695,8 @@ const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, floa
 	look.open = clamp01(fminf(look.open, back ? 0.5f : 1.f) + (away ? ((look.open < 0.75f) ? 1.3f : 0.08f) : -0.25f) * bars);
 	const float open = look.open;
 
-	const uint32_t i = (c < 1.f) ? 0 : 1;
-	const float u = c - (float)i;
+	const uint32_t i = (uint32_t)fminf(2.f * c, 3.f);
+	const float u = 2.f * c - (float)i;
 	const float hz = logf(shade[i].hz) + u * logf(shade[i + 1].hz / shade[i].hz);
 	const float t = tide(at, back && bars4), l = walk(&look.left, 0.1f * bars), r = walk(&look.right, 0.146f * bars);
 	/* the chord stands out more when the kick is gone, in the bright, and with the sounds, whose knob it answers at once;
@@ -701,14 +705,18 @@ const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, floa
 	 * more than an ear takes for the chord */
 	look.sound += 0.2f * (bed_knob[BED_SOUND] * (1.f / 127.f) - look.sound);
 	look.groove += 0.1f * (groove - look.groove);
-	const float lift = look.lift = 2.5f * open + 2.f * fmaxf(c - 1.f, 0.f) + look.groove * (CHORD_LIFT + 6.f * fminf(look.sound, 0.5f));
-	const float up = 3.f * open + 14.f * m * (t - 0.3f) * (1.f - 0.35f * open) - 0.25f * lift;
+	const float lift = look.lift = 2.5f * open + 2.f * fmaxf(c - 1.f, 0.f) + look.groove * (CHORD_LIFT + 6.f * fminf(look.sound, 0.5f)) + 4.f * fminf(c - 1.f, 0.f);
+	/* LICHOMAT v0.15: 22 dB of it at the knob's end, a third of them down after the line and two thirds up before the next */
+	const float swell = 22.f * m * (t - 0.35f) * (1.f - 0.35f * open);
+	const float up = 3.f * open + swell - 0.25f * lift;
 	look.way.open = open;
+	look.way.rise = decibels(2.f * fmaxf(swell + 4.f * fmaxf(c - 1.f, 0.f), 0.f));
+	look.way.soft = (c < 1.f) ? expf(logf(shade[i].soft) + u * logf(shade[i + 1].soft / shade[i].soft)) : 0.f;
 	look.way.floor = decibels(shade[i].floor + u * (shade[i + 1].floor - shade[i].floor));
 	look.way.top = decibels(shade[i].top + u * (shade[i + 1].top - shade[i].top) + up);
 	look.way.air = decibels(shade[i].air + u * (shade[i + 1].air - shade[i].air) + up);
-	look.way.lowL = expf(hz + 0.35f * open + 0.4f * m * l);
-	look.way.lowR = expf(hz + 0.35f * open + 0.4f * m * r);
+	look.way.lowL = expf(hz + 0.35f * open + 0.9f * m * l);
+	look.way.lowR = expf(hz + 0.35f * open + 0.9f * m * r);
 	return &look.way;
 }
 
