@@ -12,10 +12,9 @@ LICHOMAT turns the drum machine into a groovebox for minimal groove techno. It i
 Synths published under the GPL, and not made, approved or supported by them. The same firmware also runs on
 a Mac, as an app and as a VST3/AU plugin.
 
-> **Status: in development, played on one LXR-02.** Versions 0.12 and 0.13 were installed and played on one
-> real LXR-02 on 31 December 2026; with 0.12 the CPU page read 70 %, 92 % at its peak, with four effects at
-> full. Version 0.14, this source, passes its tests in the emulator and has not run on a device yet. The full
-> checks on the device are still open
+> **Status: in development, played on one LXR-02.** Version 0.14 was installed and played on one real LXR-02 on
+> 1 January 2027, 0.12 the day before. With 0.12 the CPU page of that device read 70 %, 92 % at its peak, with four
+> effects at full; for 0.14 there is no reading yet. The full checks on the device are still open
 > ([hardware checklist](docs/lichomat/hardware-checklist.md)). Installing it is safe to undo: the
 > LXR's SD-card updater never changes, so the official firmware goes back on the same way.
 
@@ -63,22 +62,20 @@ Audio Unit are made from source for now.
 
 ## On the LXR-02
 
-Version 0.12 is the first with a ready-made update file: `LXR_V2_LICHOMAT_0.12.img`, in the
-[releases](https://github.com/isthar/lxr-desktop-app/releases).
+The ready-made update file, `LXR_V2_LICHOMAT_0.14.img`, is in the
+[releases](https://github.com/isthar/lxr-desktop-app/releases), with sound examples.
 
 Back up the SD card first. Copy the file to its top folder and delete any other `LXR*.img` there. Hold
 the encoder while switching the LXR on, until "LXR Updater" appears; after "Update OK!" it starts
-LICHOMAT, and the start-up screen shows `LICHOMAT` and `v0.12 unofficial`. The official update file,
+LICHOMAT, and the start-up screen shows `LICHOMAT` and `v0.14 unofficial`. The official update file,
 `LXR_V2_V1.7.img`, goes back on the same way.
 
-For a first try, start a pattern, press the second mode button until the display shows `djf dub voi` on its left, and
-turn knob 3 (`voi`, the dark space) to the middle.
+For a first try, start a pattern, press the second mode button until the display shows `djf dub voi col`, and turn
+knob 3 (`voi`, how much background) to 20 or 30: there it sits under the groove. Higher up it gets loud, which is
+for a break or a finale. Then turn knob 4 (`col`, its colour) from end to end.
 
-To build the file yourself on a Mac, run `tools/setup-toolchain.sh` once, then `tools/check.sh`. This source
-is version 0.14, which has not run on a device yet: the background on the knobs, and kits that sound as on
-firmware 1.7 again.
-Everything about building, installing, going back and troubleshooting:
-[building and installing](docs/building.md).
+To build the file yourself on a Mac, run `tools/setup-toolchain.sh` once, then `tools/check.sh`. Everything about
+building, installing, going back and troubleshooting: [building and installing](docs/building.md).
 
 ## Documentation
 

@@ -1,8 +1,6 @@
 # LICHOMAT v0.14: notatki do wydania
 
-<!-- Szkic. Przed wydaniem: liczby testów i pamięci z kodu wydania, stan na urządzeniu, SHA-256 pliku. -->
-
-> **Stan:** 0.14 nie był jeszcze na żadnym LXR-02. Sprawdziły go testy na komputerze, emulator i symulator cykli. Na urządzeniu grały dotąd 0.12 i próbna wersja 0.13. Lista sprawdzeń: U62–U67 w [hardware-checklist.md](hardware-checklist.md).
+> **Stan:** 1 stycznia 2027 firmware 0.14 został wgrany na jeden LXR-02 i na nim grał. Ogólna ocena: dobrze; `voi` siedzi pod groovem na 20–30, a wyżej robi się głośne. Pełna lista sprawdzeń na urządzeniu jest jeszcze otwarta: U62–U67 w [hardware-checklist.md](hardware-checklist.md). 0.13 był próbą i nie wyszedł, więc dla czytelnika 0.14 idzie po 0.12.
 
 LICHOMAT to nieoficjalny firmware dla Erica Synths LXR-02. Nie jest robiony, zatwierdzany ani wspierany przez Erica Synths.
 
@@ -15,6 +13,8 @@ Przed instalacją skopiuj całą kartę SD na komputer.
 1. Skopiuj `LXR_V2_LICHOMAT_0.14.img` do głównego folderu karty bez zmiany nazwy i usuń stamtąd każdy inny plik `LXR*.img`.
 2. Wyłącz LXR, włóż kartę, przytrzymaj przycisk enkodera i włącz LXR. Trzymaj, aż pojawi się `LXR Updater`.
 3. Poczekaj na `Update OK!`. Ekran startowy pokazuje `LICHOMAT` i `v0.14 unofficial`.
+
+SHA-256 pliku: `20aa12450073c1315dc1faa65a8265a9757e1c86997d448e53ac591967d2c1d3`.
 
 Powrót: usuń `LXR_V2_LICHOMAT_0.14.img` i zainstaluj tak samo 0.12 albo oficjalny `LXR_V2_V1.7.img` od Erica Synths. Updater się nie zmienia, a kity, wzorce, projekty i piosenki zostają na karcie. Komunikaty błędów updatera wyjaśnia [building.md](../building.md#troubleshooting) (po angielsku).
 
@@ -35,6 +35,8 @@ Przycisk PERF otwiera pierwszą stronę, a potem przełącza je tam i z powrotem
 - **Zmień kit**, a tło starego zostanie jeszcze na trzy takty pod nowym groovem.
 - **Moduluj:** `VOI COL SND DUB DJF` są na końcu listy celów LFO, velocity i kroków. LFO ma nowe `8B` i `16B`: osiem i szesnaście taktów, zawsze razem z frazą.
 - **Tempo** jest o jedno kliknięcie enkodera w lewo od `djf`.
+
+**Na start:** `voi` 20–30, `col` w środku, `snd` 40, `mov` 40. Głośniejsza reszta `voi` to zapas na break albo finał.
 
 Cała ściąga: [instrukcja](instrukcja.md#ściąga-granie-na-żywo).
 
@@ -59,6 +61,7 @@ Cała ściąga: [instrukcja](instrukcja.md#ściąga-granie-na-żywo).
 
 ## Znane ograniczenia
 
+- `voi` powyżej ok. 30 jest na LXR głośne, a ustawienie, które BAR < wpuszcza zaraz po włączeniu, ma `voi` 64. Skręć je do 20–30.
 - Zapis projektu w trakcie grania może na końcu krótko zabrzęczeć, jak w oryginalnym firmware.
 - Pozostałe ograniczenia 0.12 zostają.
 
@@ -68,4 +71,9 @@ LICHOMAT to wolne oprogramowanie na licencji GNU General Public License w wersji
 
 ## Jak to sprawdzono
 
-<!-- przed wydaniem uzupełnij liczby -->
+- Testy na hoście: 275, emulator: 385 (jeden pominięty), wtyczka: 156 w Debug i w Release; wszystkie pozostałe przechodzą.
+- Ten sam zestaw testów na hoście przechodzi też z ASan i UBSan.
+- Głosy 29 kitów porównano w symulatorze z kodem maszynowym 1.7.
+- Koszt CPU jest policzony w symulatorze cykli: ze wszystkimi ośmioma gałkami w górze 73–76 %, w szczycie 85–90 %. Odczytu z LXR dla 0.14 jeszcze nie ma.
+- Pamięć: DTCM + RAM 472 104 B, budżet projektu 498 568 B.
+- Na LXR-02: patrz „Stan” na początku i tabela wyników w [hardware-checklist.md](hardware-checklist.md).

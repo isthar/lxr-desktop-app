@@ -148,6 +148,8 @@ said is in the run sheet, and 0.14 is the answer: the kinds, the kick by hand an
 BAR > take them home and back; the display's wrong letters are fixed, and the ping-pong delay and the LFOs of kits made on
 1.7 sound as there again. Install `LXR_V2_LICHOMAT_0.14.img`; H1 then shows `v0.14 unofficial`. **0.14 changes no file
 format.** Run U62–U67 on it, on a project of your own. It takes the place of U50–U61, except U55 (the rhythm page) and U56.
+On 1 January 2027 the owner played it on one LXR-02 and had it released; what the owner said is in the run sheet. The
+steps of U62–U67 were not reported one by one, so they stay open.
 
 **What you need**
 
@@ -2463,12 +2465,12 @@ Results (PASS, FAIL or SKIPPED, with the date and the values asked for under **R
 | U59 | |  | dropped with 0.14 |
 | U60 | | 2026-12-31 | the owner's report on 0.13: the display shows `jf` or `*.F` for `DJF` at times, the second press repairs it (fixed in 0.14). Replaced by U62 |
 | U61 | | | |
-| U62 | | | |
-| U63 | | | |
+| U62 | | 2027-01-01 | the owner's report: it starts and plays, good on the whole; no wrong display reported, no reading of the CPU page. Open: all steps |
+| U63 | | 2027-01-01 | the owner's report: `voi` is still loud, it plays well up to 20–30, the loud end may serve a finale; `col` could do a little more. Open: steps 1 and 2 |
 | U64 | | | |
-| U65 | | | |
-| U66 | | | |
-| U67 | | | |
+| U65 | | 2027-01-01 | the owner asks whether the bed can be kept over a change of kit, pattern and so on. Open: all steps |
+| U66 | | 2027-01-01 | the owner's report: the modulations could do a little more. Open: all steps |
+| U67 | | 2027-01-01 | the owner's report: `dub` and the modulations could do a little more; no word of hissing hats or changed kits. Open: all steps |
 | X1 | | | |
 | X2 | | | |
 | X3 | | | |

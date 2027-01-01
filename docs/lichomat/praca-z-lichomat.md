@@ -95,7 +95,8 @@ W domu:
 Na scenie: PERF otwiera PLAY, PERF jeszcze raz przechodzi na drugą stronę. Całość na jednym ekranie:
 [ściąga](instrukcja.md#ściąga-granie-na-żywo).
 
-1. **Tło wjeżdża.** Kręć `voi` do 64. Albo BAR >: gałki same dojadą na początek czterotaktu, do tego, co grało ostatnio.
+1. **Tło wjeżdża.** Kręć `voi` do 20–30: tam siedzi pod bitem, a głośniejsza reszta gałki zostaje na break albo finał.
+   Albo BAR >: gałki same dojadą na początek czterotaktu, do tego, co grało ostatnio.
 2. **Barwa zamiast głośności.** Przez następne minuty kręć już tylko `col`: od piwnicy w lewo do powietrza w prawo. Druga
    strona, `mov` 40: tło oddycha samo co 16 taktów i masz wolne ręce.
 3. **Dźwięki w tle.** `snd` do ok. 40: cichy akord wychodzi z tła, a w nim odzywają się dalekie dźwięki. Co 16 taktów

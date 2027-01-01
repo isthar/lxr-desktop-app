@@ -255,7 +255,6 @@ The new settings are in the menu only, without MIDI or NRPN. Saving a project wh
 briefly at the end, as in the original firmware.
 
 Version 0.13 gives `voi` four kinds, puts the kick under a finger and says on the display what the buttons do.
-It has not run on an LXR-02 yet.
 
 - **Kinds of the void.** SHIFT + step 1 on the PLAY screens goes to the next one; it is also `vkd`, after `srt`.
   `room` (`rom`) is 0.12's dark space, to the last bit. `screech` (`scr`): a howl answers the hits, jumps up or
@@ -283,7 +282,8 @@ It has not run on an LXR-02 yet.
 0.13 changes no file format and has no new MIDI or NRPN. It was a trial, played on one LXR-02 and not released.
 
 Version 0.14 makes the PLAY page an instrument for what lies under the groove. The effects are on knobs, nothing of them
-is behind SHIFT, and the pattern plays exactly as it is written. It has not run on an LXR-02 yet.
+is behind SHIFT, and the pattern plays exactly as it is written. It has been played on one LXR-02, where `voi` sits at 20
+to 30 and gets loud above that; the full checks on the device are still open.
 
 - **Two screens, eight knobs.** `djf dub voi col`, and under the same four knobs `mov gat snd drt`. The second mode button
   opens the first and then goes between the two; its LED blinks on the second.

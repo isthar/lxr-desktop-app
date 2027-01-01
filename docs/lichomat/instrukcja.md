@@ -5,7 +5,7 @@ i nie wspiera.
 
 - Instalacja i droga z powrotem: [Instalacja i powrót do 1.7](#instalacja-i-powrót-do-17).
 - Pierwszy groove krok po kroku: [praca z LICHOMAT](praca-z-lichomat.md).
-- **Stan:** 0.13 grał na jednym LXR-02, 0.14 jeszcze na żadnym; [lista sprawdzeń](hardware-checklist.md) jest otwarta.
+- **Stan:** 0.14 grał na jednym LXR-02; pełna [lista sprawdzeń](hardware-checklist.md) jest jeszcze otwarta.
 
 ## Ściąga: granie na żywo
 
@@ -23,7 +23,7 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 |---|---|
 | ![Strona 1 ekranu PLAY w emulatorze: djf, dub, voi, col](img/emu-play.png) | ![Strona 2: mov, gat, snd, drt](img/emu-play2.png) |
 
-- Zacznij od `voi` 64, `col` w środku, `snd` 40, `mov` 40.
+- Zacznij od `voi` 20–30, `col` w środku, `snd` 40, `mov` 40. Wyżej `voi` robi się głośne: to zapas na break albo finał.
 - `djf` i `col` nic nie zmieniają na 64, reszta na 0. `col`, `mov` i `gat` działają na tło z `voi` i `snd`: bez niego ich
   nie słychać. `col` rozjaśnia też echo `dub`.
 - **Wycisz stopę** (dla tła to zawsze głos 1): tło samo się otwiera, prawie całe już w pierwszym takcie. Stopa wraca i w dwa
@@ -38,7 +38,8 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 
 - Dioda BAR < świeci, gdy jest co zabrać do domu. BAR > mruga po drodze.
 - Gałka ruszona po drodze zostaje w Twojej ręce.
-- Zaraz po włączeniu gałki są w domu, więc BAR < od razu wpuszcza ciche tło, a BAR > wprowadza je płynnie.
+- Zaraz po włączeniu gałki są w domu, więc BAR < od razu wpuszcza gotowe tło (`voi` 64, `snd` 40, `mov` 40), a BAR >
+  wprowadza je płynnie. Za głośno? Skręć `voi` do 20–30.
 - Wzorzec, tempo i wyciszenia zostają.
 
 ### Pod krokami
@@ -189,8 +190,8 @@ jest tylko reszta.
 ### Tło: `voi col mov gat snd`
 
 - `voi` to ciemna przestrzeń za bitem, zrobiona z samego bitu. Stoi w niej cichy, nieruchomy akord w tonacji Twojej stopy.
-  Miks zostaje cały z przodu. Stopa chowa tło, a między stopami podnosi się ono z powrotem. Każdy ruch gałki słychać: 32
-  to ledwo cień, 64 tło, 127 bardzo dużo.
+  Miks zostaje cały z przodu. Stopa chowa tło, a między stopami podnosi się ono z powrotem. Na sprawdzonym LXR siedzi pod
+  groovem na 20–30. Wyżej robi się głośne, a 127 to bardzo dużo: zapas na break albo finał.
 - `col` zmienia barwę, a głośność prawie nie. W lewo zostaje piwnica z samym dołem, w środku ciemny pokój, w prawo jasne
   powietrze. Od barwy zależy też, jakie dźwięki siedzą w `snd`: ciemno to niski pomruk, jaśniej dalekie tony, na końcu
   stal.
@@ -556,7 +557,7 @@ Z powrotem: `bpm` na 2 albo więcej. Drobiazgi:
   | Gałki | `CPU` | `pk` |
   |---|---|---|
   | wszystkie w domu | 38–41 | 49–53 |
-  | ciche tło: `voi` 64, `snd` 40, `mov` 40 | 57–60 | 70–74 |
+  | gotowe tło z BAR <: `voi` 64, `snd` 40, `mov` 40 | 57–60 | 70–74 |
   | siedem na 127, `djf` w środku | 68–71 | 81–86 |
   | wszystkie osiem | 73–76 | 85–90 |
 
