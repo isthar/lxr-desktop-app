@@ -72,10 +72,23 @@ static uint8_t atmo_void, atmo_sounds;	/* their knobs */
 static float atmo_low, atmo_lp[4];
 
 /* LICHOMAT v0.14: the size and the tone turn what is in the room into something else at once. A hand does that step by
- * step; a new kit under a void that is up would click, so the room keeps the old one's until the void has left it */
+ * step; a new kit under a void that is up would click, so the room keeps the old one's until the void has left it, or a
+ * hand takes it from there */
 static volatile uint8_t atmo_sizeLater, atmo_toneLater;
-static INDTCMZ float atmo_sizeIn, atmo_toneIn;	/* what the room has now: how far a step goes counts from there */
-#define ATMO_JUMP (8.f / 127.f)
+static INDTCMZ float atmo_sizeIn, atmo_toneIn;	/* what the room has now */
+#define ATMO_HAND (8.f / 127.f)				/* as far as a hand goes in one look at the knob, */
+#define ATMO_JUMP (8.5f / 127.f)			/* and what is further: no hand, but another kit */
+
+/* what it has is in and is to be v, where the knob was at was before: whether it goes there now, or a part of the way */
+static uint8_t atmo_roomTo(float v, float was, float *in, volatile uint8_t *later)
+{
+	const uint8_t far = (fabsf(v - *in) > ATMO_JUMP) && perfFx_voidActive();
+	*later = far;
+	if(far && (fabsf(v - was) > ATMO_JUMP))
+		return 0;
+	*in = !far ? v : (v > *in) ? *in + ATMO_HAND : *in - ATMO_HAND;
+	return 1;
+}
 
 /* LICHOMAT v0.14: the ring of input allpass i, and where it writes next */
 __fp16 *atmo_spare(uint32_t i, uint32_t *w)
@@ -314,8 +327,7 @@ void atmo_setParam(uint16_t paramNr, float v)
 	case PAR_FX_DELAY_SYNC:
 	{
 		float *const par = &atmo_par[ATMO_BLOCK + (paramNr - PAR_REV_SIZE)];
-		const float in = (paramNr == PAR_REV_SIZE) ? atmo_sizeIn : atmo_toneIn;
-		const uint8_t later = (fabsf(v - in) > ATMO_JUMP) && perfFx_voidActive();
+		const float was = *par;
 		*par = v;
 		if(paramNr == PAR_REV_DUCK_SRC)
 		{	/* plan D40: off dr1 dr2 dr3 snr cym hat; off resets the follower */
@@ -329,15 +341,13 @@ void atmo_setParam(uint16_t paramNr, float v)
 		/* plan D36: size, tone, predelay and modulation reach the reverb */
 		if(paramNr == PAR_REV_SIZE)
 		{
-			atmo_sizeLater = later;
-			if(!later)
-				atmo_room(Reverb_setSize, atmo_sizeIn = v);
+			if(atmo_roomTo(v, was, &atmo_sizeIn, &atmo_sizeLater))
+				atmo_room(Reverb_setSize, atmo_sizeIn);
 		}
 		else if(paramNr == PAR_REV_TONE)
-		{
-			atmo_toneLater = later;
-			if(!later)
-				atmo_setReverb(Reverb_setTone, atmo_toneIn = v);	/* tracker Q31: 64 is fw 1.7's composition 64/127 */
+		{	/* tracker Q31: 64 is fw 1.7's composition 64/127 */
+			if(atmo_roomTo(v, was, &atmo_toneIn, &atmo_toneLater))
+				atmo_setReverb(Reverb_setTone, atmo_toneIn);
 		}
 		else if(paramNr == PAR_REV_PREDELAY)
 			atmo_setReverb(Reverb_setDelayTime, v);

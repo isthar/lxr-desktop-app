@@ -1381,9 +1381,16 @@ TEST(VO32_another_size_and_tone)
 	PLAY(was, BEAT, 0, { 10, VOID, 110 });
 	PLAY(out, BEAT, 0, { 10, VOID, 110 }, { 2000, SIZE, 20 }, { 2000, TONE, 110 });
 	ASSERT_TRUE(memcmp(was, out, sizeof was) == 0);
-	/* nor does the kit after that one, which is near it but not near what sounds */
+	/* the kit after that one is near it, but not near what sounds: that is a hand's step for the room and no more */
+	PLAY(was, BEAT, 0, { 10, VOID, 110 }, { 3000, SIZE, 100 - 8 }, { 3000, TONE, 64 + 8 });
 	PLAY(out, BEAT, 0, { 10, VOID, 110 }, { 2000, SIZE, 20 }, { 2000, TONE, 110 }, { 3000, SIZE, 24 }, { 3000, TONE, 106 });
-	ASSERT_TRUE(memcmp(was, out, sizeof was) == 0);
+	double off = 0, all = 0;
+	for (int i = 0; i < BLOCKS * N; i++) {
+		off += ((double)was[i] - out[i]) * ((double)was[i] - out[i]);
+		all += (double)was[i] * was[i];
+	}
+	printf("the kit after that one: off by %.1f dB of the mix\n", 10 * log10(off / all + 1e-12));
+	ASSERT_TRUE(off < 1e-5 * all);
 	PLAY(was, BEAT, 0, { 10, VOID, 110 }, { 3000, CUT, 0 }, { 3700, VOID, 110 });
 	PLAY(out, BEAT, 0, { 10, VOID, 110 }, { 2000, SIZE, 20 }, { 2000, TONE, 110 }, { 3000, CUT, 0 }, { 3700, VOID, 110 });
 	ASSERT_TRUE(memcmp(was, out, 3700 * N * sizeof *was) == 0);
@@ -1393,6 +1400,20 @@ TEST(VO32_another_size_and_tone)
 		PLAY(out, BEAT, 0, { 0, what, 100 }, { 10, VOID, 110 }, { 2000, what, 97 });
 		ASSERT_TRUE(memcmp(was, out, 2000 * N * sizeof *was) == 0);
 		ASSERT_TRUE(memcmp(was + 2000 * N, out + 2000 * N, 1000 * N * sizeof *was) != 0);
+		/* and after such a kit the knob is not dead: the room follows a hand from where it is, and is soon where the knob is */
+		static int16_t there[BLOCKS * N];
+		PLAY(there, BEAT, 0, { 0, what, 40 }, { 10, VOID, 110 });
+		PLAY(was, BEAT, 0, { 0, what, 90 }, { 10, VOID, 110 }, { 1000, what, 30 });
+		PLAY(out, BEAT, 0, { 0, what, 90 }, { 10, VOID, 110 }, { 1000, what, 30 }, { 1100, what, 31 }, { 1110, what, 32 }, { 1120, what, 33 },
+			{ 1130, what, 34 }, { 1140, what, 35 }, { 1150, what, 36 }, { 1160, what, 37 }, { 1170, what, 38 }, { 1180, what, 39 }, { 1190, what, 40 });
+		ASSERT_TRUE(memcmp(was, out, 1100 * N * sizeof *was) == 0);
+		double held = 0, hand = 0;
+		for (int i = (BLOCKS - 1000) * N; i < BLOCKS * N; i++) {
+			held += ((double)was[i] - there[i]) * ((double)was[i] - there[i]);
+			hand += ((double)out[i] - there[i]) * ((double)out[i] - there[i]);
+		}
+		printf("%s: off by %.1f dB of what it was\n", what == SIZE ? "size" : "tone", 10 * log10(hand / held + 1e-9));
+		ASSERT_TRUE(hand < 0.05 * held);
 	}
 }
 
