@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2026-12-31 23:30",
-    "phase": "Etap 5: 0.12 wydane; 0.14 po Twoim werdykcie z 31.12: tło na gałkach, po recenzji, przed próbą na LXR",
-    "focus": "0.14: tło na gałkach. Poprawki po recenzji zrobione, trwa druga kontrola",
+    "updated": "2027-01-01 01:46",
+    "phase": "Etap 5: 0.12 wydane; 0.14 po Twoim werdykcie z 31.12: tło na gałkach, po dwóch kontrolach, przed próbą na LXR",
+    "focus": "0.14: tło na gałkach. Poprawki po drugiej kontroli w kodzie, trwa krótka kontrola samych poprawek",
     "branch": "main",
-    "head": "a7f1cae",
-    "next": "Ty: nic na teraz. Po drugiej kontroli dostaniesz obraz 0.14 na próbę, krótką ściągę i nagrania",
-    "updated_at": "2026-12-31T23:30:00+01:00",
-    "now": "Druga, niezależna kontrola 0.14: silnik, strona PLAY, modulacja, zapas procesora, brzmienie na 28 kitach"
+    "head": "c6d4576",
+    "next": "Ty: nic na teraz. Po tej kontroli dostaniesz obraz 0.14 na próbę, krótką ściągę i nagrania starego i nowego voi",
+    "updated_at": "2027-01-01T01:46:00+01:00",
+    "now": "Krótka, niezależna kontrola samych poprawek 0.14: silnik, panel i kity, brzmienie na 28 kitach, obraz na urządzenie"
   },
   "epics": [
     {
@@ -1570,8 +1570,8 @@
       "id": "E10.36",
       "epic": "E10",
       "status": "w toku",
-      "title": "0.14: nowa strona PLAY: djf dub voi col i mov gat snd drt, BAR < i BAR > do domu i z powrotem, nic pod SHIFT poza undo; błędy z recenzji poprawione, trwa druga kontrola",
-      "updated": "2026-12-31"
+      "title": "0.14: nowa strona PLAY: djf dub voi col i mov gat snd drt, BAR < i BAR > do domu i z powrotem, nic pod SHIFT poza undo; poprawki po dwóch kontrolach w kodzie, trwa krótka kontrola samych poprawek",
+      "updated": "2027-01-01"
     }
   ],
   "milestones": [
@@ -5652,6 +5652,11 @@
       "n": 721,
       "at": "2026-12-31 23:30",
       "text": "E10.35, E10.36: recenzja 0.14 skończona, ok. 40 uwag, wszystkie prawdziwe poprawione. Najważniejsze: w tle stoi teraz cichy, nieruchomy akord w tonacji stopy, jak na kawałkach wzorcowych; tło otwiera się bez stopy w jeden takt i wraca w dwa; col zmienia barwę, a nie głośność; echo cichnie razem z faderami; modulacja i kroki zawsze oddają gałkom to, co było. Testy: 265 na komputerze i 382 w emulatorze przechodzą."
+    },
+    {
+      "n": 722,
+      "at": "2027-01-01 01:46",
+      "text": "E10.36: druga kontrola 0.14 nie znalazła niczego, co blokuje granie, dała szesnaście poprawek i wszystkie są w kodzie. Akord tła trafia w tonację stopy od pierwszego taktu, także w intro bez stopy; echo schodzi z faderami od razu i nie znika pod zamkniętym djf; BAR < ma jedną zasadę: słychać coś, to do domu, nie słychać nic, to wraca całe ostatnie ustawienie; stopa kilku kitów, którą zmieniła wcześniejsza poprawka MIDI, brzmi znów jak na 1.7. Testy: 272 na komputerze i 384 w emulatorze przechodzą."
     }
   ]
 }
