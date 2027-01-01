@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2027-01-01 04:43",
-    "phase": "Etap 5: 0.12 wydane; 0.14 (tło na gałkach) gotowe do próby na Twoim LXR",
-    "focus": "0.14 czeka na Twoją próbę na LXR: plik i ściągi w build/images/0.14-proba, nagrania w build/images/odsluch-0.14",
+    "updated": "2027-01-01 11:58",
+    "phase": "Etap 5: 0.14 wydane (tło na gałkach); 0.15 w pomiarach",
+    "focus": "0.14 wydane. Teraz 0.15: tło, które zostaje przy zmianie kitu i wzorca, spokojniejsza gałka voi, więcej z modulacji, dub i barwy",
     "branch": "main",
-    "head": "4d309c8",
-    "next": "Ty: wgraj 0.14 i przejdź dziesięć punktów z CO-SPRAWDZIC.txt (ok. 10 minut). Publicznie dalej jest 0.12; 0.14 wyjdzie, gdy powiesz, że jest dobre",
-    "updated_at": "2027-01-01T04:43:00+01:00",
-    "now": "Nic w tle: 0.14 czeka na Twoją próbę"
+    "head": "403065b",
+    "next": "0.15: wynik pomiarów i trzech niezależnych projektów, potem budowa i testy. Ty, gdy chcesz: posty o 0.14 z filmem (build/images/promo-0.14)",
+    "updated_at": "2027-01-01T11:58:00+01:00",
+    "now": "W tle: pomiary i projekt 0.15 (tło przez zmianę kitu i wzorca, prawo gałki voi, zakres modulacji, dub i col)"
   },
   "epics": [
     {
@@ -989,8 +989,8 @@
       "id": "E8.18",
       "epic": "E8",
       "status": "do zrobienia",
-      "title": "Ty (1 min): obrazek podglądu repo: Settings → General → Social preview → Edit → Upload, plik docs/lichomat/img/social-preview.png (GitHub nie ma do tego API). Obrazek z 31.12 pokazuje ekran PLAY z 0.12",
-      "updated": "2026-12-31"
+      "title": "Ty (1 min): obrazek podglądu repo: Settings → General → Social preview → Edit → Upload, plik docs/lichomat/img/social-preview.png (GitHub nie ma do tego API). Obrazek w repo pokazuje już ekran PLAY z 0.14",
+      "updated": "2027-01-01"
     },
     {
       "id": "E8.19",
@@ -1500,8 +1500,8 @@
       "id": "E8.24",
       "epic": "E8",
       "status": "do zrobienia",
-      "title": "Ty, gdy chcesz: wrzuć posty o 0.12 (PL i EN) z filmem: build/images/promo-0.12",
-      "updated": "2026-12-31"
+      "title": "Ty, gdy chcesz: wrzuć posty o 0.14 (PL i EN) z filmem: build/images/promo-0.14",
+      "updated": "2027-01-01"
     },
     {
       "id": "E8.25",
@@ -1513,15 +1513,22 @@
     {
       "id": "E8.26",
       "epic": "E8",
-      "status": "w toku",
-      "title": "Modwerk: wpis LICHOMAT mówi o wydaniu 0.12 (efekty, gotowy plik, grane na jednym LXR-02, pełne sprawdzenia otwarte); PR #3310 z isthar/modwerk, czeka na scalenie",
-      "updated": "2026-12-31"
+      "status": "zrobione",
+      "title": "Modwerk: wpis LICHOMAT mówi o wydaniu 0.12 (efekty, gotowy plik, grane na jednym LXR-02, pełne sprawdzenia otwarte); PR #3310 scalony 31.12",
+      "updated": "2027-01-01"
     },
     {
       "id": "E8.27",
       "epic": "E8",
-      "status": "do zrobienia",
-      "title": "Ty: 0.14 na LXR, ok. 10 minut: plik i dziesięć punktów do sprawdzenia w build/images/0.14-proba, nagrania w build/images/odsluch-0.14",
+      "status": "zrobione",
+      "title": "0.14 na LXR, werdykt 1.01: ogólnie dobrze; voi gra na 20–30, wyżej jest głośne i może się przydać na finał; modulacje, dub i barwa mogłyby dawać trochę więcej; pytanie, czy tło da się utrzymać przez zmianę kitu i wzorca",
+      "updated": "2027-01-01"
+    },
+    {
+      "id": "E8.28",
+      "epic": "E8",
+      "status": "zrobione",
+      "title": "Wydanie 0.14 na GitHubie: gotowy plik .img, siedem nagrań, film 62 s, licencje, sumy; tag v0.14, main 403065b; README, instrukcja i opis repo pod 0.14",
       "updated": "2027-01-01"
     },
     {
@@ -1578,6 +1585,13 @@
       "epic": "E10",
       "status": "do zrobienia",
       "title": "Następny obraz, drobiazgi znalezione przy kontroli 0.14: autozapis potrafi podwoić jeden blok dźwięku (1,5 ms, tak jak w 0.13); drive filtra stopy ustawiony ręcznie ginie przy wczytaniu kitu (tak jak na 1.7); BAR > lądujący dokładnie ze zmianą wzorca zostawia echo starego wzorca do jednego okrążenia; ze strony rytmu LFO i FILTER nie wychodzą na swoje strony, trzeba przez PERF",
+      "updated": "2027-01-01"
+    },
+    {
+      "id": "E10.38",
+      "epic": "E10",
+      "status": "w toku",
+      "title": "0.15: tło zostaje przy zmianie kitu i wzorca; voi z Twoim 20–30 w środku gałki, a głośna góra na finał; modulacje, dub i barwa dają więcej. Teraz pomiary na Twoich kitach i trzy niezależne projekty",
       "updated": "2027-01-01"
     }
   ],
@@ -1725,6 +1739,12 @@
       "date": "2026-12-31",
       "title": "v0.12 wydane: efekty na żywo, pierwszy gotowy plik na LXR (E10.25–E10.29, E8.22)",
       "summary": "Pierwsze wydanie firmware z gotowym plikiem .img na GitHubie (tag v0.12, main 205489d). Jedna gałka na efekt (djf dub voi drt), scatter w czterech częściach, powroty na PLAY, strona rytmu. Ten sam plik gra na Twoim LXR od 31.12: voi i dub „zajebiste”, CPU 70, pk 92. 240 testów na hoście, 367 w emulatorze bez błędów (1 pominięty). Otwarte: pełna lista sprawdzeń na sprzęcie."
+    },
+    {
+      "id": "M25",
+      "date": "2027-01-01",
+      "title": "v0.14 wydane: tło na gałkach (E10.33–E10.36, E8.27, E8.28)",
+      "summary": "Ekran PLAY gra tym, co leży pod groovem: djf dub voi col, na drugiej stronie mov gat snd drt, a BAR < zabiera wszystko do domu i oddaje z powrotem. Nic pod SHIFT poza undo, wzorzec gra dokładnie tak, jak jest zapisany. Wyświetlacz bez połówek znaków, kity z 1.7 brzmią znów jak tam. Ten sam plik gra na Twoim LXR od 1.01: „ogólnie jest dobrze”. 275 testów na hoście, 385 w emulatorze (1 pominięty), 156 we wtyczce. Otwarte: odczyt CPU z 0.14 i pełna lista sprawdzeń na sprzęcie."
     }
   ],
   "questions": [
@@ -5669,6 +5689,11 @@
       "n": 723,
       "at": "2027-01-01 04:43",
       "text": "E10.36, E8.27, E10.37: 0.14 gotowe do próby na Twoim LXR. Trzecia kontrola i krótkie spojrzenie świeżym okiem na gotowy folder dały ostatnie poprawki: mov rusza tło już od pierwszego START po włączeniu (wcześniej dopiero od 17. taktu), kit, którego drive zostawia w miksie stałe napięcie, nie dusi już echa, a echo nie opada samo w przerwie dłuższej niż półtorej minuty. Testy: 275 na komputerze, 384 w emulatorze i 156 we wtyczce przechodzą. Na LXR 0.14 jeszcze nie grało."
+    },
+    {
+      "n": 724,
+      "at": "2027-01-01 11:58",
+      "text": "E8.27, E8.28, E8.26, E10.38: 0.14 jest publiczne. Po Twoim werdykcie z LXR („ogólnie jest dobrze”, wydawać) plik z main zbudował się co do bajta taki sam jak ten, na którym grasz; czysta kopia przeszła 275 testów na komputerze i 385 w emulatorze (1 pominięty). Na stronie wydania są plik na kartę, siedem nagrań, film 62 s, licencje i sumy; opis przeszły dwie niezależne kontrole. Modwerk scalił wpis o 0.12 (PR #3310). Zaczęte 0.15: pomiary, co dzieje się z tłem przy zmianie kitu i wzorca, skąd głośność voi powyżej 30 i ile dają modulacje, dub i col."
     }
   ]
 }
