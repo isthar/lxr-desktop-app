@@ -37,6 +37,9 @@
 #define REVERB_TONE_DAMP_MID	(64.f / 127.f)
 #define REVERB_TONE_DAMP_BRIGHT	0.85f
 #define REVERB_TONE_NONE		255
+//LICHOMAT v0.15: held further than this nothing moves in the loop
+#define REVERB_STILL			0.8f
+#define REVERB_STEP			0.15f	//of a sample
 //LICHOMAT E7.7: the DC blocker of the input, and of the outputs at tone 64: a one-pole high-pass, Hz
 #define REVERB_DC_HZ			5.f
 
@@ -351,7 +354,7 @@ static void Reverb_chunk(Reverb *r, const int16_t *in, uint32_t half, float *out
 	float a[REVERB_CHUNK], b[REVERB_CHUNK], early[REVERB_CHUNK], len0[REVERB_CHUNK], len1[REVERB_CHUNK];
 	__fp16 save[10][REVERB_CHUNK];
 	/* LICHOMAT v0.14: held, the loop loses less, and none of its highs */
-	const float fb = r->feedback + r->hold * (0.9999f - r->feedback), damp = r->lpFeedback.r + r->hold * (1.f - r->lpFeedback.r);
+	const float fb = r->feedback + r->hold * (REVERB_HELD - r->feedback), damp = r->lpFeedback.r + r->hold * (1.f - r->lpFeedback.r);
 
 	const VerbTap tapsL[5] = { Reverb_tap(&r->delay[2], 266, n, save[0]), Reverb_tap(&r->apDelay[1].delay, 1913, n, save[1]),
 		Reverb_tap(&r->delay[3], 996, n, save[2]), Reverb_tap(&r->apDelay[0].delay, 187, n, save[3]), Reverb_tap(&r->delay[1], 1066, n, save[4]) };
@@ -398,7 +401,17 @@ static void Reverb_chunk(Reverb *r, const int16_t *in, uint32_t half, float *out
 	{
 		VerbEq eq = Reverb_eq(&r->eq, 0.5f);
 		VerbModDelay *const m0 = &r->apModDelay[0].delay, *const m1 = &r->apModDelay[1].delay;
-		VerbGlide g0 = { Reverb_modTarget(m0), m0->lp.r, m0->lp.b, len0 }, g1 = { Reverb_modTarget(m1), m1->lp.r, m1->lp.b, len1 };
+		float to0 = Reverb_modTarget(m0), to1 = Reverb_modTarget(m1);
+		if(r->hold > REVERB_STILL)
+		{	/* LICHOMAT v0.15: read between two samples the loop loses some of its highs with every round, all of them in
+			 * eight bars. The glide's steps get smaller than a float has, 0.06 before the end under 1024 and twice that over
+			 * it, and it would stand there for good: the last one is made here */
+			to0 = floorf(m0->lp.b + 0.5f);
+			to1 = floorf(m1->lp.b + 0.5f);
+			if(fabsf(m0->lp.b - to0) < REVERB_STEP) m0->lp.b = to0;
+			if(fabsf(m1->lp.b - to1) < REVERB_STEP) m1->lp.b = to1;
+		}
+		VerbGlide g0 = { to0, m0->lp.r, m0->lp.b, len0 }, g1 = { to1, m1->lp.r, m1->lp.b, len1 };
 		verb_entry(mono, &eq, a, b, &g0, &g1, n);
 		r->eq.lp_out = eq.lp;
 		m0->lp.b = g0.at;
@@ -468,7 +481,8 @@ static void Reverb_chunk(Reverb *r, const int16_t *in, uint32_t half, float *out
 //takes the mean of two frames, and the outputs interpolate linearly from the previous tick (plan D42).
 void Reverb_processWet(Reverb *r, const int16_t *in, float *wetL, float *wetR, uint16_t frames)
 {
-	SineCosine_calc(&r->lfo);
+	if(!(r->hold > REVERB_STILL))	//LICHOMAT v0.15: it waits, and goes on from there
+		SineCosine_calc(&r->lfo);
 	VerbModDelay_setModValue(&r->apModDelay[1].delay, SineCosine_getSine(&r->lfo) * r->modDepth);
 	VerbModDelay_setModValue(&r->apModDelay[0].delay, SineCosine_getCosine(&r->lfo) * r->modDepth);
 	const uint32_t half = (r->decim == 2);

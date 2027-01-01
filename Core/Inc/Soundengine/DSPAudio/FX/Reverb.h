@@ -34,6 +34,7 @@ extern __fp16 REVERB_RAM[REVERB_UNITS * MAX_ALLPASS_SIZE];
 
 
 #define MAX_DELAY_SIZE MAX_ALLPASS_SIZE//(0x800)
+#define REVERB_HELD 0.99998f	//LICHOMAT v0.15: what a held loop keeps of itself with every round: in ten minutes it loses 1 dB
 #define EARLY_TAPS 4
 //LICHOMAT v0.14: the longest of the four allpasses at the input, samples: what lies further back in their
 //rings the bed uses (atmo_spare())
@@ -93,7 +94,7 @@ typedef struct ReverbStruct
 	float modDepth;		/* the LFO's depth: mod, frozen max(mod, 0.3) */
 	uint8_t tone;		/* tracker Q31: the tone 0..127 of Reverb_setTone(), 255 before it */
 	uint8_t fine;		/* LICHOMAT v0.14: 1: the modulated allpasses read between two samples */
-	float hold;		/* LICHOMAT v0.14: 0: the loop is as it is set; to 1: it lets nothing go */
+	float hold;		/* LICHOMAT v0.14: 0: the loop is as it is set; to 1: it lets nothing go, but for REVERB_HELD */
 
 } Reverb;
 

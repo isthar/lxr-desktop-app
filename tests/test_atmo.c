@@ -555,6 +555,65 @@ TEST(RV3_toggle_and_nrpn_99_freeze)
 	(void)rv_stageWet(&seed);
 }
 
+/** the level over 3 kHz, two poles, and of all of it, in two seconds of what comes out */
+static void rv_held(Reverb *r, int seconds, float *high, float *all)
+{
+	int16_t in[128];
+	float wl[64], wr[64], a = 0.f, b = 0.f;
+	double h = 0, e = 0;
+	memset(in, 0, sizeof in);
+	for(int k = 0; k < seconds * 690; k++)
+	{
+		Reverb_processWet(r, in, wl, wr, 64);
+		for(int i = 0; i < 64; i++)
+		{
+			a += 0.35f * (wl[i] - a);
+			b += 0.35f * (wl[i] - a - b);
+			const double y = wl[i] - a - b;
+			if(k >= (seconds - 2) * 690)
+			{
+				h += y * y;
+				e += (double)wl[i] * wl[i];
+			}
+		}
+	}
+	*high = 10.f * (float)log10(h + 1e-30);
+	*all = 10.f * (float)log10(e + 1e-30);
+}
+
+TEST(RV7_a_held_loop_keeps_its_highs)
+{
+	/* LICHOMAT v0.15: the void's room that is held, for a minute: read between two samples, its modulated allpasses took the
+	 * highs away with every round. It loses a tenth of a decibel a minute */
+	static Reverb r;
+	int16_t in[128];
+	float wl[64], wr[64], h0, a0, h1, a1;
+	uint32_t seed = 7;
+	memset(REVERB_RAM, 0, sizeof REVERB_RAM);
+	Reverb_init(&r);
+	Reverb_setDecim(&r, ATMO_REVERB_DECIM);
+	Reverb_setSize(&r, 0.8f);
+	Reverb_setDecay(&r, 0.75f);
+	Reverb_setTone(&r, 64.f / 127.f);
+	Reverb_setMod(&r, 0.5f);
+	r.fine = 1;
+	for(int b = 0; b < 2 * 690; b++)
+	{
+		for(int i = 0; i < 128; i++)
+		{
+			seed = seed * 1664525u + 1013904223u;
+			in[i] = (int16_t)((int32_t)(seed >> 18) - 8192);
+		}
+		Reverb_processWet(&r, in, wl, wr, 64);
+	}
+	r.hold = 1.f;
+	rv_held(&r, 3, &h0, &a0);
+	rv_held(&r, 60, &h1, &a1);
+	printf("RV7: held for a minute: the whole by %.2f dB, over 3 kHz by %.2f; it was at %.1f and %.1f\n", (double)(a1 - a0), (double)(h1 - h0), (double)a0, (double)h0);
+	ASSERT_TRUE(a0 > -60.f);		/* it sounds */
+	ASSERT_TRUE(fabsf(a1 - a0) < 1.f && fabsf(h1 - h0) < 1.5f);
+}
+
 TEST(RV4_half_rate_keeps_rt60)
 {
 	rv_nonFinite = 0;
