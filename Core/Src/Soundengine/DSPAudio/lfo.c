@@ -39,13 +39,12 @@ void lfo_init(Lfo *lfo)
 }
 //-------------------------------------------------------------
 /* LICHOMAT v0.14: an LFO of 8 or 16 bars goes with the sequencer's: it begins on the line, where the phrase does, not
- * where it happened to be when it was set. One that a voice restarts, or whose rate something moves, runs by itself */
+ * where it happened to be when it was set, and no voice restarts it. One whose rate something moves runs by itself */
 #define LFO_8_BARS 12
 #define LFO_16_BARS 13
 static uint8_t lfo_onLine(const Lfo *lfo)
 {
-	return ((lfo->sync == LFO_8_BARS) || (lfo->sync == LFO_16_BARS)) && (lfo->retrigger == 0) && (lfo->modNodeValue == 1.f)
-		&& seqc_isRunning();
+	return ((lfo->sync == LFO_8_BARS) || (lfo->sync == LFO_16_BARS)) && (lfo->modNodeValue == 1.f) && seqc_isRunning();
 }
 /* its phase at the end of this block: the block in which the line falls has the new turn's value already, for the hit on it */
 static uint32_t lfo_linePhase(const Lfo *lfo)
@@ -248,31 +247,19 @@ void lfo_recalcSync()
 	lfo->phaseInc = lfo_calcPhaseInc(lfo->freq,lfo->sync);
 }
 //-------------------------------------------------------------
+static void lfo_restart(Lfo *lfo, uint8_t voice)
+{
+	if((lfo->retrigger == voice + 1) && !lfo_onLine(lfo))
+		lfo->phase = lfo->phaseOffset;
+}
+
 void lfo_retrigger(uint8_t voice)
 {
-	if(voiceArray[0].lfo.retrigger == voice+1)
-	{
-		voiceArray[0].lfo.phase = voiceArray[0].lfo.phaseOffset;
-	}
-	if(voiceArray[1].lfo.retrigger == voice+1)
-	{
-		voiceArray[1].lfo.phase = voiceArray[1].lfo.phaseOffset;
-	}
-	if(voiceArray[2].lfo.retrigger == voice+1)
-	{
-		voiceArray[2].lfo.phase = voiceArray[2].lfo.phaseOffset;
-	}
-	if(snareVoice.lfo.retrigger == voice+1)
-	{
-		snareVoice.lfo.phase = snareVoice.lfo.phaseOffset;
-	}
-	if(cymbalVoice.lfo.retrigger == voice+1)
-	{
-		cymbalVoice.lfo.phase = cymbalVoice.lfo.phaseOffset;
-	}
-	if(hatVoice.lfo.retrigger == voice+1)
-	{
-		hatVoice.lfo.phase = hatVoice.lfo.phaseOffset;
-	}
+	lfo_restart(&voiceArray[0].lfo, voice);
+	lfo_restart(&voiceArray[1].lfo, voice);
+	lfo_restart(&voiceArray[2].lfo, voice);
+	lfo_restart(&snareVoice.lfo, voice);
+	lfo_restart(&cymbalVoice.lfo, voice);
+	lfo_restart(&hatVoice.lfo, voice);
 }
 //-------------------------------------------------------------

@@ -2172,8 +2172,8 @@ def V14_two_sources(t):
 @case
 def V14_lfo_line(t):
     # v0.14: an LFO of 8 or 16 bars goes with the sequencer's: whenever it was set and whenever START comes, a
-    # falling saw stands at the same place of the phrase and is up again for the hit on the line; one that a
-    # voice restarts does not
+    # falling saw stands at the same place of the phrase and is up again for the hit on the line; also one
+    # that has a voice to restart it, as most kits' LFOs do
     def kicks(at, sync, *more):
         script = ('0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 5, 9, 13))
                   + ''.join('600ms param %s\n' % p for p in ('sync_lfo1=%d' % sync, 'wave_lfo1=3', 'amount_lfo1=127',
@@ -2192,8 +2192,8 @@ def V14_lfo_line(t):
         check(all(q <= p for p, q in zip(a[:turn - 1], a[1:turn])) and a[turn - 1] < 0.1 * a[0], 'no saw over the turn: %r' % a)
         if n > turn:
             check(a[turn] > 0.9 * a[0], 'the hit on the line is not up yet: %r' % a[turn - 2:turn + 2])	# the volume slews
-    a = kicks(1000, 12, 'retrigger_lfo1=1')
-    check(min(a) > 0.95 * max(a), 'restarted by each kick it still falls: %r' % a)
+    a, b = kicks(1000, 12), kicks(1000, 12, 'retrigger_lfo1=1')
+    check(all(abs(p - q) <= 0.03 * max(a) for p, q in zip(a, b)), 'rtg takes it from the line: %r' % b)
 
 @case
 def V14_slave(t):
