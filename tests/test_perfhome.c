@@ -635,6 +635,18 @@ TEST(PH17_what_is_no_setting)
 	perfHome_now();
 	ASSERT_EQ(activeParameters[PAR_BED_COLOUR], 100);
 	perfHome_now();
+	/* the filter swept all along, never still for a bar, and the rest closed by hand: that setting stood, and it comes back */
+	put(50);
+	for(int i = 0; i < 48; i++) {
+		activeParameters[PAR_DJ_FILTER] = (uint8_t)(30 + 5 * (i % 8));
+		step(NULL);
+	}
+	for(size_t k = 0; k < KNOBS; k++)
+		activeParameters[knob[k].par] = knob[k].home;
+	bars(3);
+	perfHome_now();
+	ASSERT_TRUE(is(50));
+	perfHome_now();
 }
 
 TEST(PH18_a_step_that_is_held)

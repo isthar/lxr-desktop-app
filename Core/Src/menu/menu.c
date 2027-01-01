@@ -4100,6 +4100,8 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	{ //step range 0-127 value range 0-255!
 		//**AUTOM - translate back into a parameter when sending value to cortex
 		uint8_t tmp=(uint8_t)pgm_read_word(&modTargets[value].param);
+		//LICHOMAT v0.14: what is set here is to be heard, also after BAR<
+		seq_silenceMixSteps(playTarget_heard(tmp), 0);
 		frontPanel_sendData(SEQ_CC, SEQ_SELECT_ACTIVE_STEP,activeParameters[PAR_ACTIVE_STEP]);
 		frontPanel_sendData((uint8_t)
 				(paramNr==PAR_P1_DEST ? SET_P1_DEST : SET_P2_DEST),tmp>>7,tmp&0x7f);
@@ -4107,7 +4109,6 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	}
 
 	case PAR_P1_VAL:
-		//LICHOMAT v0.14: what is set here is to be heard, also after BAR<
 		seq_silenceMixSteps(playTarget_heard((uint8_t)pgm_read_word(&modTargets[activeParameters[PAR_P1_DEST]].param)), 0);
 		frontPanel_sendData(SET_P1_VAL,activeParameters[PAR_ACTIVE_STEP],value);
 		break;

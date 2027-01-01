@@ -175,7 +175,8 @@ static void ph_watch(uint32_t now)
 		if(ph.last[k] == v)
 			continue;
 		ph.last[k] = v;
-		ph.stillAt = now;
+		if(k != FILTER)
+			ph.stillAt = now;	/* the filter is no part of it: a sweep may go on and on */
 		ph_touched(k);
 	}
 	if(up && ((now - ph.stillAt) >= ph_barTime()))
