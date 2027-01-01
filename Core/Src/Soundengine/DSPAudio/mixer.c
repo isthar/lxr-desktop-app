@@ -558,15 +558,21 @@ static float mixer_kickPitch(uint8_t struck, uint8_t running, uint8_t kit)
 	return played ? voiceArray[0].osc.freq : osc_noteFreq(&voiceArray[0].osc, seq_firstNote(0));
 }
 //-----------------------------------------------------------------------
-//LICHOMAT v0.14: the loudest fader of the voices that have played since START, for the echo; less than 0 if none has. One that
-//is muted for a break is still one of them, however long, or the echo would change in the middle of it
+//LICHOMAT v0.14: the loudest fader of the voices that have played since START, for the echo; less than 0 if none ever has. One
+//that is muted for a break is still one of them, however long, or the echo would change in the middle of it; and until something
+//plays after START it is those of before
 static float mixer_loudestFader(uint8_t struck)
 {
-	static INDTCMZ uint8_t played, was;
+	static INDTCMZ uint8_t played, was, anew;
 	const uint8_t runs = seqc_isRunning();
 	float most = -1.f;
-	played = (uint8_t)(((runs && !was) ? 0 : played) | struck);
+	anew |= runs && !was;
 	was = runs;
+	if(struck)
+	{
+		played = (uint8_t)((anew ? 0 : played) | struck);
+		anew = 0;
+	}
 	for(uint8_t v = 0; v < VOICES_COUNT; v++)
 		if(played & (1u << v))
 			most = fmaxf(most, adc_getFaderVolume(v));
