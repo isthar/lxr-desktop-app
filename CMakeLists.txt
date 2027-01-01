@@ -20,7 +20,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
 endif()
 
 project(LXR_V2_STM32F765
-    VERSION 0.14
+    VERSION 0.15
     DESCRIPTION "LICHOMAT, unofficial custom firmware for the Erica Synths LXR-02"
     LANGUAGES C ASM
 )
