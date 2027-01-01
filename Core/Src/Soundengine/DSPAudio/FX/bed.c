@@ -92,8 +92,8 @@ static struct
 	float at, in;			/* the bar the sequencer is in, and which of the phrase's that is */
 	int16_t n;			/* the phrases since the line */
 	uint16_t count;			/* and since the start: no line sets that back */
-	uint8_t anew;			/* the sequencer has started since the last look */
-} phrase;
+	uint8_t anew;			/* the sequencer has started since the last look; from power-on it is about to */
+} phrase = { .anew = 1 };
 
 void bed_started(void) { phrase.anew = 1; }
 

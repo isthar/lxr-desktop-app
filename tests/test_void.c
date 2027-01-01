@@ -26,7 +26,7 @@
  * the sounds leaves the kit's own reverb as it is; VO32 another size and tone of the room do not click in it; VO34 a clock
  * that slows down ends no break, and what a hand has muted is no gap of the pattern's; VO35 the phrases count from the
  * sequencer's start, also from one that the closed room has not seen; VO36 the chord comes out with the sounds' knob in
- * its first half only.
+ * its first half only; VO37 the first phrase from power-on moves as any other does.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -1149,19 +1149,25 @@ static double line(const double *p, double hz)
 
 TEST(VO26_the_chord_is_in_the_key_of_the_kick)
 {
-	/* a kick at 50 Hz: root and fifth are at 800 and 1200, at 56 Hz they are at 896 and 1344 */
-	static const struct { const char *name; double (*kick)(int); int from, to; double root; } run[] = {
-		{ "steady", steady, 1380, 11000, 800 }, { "another key", other, 16500, 27000, 896 },
-		{ "a kick with a tune", tune, 16500, 27000, 800 }, { "another kit", newKit, 4830 + 2760, 18000, 896 },
-		{ "from the start", before, 8280, 8280 + 3450, 896 },
+	/* a kick at 50 Hz: root and fifth are at 800 and 1200, at 56 Hz they are at 896 and 1344. Each line wanders, by 4 dB rms
+	 * and some of it over a quarter of a minute: so a short look is taken several times */
+	static const struct { const char *name; double (*kick)(int); int from, to; double root; int times; } run[] = {
+		{ "steady", steady, 1380, 11000, 800, 2 }, { "another key", other, 16500, 27000, 896, 2 },
+		{ "a kick with a tune", tune, 16500, 27000, 800, 2 }, { "another kit", newKit, 4830 + 2760, 18000, 896, 2 },
+		{ "from the start", before, 8280, 8280 + 3450, 896, 6 },
 	};
-	static double p[NF / 2 + 1];
+	static double p[NF / 2 + 1], one[NF / 2 + 1];
 	bed_set(BED_COLOUR, BED_COLOUR_HOME);
 	for (int i = 0; i < 200; i++)
 		bed_look(0.01f, 0, 0, 0, 1);
 	for (unsigned k = 0; k < sizeof run / sizeof *run; k++)
 		for (int right = 0; right < 2; right++) {
-			chorded(run[k].kick, right, run[k].from, run[k].to, p);
+			memset(p, 0, sizeof p);
+			for (int n = 0; n < run[k].times; n++) {
+				chorded(run[k].kick, right, run[k].from, run[k].to, one);
+				for (int i = 0; i <= NF / 2; i++)
+					p[i] += one[i];
+			}
 			const double root = line(p, run[k].root), fifth = line(p, 1.5 * run[k].root), no = line(p, 1.5 * (1696 - run[k].root));
 			printf("%s, %s: the root stands out by %.1f dB, its fifth by %.1f, that of the other key by %.1f\n", run[k].name,
 				right ? "right" : "left", root, fifth, no);
@@ -1171,18 +1177,26 @@ TEST(VO26_the_chord_is_in_the_key_of_the_kick)
 
 TEST(VO36_the_sounds_knob_and_the_chord)
 {
-	/* the chord comes out with the sounds' knob in its first half; any further and one line alone would ring */
+	/* the chord comes out with the sounds' knob in its first half; any further and one line alone would ring. Each line
+	 * wanders, so each place of the knob has a process of its own, and with it the same way to wander */
 	static double p[NF / 2 + 1];
-	double out[3];
-	bed_set(BED_COLOUR, BED_COLOUR_HOME);
+	double *const out = mmap(NULL, 3 * sizeof *out, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+	ASSERT_TRUE(out != MAP_FAILED);
 	for (int k = 0; k < 3; k++) {
-		bed_set(BED_SOUND, (uint8_t)((k * 127 + 1) / 2));
-		for (int i = 0; i < 200; i++)
-			bed_look(0.01f, 0, 0, 0, 1);
-		chorded(steady, 0, 1380, 11000, p);
-		out[k] = line(p, 1200);
+		int status = -1;
+		fflush(stdout);
+		const pid_t child = fork();
+		if (child == 0) {
+			bed_set(BED_COLOUR, BED_COLOUR_HOME);
+			bed_set(BED_SOUND, (uint8_t)((k * 127 + 1) / 2));
+			for (int i = 0; i < 200; i++)
+				bed_look(0.01f, 0, 0, 0, 1);
+			chorded(steady, 0, 1380, 11000, p);
+			out[k] = line(p, 1200);
+			_exit(0);
+		}
+		ASSERT_TRUE(child > 0 && waitpid(child, &status, 0) == child && status == 0);
 	}
-	bed_set(BED_SOUND, 0);
 	printf("the fifth stands out by %.1f dB, with the sounds in the middle by %.1f, at their end by %.1f\n", out[0], out[1], out[2]);
 	ASSERT_TRUE(out[1] > out[0] + 1.5 && fabs(out[2] - out[1]) < 0.5);
 }
@@ -1338,6 +1352,24 @@ TEST(VO35_the_phrase_begins_with_the_sequencer)
 	}
 	printf("the top at bar 111.5 %.1f dB, at 114.5 %.1f\n", before, after);
 	ASSERT_TRUE(before > after + 3);
+	bed_set(BED_MOVE, 0);
+}
+
+TEST(VO37_the_first_phrase_moves_too)
+{
+	/* from power-on, with no START before this one; each test has a process of its own */
+	double low = 0, high = 0;
+	bed_set(BED_COLOUR, BED_COLOUR_HOME);
+	bed_set(BED_MOVE, 127);
+	for (int i = 0; i < 8 * 16; i++) {
+		const double bar = i / 8., t = dB(bed_look(0.125f, (float)fmod(bar, 0.25), 0, (float)bar, 1)->top);
+		if (bar == 3)
+			low = t;
+		if (bar == 14)
+			high = t;
+	}
+	printf("the top at bar 3 %.1f dB, at 14 %.1f\n", low, high);
+	ASSERT_TRUE(high > low + 5);
 	bed_set(BED_MOVE, 0);
 }
 

@@ -2122,6 +2122,30 @@ def V14_targets(t):
     no_copies_left()
 
 @case
+def V14_first_phrase(t):
+    # v0.14: with mov up the bed comes up over sixteen bars, also over those of the first START from power-on
+    seed = t.seed()
+    base = ('0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 5, 9, 13))
+            + '+50ms press voice6\n' + ''.join('+30ms press step%d\n' % n for n in range(1, 17, 2))
+            + '+90ms press voice4\n+50ms press step5\n+50ms press step13\n')
+    rate, bar = 44140.625, 1.2
+    def hear(more):
+        return samples(t.render(seed, ['--no-start', '--bpm', '200', '--seconds', '20', '--events', t.script(base + more + '1300ms press start\n')])[1])
+    (ch, dry), (_, wet) = hear(''), hear('1000ms param fx_void=90\n1050ms param bed_move=127\n')
+    def level(a, b):	# what the bed adds from some 700 Hz up
+        low = e = 0.0
+        p = range(int((1.3 + a * bar) * rate) * ch, int((1.3 + b * bar) * rate) * ch, ch)
+        for i in p:
+            x = wet[i] - dry[i]
+            low += 0.1 * (x - low)
+            e += (x - low) ** 2
+        return 20 * math.log10(max(math.sqrt(e / len(p)), 1e-3) / 32768)
+    a, b = level(2, 4), level(13, 15)
+    print('the bed in bars 3 and 4 %.1f dBFS, in 14 and 15 %.1f' % (a, b))
+    check(b > a + 3.5, 'mov stands still in the first phrase: %.1f, %.1f dBFS' % (a, b))
+    no_copies_left()
+
+@case
 def V14_lfo_steps(t):
     # v0.14: an LFO that a voice restarts steps with that voice's notes. fw 1.7 starts a note on the block
     # and steps every LFO on the block, so a kick whose LFO moves its own filter is the same kick each
