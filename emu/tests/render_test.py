@@ -2396,8 +2396,8 @@ def V15_kept(t):
     at = lambda bars: round(1000 * (1 + bar * bars))
     pattern = '%dms down shift\n+50ms press step16\n+50ms up shift\n+100ms press step2\n+200ms press mode2\n' % at(5.3)
     project = '%dms down mode3\n+50ms press step11\n+50ms up mode3\n+200ms encoder 1\n+150ms push\n+400ms press mode2\n' % at(5.5)
-    def hear(script, knobs=1, first=0):
-        ch, x = samples(t.render(card, ['--no-start', '--bpm', '120', '--seconds', '%.1f' % (1 + bar * 14), '--pattern', str(first),
+    def hear(script, knobs=1, first=0, bars=14):
+        ch, x = samples(t.render(card, ['--no-start', '--bpm', '120', '--seconds', '%.1f' % (1 + bar * bars), '--pattern', str(first),
                                         '--events', t.script('0ms press mode2\n' + (up if knobs else '') + '1000ms press start\n' + script)])[1])
         return x[::ch]
     def bed(x, dry, a, b):			# what it adds from some 300 Hz up, and how far two keys stand out of it
@@ -2428,6 +2428,15 @@ def V15_kept(t):
     show('with that pattern alone', [new])
     # how loud the mix is takes some bars to come down from the fuller pattern before
     check(abs(now[0] - new[0]) < 4 and all(abs(a - b) < 3 for a, b in zip(now[1:], new[1:])), 'BAR< twice: not a new bed: %r, %r' % (now, new))
+    # a finale: voi, colour and movement up to their ends, and the kick away for two bars. When it is back, a bed that stays is no
+    # louder than the pattern's own
+    loud = ''.join('%dms param %s=127\n' % (at(8) + 40 * k, name) for k, name in enumerate(('fx_void', 'bed_colour', 'bed_move')))
+    away = '%dms press voice1\n%dms press voice1\n' % (at(12) - 90, at(14) - 90)
+    def last(script, first):
+        return bed(hear('1100ms param fx_void=20\n' + script + loud + away, 1, first, 18), hear(script + away, 0, first, 18), 15, 18)[0]
+    kept, own = last(pattern, 0), last('', 1)
+    print('all the way up, after a break: %.1f dBFS, and the pattern\'s own bed %.1f' % (kept, own))
+    check(kept < own + 2, 'the loud end of a bed that stays is %.1f dB louder than that of a new one' % (kept - own))
 
 @case
 def V14_echo(t):

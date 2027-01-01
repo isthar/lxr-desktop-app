@@ -745,9 +745,10 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 		const int32_t l = pfx_half(gain * xl), r = pfx_half(gain * xr);
 		put2(&v.out[i], l, r);
 	}
-	const float whole = v.norm * v.floor;	/* it is measured over a floor of 1, and comes out with the floor's gain */
-	if(!keep.room)
-		v.wetMs += VOID_SLOW * (ms * (whole * whole) / (fmaxf(v.open, 0.3f) * (float)frames) - v.wetMs);
+	/* it is measured over a floor of 1, and comes out with the floor's gain; and a room that stays as if all of the groove had been
+	 * let into it, for there the knob turns the return */
+	const float whole = v.norm * v.floor * (1.f + keep.lift) / (keep.room ? keep.let : 1.f);
+	v.wetMs += VOID_SLOW * (ms * (whole * whole) / (fmaxf(v.open, 0.3f) * (float)frames) - v.wetMs);
 	v.gain = to;
 	v.layer[0] = floor;
 	v.layer[1] = top;
