@@ -20,11 +20,11 @@
 /** all from the main loop but perfHome_boundary().
  * BAR<. Something is heard of the PLAY knobs, or of the steps' own voi, snd and dub: all of them to their defaults at
  * once, these steps silent, the effects' tails cut, the freeze off, no way into the other kit. Nothing is: the setting
- * that last stood for a bar is back at once, and the steps */
+ * that last stood for a bar is back at once, and the steps, whatever it was that the key took home */
 void perfHome_now(void);
 /** BAR>. The same slowly: the knobs arrive on the first line of a 4-bar phrase at least two bars away (stopped: in
  * two seconds); a bass that the filter held back comes there. Called again on the way it arrives on the next
- * bar line. A knob turned meanwhile stays in the hand */
+ * bar line. A knob turned meanwhile, the way into the other kit too, stays in the hand */
 void perfHome_glide(void);
 /** a hand turns the knob of par, whatever it is, and whether or not it can go further */
 void perfHome_touch(uint16_t par);
@@ -35,7 +35,7 @@ uint8_t perfHome_moving(void);
 uint8_t perfHome_bars(void);
 /** something is heard of them, or the freeze is on: BAR< has something to take home */
 uint8_t perfHome_away(void);
-/** at each master boundary, from the sequencer: its 16th */
-void perfHome_boundary(uint32_t absStep);
+/** at each master boundary, from the sequencer: its 16th. fresh: another pattern begins with it, whose steps are heard */
+void perfHome_boundary(uint32_t absStep, uint8_t fresh);
 
 #endif /* PERFHOME_H_ */

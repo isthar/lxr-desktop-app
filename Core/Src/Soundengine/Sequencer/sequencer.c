@@ -462,6 +462,7 @@ static INDTCMZ struct
 	uint32_t own[NUM_TRACKS];	/**< and one with a voi, snd or dub over 0 */
 	uint8_t ofs[NUM_TRACKS];	/**< which of them, for a turn: PLAY_TARGET_BIT() */
 	uint8_t on;			/**< a bit for each track: a value of its is in the sound */
+	uint8_t fresh;			/**< another pattern begins with the next 16th */
 	volatile uint8_t silent;	/**< the targets whose steps are silent, */
 	volatile uint8_t silence;	/**< since now */
 } seq_mix;
@@ -516,10 +517,13 @@ static void seq_mixBack(uint8_t track, uint8_t targets)
 		seq_mix.on &= (uint8_t)~(1u << track);
 }
 //------------------------------------------------------------------------------
+/** the tracks that do not play: without a clock from outside none does, as after STOP */
+static uint8_t seq_silentTracks(void) { return (seq_running && !seqc_clockLost()) ? seq_mutedTracks : 0xffu; }
+//------------------------------------------------------------------------------
 /** from every seq_tick() with a value on the mix */
 static void seq_dropMixLocks(void)
 {
-	const uint8_t gone = seq_running ? seq_mutedTracks : 0xffu, silence = seq_mix.silence ? seq_mix.silent : 0;
+	const uint8_t gone = seq_silentTracks(), silence = seq_mix.silence ? seq_mix.silent : 0;
 	seq_mix.silence = 0;
 	if(!(seq_mix.on & gone) && !silence)
 		return;
@@ -579,12 +583,12 @@ void seq_silenceMixSteps(uint8_t targets, uint8_t silent)
 //------------------------------------------------------------------------------
 uint8_t seq_mixSteps(void)
 {
+	const uint8_t gone = seq_silentTracks();
 	uint8_t ofs = 0;
-	if(seq_running)
-		for(uint8_t track=0;track<NUM_TRACKS;track++)
-			if(!(seq_mutedTracks & (1u << track)))
-				ofs |= seq_mix.ofs[track];
-	return (ofs & ~seq_mix.silent) ? 1 : ofs ? 2 : 0;
+	for(uint8_t track=0;track<NUM_TRACKS;track++)
+		if(!(gone & (1u << track)))
+			ofs |= seq_mix.ofs[track];
+	return (ofs & ~seq_mix.silent) != 0;
 }
 //------------------------------------------------------------------------------
 /** until its track comes round again; one that is muted plays from outside if at all: a beat; two seconds with the
@@ -803,6 +807,11 @@ void seq_setPendingPatternActive()
 		//copy pending pattern to backup buffer
 		seq_copyPatternToBackupBuffer(seq_pendingPattern);
 
+		if(seq_activePattern != seq_pendingPattern)
+		{	//LICHOMAT v0.14: as at START, the one that comes plays as it is written
+			seq_mix.silent = 0;
+			seq_mix.fresh = 1;
+		}
 		seq_activePattern = seq_pendingPattern;
 		//LICHOMAT v0.8 (spec §11): also a reload, the same number, stops the generator's write-back and und
 		seq_patternChanges++;
@@ -2361,7 +2370,8 @@ static void seq_cbStepBoundary(void *ctx, uint32_t absStep)
 	//---------- now check if the master track is at a full beat position to flash the start/stop button --------
 	const uint8_t masterStepPos = seqc_barStep();   //LICHOMAT v0.2: the master bar
 	seq_mixBoundary(absStep);	//LICHOMAT v0.14
-	perfHome_boundary(absStep);	//LICHOMAT v0.11: the knobs arrive at home at its very step
+	perfHome_boundary(absStep, seq_mix.fresh);	//LICHOMAT v0.11: the knobs arrive at home at its very step
+	seq_mix.fresh = 0;
 	seq_muteSceneBoundary(masterStepPos);   //LICHOMAT v0.3: a recalled mute scene (plan D18)
 	if((masterStepPos&3) == 0)
 	{

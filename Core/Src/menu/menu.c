@@ -4107,10 +4107,12 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	}
 
 	case PAR_P1_VAL:
+		seq_silenceMixSteps(PLAY_TARGETS_HEARD, 0);	//LICHOMAT v0.14: what is set here is to be heard, also after BAR<
 		frontPanel_sendData(SET_P1_VAL,activeParameters[PAR_ACTIVE_STEP],value);
 		break;
 
 	case PAR_P2_VAL:
+		seq_silenceMixSteps(PLAY_TARGETS_HEARD, 0);
 		frontPanel_sendData(SET_P2_VAL,activeParameters[PAR_ACTIVE_STEP],value);
 		break;
 	case PAR_TRIG_TIMING:	// LICHOMAT v0.5: the trigger glue reads it at each trigger (plan v0.5)

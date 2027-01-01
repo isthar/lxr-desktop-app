@@ -53,7 +53,8 @@
 #include "Soundengine/USB/usb_manager.h"
 #include "Soundengine/vsched.h"
 #include "seq_random_test.h"
-void perfHome_boundary(uint32_t absStep, uint8_t landings) { (void)absStep; (void)landings; }	/* LICHOMAT v0.11, test_perfhome.c */
+static uint32_t freshAt, freshes;	/* the last 16th in which another pattern began, and how many did */
+void perfHome_boundary(uint32_t absStep, uint8_t fresh) { if (fresh) { freshAt = absStep; freshes++; } }	/* LICHOMAT v0.11, test_perfhome.c */
 #undef patternGen_generate	/* the seam is sequencer.c's; here the generator itself (LICHOMAT v0.8) */
 #include "Soundengine/Sequencer/PatternGen.h"
 
@@ -799,7 +800,7 @@ TEST(sequencer_steps_on_the_mix_are_silenced)
 	ASSERT_EQ(inSound[VOI], 110);
 	ASSERT_EQ(seq_mixSteps(), 1);
 	seq_silenceMixSteps(0x0f, 1);
-	ASSERT_EQ(seq_mixSteps(), 2);
+	ASSERT_EQ(seq_mixSteps(), 0);
 	run(1);
 	ASSERT_EQ(inSound[VOI], KNOB);			/* at once */
 	ASSERT_EQ(inSound[COL], 30);
@@ -809,7 +810,7 @@ TEST(sequencer_steps_on_the_mix_are_silenced)
 	run(8 * 125);
 	ASSERT_EQ(inSound[VOI], KNOB);
 	ASSERT_EQ(inSound[COL], 30);
-	ASSERT_EQ(seq_mixSteps(), 2);
+	ASSERT_EQ(seq_mixSteps(), 0);
 	seq_silenceMixSteps(0x08, 0);			/* a hand on dub */
 	ASSERT_EQ(seq_mixSteps(), 1);
 	run(8 * 125);
@@ -835,6 +836,43 @@ TEST(sequencer_steps_on_the_mix_are_silenced)
 	seq_setRunning(0);
 	run(1);
 	seq_clearPattern(0);
+}
+
+// LICHOMAT v0.14: another pattern plays as it is written, whatever BAR< has silenced in the one before; the same one again
+// does not. The knobs that arrive on its first 16th are told (test_perfhome.c)
+TEST(sequencer_steps_on_the_mix_are_heard_in_another_pattern)
+{
+	reset();
+	memset(inSound, KNOB, sizeof inSound);
+	seq_clearPattern(0);
+	lockStep(3, 0, VOI, 110, 255, 0);
+	seq_copyPattern(0, 1);
+	seq_copyPatternToBackupBuffer(0);
+	freshes = 0;
+	seq_setRunning(1);
+	run(60);
+	ASSERT_EQ(inSound[VOI], 110);
+	seq_silenceMixSteps(0x0f, 1);
+	run(2 * 16 * 125);				/* round and round */
+	ASSERT_EQ(inSound[VOI], KNOB);
+	ASSERT_EQ(freshes, 0);
+	seq_setNextPattern(1);
+	run(14 * 125);
+	ASSERT_EQ(inSound[VOI], KNOB);
+	ASSERT_EQ(freshes, 0);
+	run(2 * 125);
+	ASSERT_EQ(seq_activePattern, 1);
+	ASSERT_EQ(inSound[VOI], 110);
+	ASSERT_EQ(seq_mixSteps(), 1);
+	ASSERT_EQ(freshes, 1);
+	ASSERT_EQ(freshAt % 16, 0);
+	run(2 * 16 * 125);
+	ASSERT_EQ(freshes, 1);
+	seq_setRunning(0);
+	run(1);
+	seq_setNextPattern(0);
+	seq_clearPattern(0);
+	seq_clearPattern(1);
 }
 
 // LICHOMAT v0.14: for how many blocks a hit's velocity counts on the mix: until its track comes round again

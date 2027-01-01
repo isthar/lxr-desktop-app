@@ -7,7 +7,8 @@
  * stopped; PH7 to PH9 called off, transport changes, pressed again late; PH10 the bars it counts; PH11
  * whether anything is up; PH12 back at once, PH13 as a glide; PH14 which setting comes back; PH15 the way into the
  * other kit; PH16 the steps' own values; PH17 what is no setting, and what is set before the bed is up; PH18 a step
- * that is held; PH19 a knob held at its end, and a clock that stops; PH20 an echo that rings on.
+ * that is held; PH19 a knob held at its end, and a clock that stops; PH20 an echo that rings on; PH21 a glide that arrives
+ * as another pattern begins; PH22 the way into the other kit in the hand.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -40,6 +41,7 @@ uint8_t midiParser_originalCcValues[0xff];	/* where a step's own value goes back
 
 static int drops, freezes, running = 1;
 static uint32_t now;		/* the 16th that plays */
+static uint32_t newAt = UINT32_MAX;	/* and the one in which another pattern begins */
 static float filter;		/* what the DJ filter was last told, 0..1, and in which 16th */
 static uint32_t filterAt;
 
@@ -59,7 +61,7 @@ uint8_t perfFx_rings(void) { return (uint8_t)rings; }
 /* the steps that have a voi, snd or dub of their own, and those of them that are silent: a bit a target */
 static uint8_t stepsOf, silent;
 void seq_silenceMixSteps(uint8_t targets, uint8_t off) { silent = (uint8_t)(off ? (silent | targets) : (silent & ~targets)); }
-uint8_t seq_mixSteps(void) { return (stepsOf & ~silent) ? 1 : stepsOf ? 2 : 0; }
+uint8_t seq_mixSteps(void) { return (stepsOf & ~silent) != 0; }
 #define VOI PLAY_TARGET_BIT(247)
 #define SND PLAY_TARGET_BIT(249)
 #define DUB PLAY_TARGET_BIT(250)
@@ -80,7 +82,7 @@ static void setUp(uint32_t step)
 {
 	now = step;
 	systick_ticks = (systick_ticks + STEP_MS - 1u) / STEP_MS * STEP_MS;
-	perfHome_boundary(now);
+	perfHome_boundary(now, now == newAt);
 	systick_ticks += 100u * TICK;		/* somewhere in this 16th */
 	drops = freezes = 0;
 	filter = -1.f;
@@ -108,7 +110,7 @@ static void step(int *most)
 {
 	now++;
 	systick_ticks = (systick_ticks + STEP_MS - 1u) / STEP_MS * STEP_MS;
-	perfHome_boundary(now);
+	perfHome_boundary(now, now == newAt);
 	for(uint32_t i = 0; i < STEP_MS / (5u * TICK); i++) {
 		uint8_t was[KNOBS];
 		for(size_t k = 0; k < KNOBS; k++)
@@ -245,7 +247,7 @@ TEST(PH5_the_bass_comes_back_on_the_one)
 	filter = -1.f;
 	now++;
 	systick_ticks = (systick_ticks + STEP_MS - 1u) / STEP_MS * STEP_MS;
-	perfHome_boundary(now);
+	perfHome_boundary(now, now == newAt);
 	ASSERT_TRUE(filter == 64.f / 127.f);
 	ASSERT_EQ(filterAt, 64u);
 	perfHome_tick();
@@ -313,7 +315,7 @@ TEST(PH7_nothing_comes_after_going_home_at_once)
 		step(NULL);
 	now++;
 	systick_ticks = (systick_ticks + STEP_MS - 1u) / STEP_MS * STEP_MS;
-	perfHome_boundary(now);
+	perfHome_boundary(now, now == newAt);
 	perfHome_now();
 	activeParameters[PAR_FX_DUB] = 90;
 	step(NULL);
@@ -329,7 +331,7 @@ TEST(PH8_started_again_on_the_way)
 	while(now < 30)
 		step(NULL);
 	now = 0;
-	perfHome_boundary(now);
+	perfHome_boundary(now, now == newAt);
 	perfHome_tick();
 	ASSERT_TRUE(home());
 }
@@ -562,19 +564,29 @@ TEST(PH16_the_steps_own_values)
 	ASSERT_EQ(silent, SND);
 	activeParameters[PAR_FX_DUB] = activeParameters[PAR_FX_VOID] = 0;
 	perfHome_tick();
-	/* with every knob at home the steps alone are something to take home, and then they alone come back */
+	/* with every knob at home the steps alone are something to take home. What comes back is the whole setting, as ever */
 	ASSERT_EQ(perfHome_away(), 1);
 	perfHome_now();
 	ASSERT_EQ(perfHome_away(), 0);
 	ASSERT_EQ(silent, VOI | SND | DUB);
 	perfHome_now();
-	ASSERT_TRUE(home());
-	ASSERT_EQ(silent, 0);
-	/* unless the pattern that plays now has none: then it is the setting */
-	perfHome_now();
-	stepsOf = 0;
-	perfHome_now();
 	ASSERT_TRUE(is(20));
+	ASSERT_EQ(silent, 0);
+	/* with what was set of the bed while it was down and only the steps were heard */
+	perfHome_now();
+	silent = 0;
+	activeParameters[PAR_BED_COLOUR] = 110;
+	activeParameters[PAR_BED_GATE] = 31;
+	perfHome_tick();
+	ASSERT_EQ(perfHome_away(), 1);
+	perfHome_now();
+	ASSERT_TRUE(home());
+	perfHome_now();
+	ASSERT_EQ(activeParameters[PAR_BED_COLOUR], 110);
+	ASSERT_EQ(activeParameters[PAR_BED_GATE], 31);
+	ASSERT_EQ(activeParameters[PAR_FX_VOID], 20 + 3 * 2);
+	put(20);
+	bars(2);
 	/* a glide silences them on its line, but for a knob in the hand */
 	stepsOf = VOI | DUB;
 	perfHome_glide();
@@ -728,6 +740,74 @@ TEST(PH20_an_echo_that_rings_on)
 	ASSERT_EQ(perfHome_moving(), 0);
 	ASSERT_TRUE(is(20));
 	perfHome_now();
+}
+
+TEST(PH21_it_arrives_as_another_pattern_begins)
+{
+	/* the steps of that pattern have played when the knobs get there, in the main loop: they are heard. The next time they
+	 * are silent, and at once they always are */
+	for(int fresh = 0; fresh < 2; fresh++) {
+		setUp(5);
+		put(20);
+		bars(2);
+		stepsOf = VOI;
+		perfHome_glide();
+		newAt = fresh ? seq_nextLine(64, 32) : UINT32_MAX;
+		bars(6);
+		ASSERT_EQ(perfHome_moving(), 0);
+		ASSERT_TRUE(home());
+		ASSERT_EQ(silent, fresh ? 0 : VOI | SND | DUB);
+		ASSERT_EQ(perfHome_away(), fresh);
+		newAt = UINT32_MAX;
+		silent = 0;
+		perfHome_glide();
+		bars(6);
+		ASSERT_TRUE(home());
+		ASSERT_EQ(silent, VOI | SND | DUB);
+		perfHome_now();
+	}
+	put(20);
+	perfHome_glide();
+	newAt = seq_nextLine(64, 32);
+	while(now + 1 < newAt)
+		step(NULL);
+	now++;
+	systick_ticks = (systick_ticks + STEP_MS - 1u) / STEP_MS * STEP_MS;
+	perfHome_boundary(now, 1);
+	perfHome_now();
+	ASSERT_TRUE(home());
+	ASSERT_EQ(silent, VOI | SND | DUB);
+	newAt = UINT32_MAX;
+}
+
+TEST(PH22_the_way_into_the_other_kit_in_the_hand)
+{
+	/* turned while the knobs go home it stays where the hand has it, as any of them; turned before, it goes home */
+	for(int hand = 0; hand < 2; hand++) {
+		setUp(5);
+		activeParameters[PAR_MORPH] = 30;
+		perfHome_touch(PAR_MORPH);
+		perfHome_glide();
+		bars(1);
+		if(hand) {
+			activeParameters[PAR_MORPH] = 90;
+			perfHome_touch(PAR_MORPH);
+		}
+		bars(5);
+		ASSERT_EQ(perfHome_moving(), 0);
+		ASSERT_EQ(activeParameters[PAR_MORPH], hand ? 90 : 0);
+		ASSERT_EQ(perfHome_away(), hand);
+	}
+	/* BAR< takes it home from there, and so does the next glide */
+	perfHome_glide();
+	bars(6);
+	ASSERT_EQ(activeParameters[PAR_MORPH], 0);
+	activeParameters[PAR_MORPH] = 30;
+	perfHome_glide();
+	bars(1);
+	perfHome_touch(PAR_MORPH);
+	perfHome_now();
+	ASSERT_EQ(activeParameters[PAR_MORPH], 0);
 }
 
 TEST_MAIN()
