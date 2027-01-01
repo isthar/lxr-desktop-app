@@ -2377,6 +2377,59 @@ def V14_key(t):
         check(sum(right) > 12 and sum(right) > sum(wrong) + 10, 'the chord is not in the key of the kick, %s' % name)
 
 @case
+def V15_kept(t):
+    # v0.15: a bed that has been up for two bars stays over another pattern with another kit, and over another project whose
+    # pattern and kit have the numbers of those before: as loud, in its key, and voi goes on turning it. BAR< takes it off to
+    # the sample, and BAR< again brings a new one: what comes up where that pattern plays from START on
+    card = card_copy(t, os.path.join(t.root, 'emu', 'tests', 'cards', 'song'), 'card')
+    one = os.path.join(card, 'PROJ00')
+    file = lambda d, n, ext: glob.glob(os.path.join(d, '%02d-*.%s' % (n, ext)))[0]
+    with open(file(one, 1, 'SND'), 'r+b') as f:		# the kick of kit 1 is a semitone under that of kit 0: no note in common
+        f.seek(8 + 8)
+        f.write(bytes([31 - 1]))
+    two = os.path.join(card, 'PROJ01')
+    shutil.copytree(one, two)				# project 1 has pattern and kit 1 in the places of 0
+    for ext in ('SND', 'PAT'):
+        shutil.copyfile(file(two, 1, ext), file(two, 0, ext))
+    rate, bar = 44140.625, 2.0
+    up = ''.join('%dms param %s=%d\n' % (200 + 40 * k, *x) for k, x in enumerate((('fx_void', 64), ('bed_sound', 28), ('bed_move', 0))))
+    at = lambda bars: round(1000 * (1 + bar * bars))
+    pattern = '%dms down shift\n+50ms press step16\n+50ms up shift\n+100ms press step2\n+200ms press mode2\n' % at(5.3)
+    project = '%dms down mode3\n+50ms press step11\n+50ms up mode3\n+200ms encoder 1\n+150ms push\n+400ms press mode2\n' % at(5.5)
+    def hear(script, knobs=1, first=0):
+        ch, x = samples(t.render(card, ['--no-start', '--bpm', '120', '--seconds', '%.1f' % (1 + bar * 14), '--pattern', str(first),
+                                        '--events', t.script('0ms press mode2\n' + (up if knobs else '') + '1000ms press start\n' + script)])[1])
+        return x[::ch]
+    def bed(x, dry, a, b):			# what it adds from some 300 Hz up, and how far two keys stand out of it
+        i, j = (int((1 + bar * k) * rate) for k in (a, b))
+        low, e, y = 0., 0., []
+        for u, v in zip(x[i:j], dry[i:j]):
+            low += .042 * (u - v - low)
+            y.append(u - v - low)
+        db = 20 * math.log10(max(math.sqrt(sum(v * v for v in y) / len(y)), 1e-3) / 32768)
+        return db, *(sum(line_db(y, hz * k) for k in (1, 1.5)) / 2 for hz in (KEY_63, KEY_63 * 2 ** (-1 / 12.)))
+    show = lambda name, v: print('%-26s %s' % (name, ', '.join('%.1f dBFS (keys %.0f and %.0f)' % x for x in v)))
+    for name, change in (('another pattern and kit', pattern), ('another project', project)):
+        dry, x = hear(change, 0), hear(change)
+        was, now = bed(x, dry, 3, 5), [bed(x, dry, k, k + 2) for k in (7, 9, 11)]
+        show(name, [was] + now)
+        check(was[1] > was[2] + 4, '%s: the bed is not in the key of its kick: %r' % (name, was))
+        check(all(abs(k[0] - was[0]) < 5 for k in now), '%s: the bed is not as loud as before: %r, then %r' % (name, was, now))
+        check(all(k[1] > k[2] + 4 for k in now), '%s: the bed has gone into another key: %r' % (name, now))
+    dry, x = hear(pattern, 0), hear(pattern)
+    less = bed(hear(pattern + '%dms param fx_void=30\n' % at(8)), dry, 9, 11)[0] - bed(x, dry, 9, 11)[0]
+    print('voi from 64 to 30 after the change: %.1f dB' % less)
+    check(-9 < less < -4, 'voi does not turn a bed that stays: %.1f dB' % less)
+    x = hear(pattern + '%dms press bar-\n%dms press bar-\n' % (at(8), at(9)))
+    part = lambda y, a, b: y[int((1 + bar * a) * rate):int((1 + bar * b) * rate)]
+    check(part(x, 8 + .005 / bar, 9) == part(dry, 8 + .005 / bar, 9), 'BAR< does not take it off at once')
+    now, new = bed(x, dry, 11, 14), bed(hear('', 1, 1), hear('', 0, 1), 11, 14)
+    show('after BAR< twice', [now])
+    show('with that pattern alone', [new])
+    # how loud the mix is takes some bars to come down from the fuller pattern before
+    check(abs(now[0] - new[0]) < 4 and all(abs(a - b) < 3 for a, b in zip(now[1:], new[1:])), 'BAR< twice: not a new bed: %r, %r' % (now, new))
+
+@case
 def V14_echo(t):
     # v0.14: the faders are before the echo, as with a desk's send: what goes in goes down with them and what rings stays. The
     # kick alone has as much of it with the rest down as with the rest muted, and nothing moves by itself seconds after a mute.

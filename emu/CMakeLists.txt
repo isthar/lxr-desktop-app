@@ -341,7 +341,7 @@ emu_render_tests(V06_rec_setting V06_ui V06_onsets_ticks V06_card V06_micro V06_
 emu_render_tests(V07_ui V07_screensaver V07_levels V07_capture V08_ui V08_armed V08_vol V08_menu
     V08_screensaver V08_generator V08_persist V09_perform V10_play V11_home V11_rhythm
     V13_shift V13_first V14_pattern V14_bar V14_ring V14_bed V14_targets V14_first_phrase V14_lfo_steps V14_two_sources V14_lfo_line
-    V14_slave V14_lists V14_left V14_hand V14_key V14_echo)
+    V14_slave V14_lists V14_left V14_hand V14_key V14_echo V15_kept)
 # fw 1.7 fixes: the long names in edit mode (tracker E4.10)
 emu_render_tests(E410_long_names)
 # fw 1.7 fixes: the ping-pong delay of a centred send (tracker E7.8)
