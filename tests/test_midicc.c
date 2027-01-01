@@ -393,6 +393,41 @@ TEST(midicc_usb_data_bytes_of_bit_7_are_dropped)
 	midiParser_setRouting(0);
 }
 
+static struct { uint8_t voice, dest, value; } recorded[8];	/* what seq_recordAutomation() had */
+static int records;
+
+/* LICHOMAT v0.14: an NRPN that comes while REC is on, or while a step is held, goes into the step as its parameter, once;
+ * not as the controllers that carry it. fw 1.7 left the value's there, and the step wrote to the number that was set last */
+TEST(midicc_an_nrpn_goes_into_a_step_as_its_parameter)
+{
+	static const struct { uint16_t nr; int dest; } to[] = { { 119, 247 }, { 122, 250 }, { 96, 224 }, { 6, 134 },
+		{ 123, -1 }, { 255, -1 }, { 1003, -1 } };
+	frontParser_activeTrack = 3;
+	for (unsigned k = 0; k < sizeof to / sizeof to[0]; k++)
+	{
+		reset();
+		records = 0;
+		midiParser_parseMidiMessage(usbMsg(MIDI_CC, NRPN_COARSE, (uint8_t)(to[k].nr >> 7), 2));
+		midiParser_parseMidiMessage(usbMsg(MIDI_CC, NRPN_FINE, (uint8_t)(to[k].nr & 0x7f), 2));
+		ASSERT_EQ(records, 0);
+		midiParser_parseMidiMessage(usbMsg(MIDI_CC, NRPN_DATA_ENTRY_COARSE, 77, 2));
+		ASSERT_EQ(records, to[k].dest >= 0);
+		if (records)
+		{
+			ASSERT_EQ(recorded[0].voice, 3);
+			ASSERT_EQ(recorded[0].dest, to[k].dest);
+			ASSERT_EQ(recorded[0].value, 77);
+		}
+	}
+	/* any other controller as before */
+	records = 0;
+	midiParser_parseMidiMessage(usbMsg(MIDI_CC, 7, 12, 2));
+	ASSERT_EQ(records, 1);
+	ASSERT_EQ(recorded[0].dest, 7);
+	ASSERT_EQ(recorded[0].value, 12);
+	frontParser_activeTrack = 0;
+}
+
 TEST_MAIN()
 
 //------------------------------------------------------------------------------
@@ -450,7 +485,11 @@ uint64_t seq_noteTime(uint32_t stamp) { return stamp; }
 uint8_t seq_getExtSync(void) { return 0; }
 uint8_t seq_isRunning(void) { return 0; }
 uint8_t seq_isTrackMuted(uint8_t trackNr) { (void)trackNr; return 0; }
-void seq_recordAutomation(uint8_t voice, uint8_t dest, uint8_t value) { (void)voice; (void)dest; (void)value; }
+void seq_recordAutomation(uint8_t voice, uint8_t dest, uint8_t value)
+{
+	if(records < 8) { recorded[records].voice = voice; recorded[records].dest = dest; recorded[records].value = value; }
+	records++;
+}
 void seq_sendVoiceNoteOffLater(const uint8_t voice) { (void)voice; }
 void seq_sendVoiceNoteOn(const uint8_t voice, const uint8_t note, const uint8_t veloc) { (void)voice; (void)note; (void)veloc; }
 void seq_setMute(uint8_t trackNr, uint8_t isMuted) { (void)trackNr; (void)isMuted; }

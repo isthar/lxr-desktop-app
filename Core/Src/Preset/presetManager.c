@@ -1582,6 +1582,23 @@ static uint8_t preset_between(uint16_t index, uint8_t morph)
 	return interpolate(a, b, morph);
 }
 //----------------------------------------------------
+//LICHOMAT v0.14: a kit's bytes 5, 97 and 98 are MIDI's controllers 6, 98 and 99: the value of an NRPN and its number. fw 1.7
+//sends them with the others, so the value goes to the number that the kit before has left: to nothing that lasts, or to the
+//drive of voice 1. The kits were made with that and it stays; but the number is their own. With MIDI's, a kit wrote to what MIDI
+//had set last, a PLAY knob above all
+static uint16_t preset_kitNrpn;
+//1: paramNumber is one of the three; the number is kept here
+static uint8_t preset_isKitNrpn(uint16_t paramNumber, uint8_t val)
+{
+	if(paramNumber == PAR_NRPN_FINE)
+		preset_kitNrpn = (uint16_t)((preset_kitNrpn & ~0x7fu) | (val & 0x7fu));
+	else if(paramNumber == PAR_NRPN_COARSE)
+		preset_kitNrpn = (uint16_t)((preset_kitNrpn & 0x7fu) | ((uint32_t)val << 7));
+	else
+		return paramNumber == PAR_NRPN_DATA_ENTRY_COARSE;
+	return 1;
+}
+//----------------------------------------------------
 IN_ITCM_RAM void preset_sendDrumsetParametersImmediate()
 {
 		//special case mod targets
@@ -1627,14 +1644,22 @@ IN_ITCM_RAM void preset_sendDrumsetParametersImmediate()
 		{
 
 			uint8_t paramNumber = parameterOrder[i];
-			if(paramNumber == PAR_NRPN_DATA_ENTRY_COARSE)	//LICHOMAT v0.14: MIDI's controller 6, no sound: it wrote the kit's 0
-				continue;				//to the NRPN that was set last, a PLAY knob's
 
 			//const uint8_t morph = activeParameters[PAR_MORPH];
 
 			const uint8_t val = activeParameters[paramNumber];//interpolate(activeParameters[i],morphParameters[i],morph);
 
-			if(paramNumber < 128)
+			if(preset_isKitNrpn(paramNumber, val))	//LICHOMAT v0.14
+			{
+				if((paramNumber == PAR_NRPN_DATA_ENTRY_COARSE) && ((uint8_t)preset_kitNrpn < END_OF_SOUND_PARAMETERS - 128))
+				{
+					msg.status = CC_2;
+					msg.data1 = (uint8_t)preset_kitNrpn;
+					msg.data2 = val;
+					midiParser_ccHandler(msg,1, 0, 0.f);
+				}
+			}
+			else if(paramNumber < 128)
 			{
 				/* comes from cortex midi handler
 				 * stupid offset!
@@ -2482,16 +2507,13 @@ void preset_morph_tick()
 
 		static MidiMsg msg = {0};
 
-		if(morph_index == PAR_NRPN_DATA_ENTRY_COARSE)	//LICHOMAT v0.14: as in preset_sendDrumsetParametersImmediate()
-		{
-			morph_index++;
-			return;
-		}
-
 		const uint8_t val = preset_between(morph_index, morph);
 
 
-		if(morph_index < 128)
+		if(preset_isKitNrpn(morph_index, val))
+		{	//LICHOMAT v0.14: as above; but here what the value is for comes after it with its own
+		}
+		else if(morph_index < 128)
 		{
 			/* comes from cortex midi handler
 			 * stupid offset!

@@ -135,6 +135,19 @@ float midiParser_calcDetune(uint8_t value)
 	return cent;
 }
 //-----------------------------------------------------------
+/** LICHOMAT v0.14: a controller goes into the step that plays or is held. An NRPN's is its parameter, and not one of the three
+ * controllers that carry it: fw 1.7 left the value's in the step, which then wrote to whatever number was set last */
+static void midiParser_record(MidiMsg msg)
+{
+	uint16_t dest = msg.data1;
+	if((dest == NRPN_FINE) || (dest == NRPN_COARSE))
+		return;
+	if(dest == NRPN_DATA_ENTRY_COARSE)
+		dest = (uint16_t)(midiParser_activeNrpnNumber + 128u);
+	if(dest < PLAY_TARGET_FIRST + PLAY_TARGETS)
+		seq_recordAutomation(frontParser_activeTrack, (uint8_t)dest, msg.data2);
+}
+//-----------------------------------------------------------
 static void midiParser_nrpnHandler(uint16_t value)
 {
 	MidiMsg msg2;
@@ -1906,7 +1919,7 @@ void midiParser_parseMidiMessage(MidiMsg msg)
 				if((midiParser_txRxFilter & MIDI_FILTER_CC) && (midiParser_isValidChannel(chanonly) ))
 				{
 					//record automation if record is turned on
-					seq_recordAutomation(frontParser_activeTrack, msg.data1, msg.data2);
+					midiParser_record(msg);
 
 					//handle midi data
 					midiParser_ccHandler(msg,1, 0, 0.f);
@@ -1922,7 +1935,7 @@ void midiParser_parseMidiMessage(MidiMsg msg)
 				// respond to CC message. This responds only when global channel or voice channel matches the cc message's channel
 				if((midiParser_txRxFilter & MIDI_FILTER_CC) && ((chanonly == midi_MidiChannels[voiceNr]) || (chanonly == midi_MidiChannels[7]) )) {
 					//record automation if record is turned on
-					seq_recordAutomation(frontParser_activeTrack, msg.data1, msg.data2);
+					midiParser_record(msg);
 
 					//handle midi data
 					midiParser_ccHandler(msg,1, 0, 0.f);

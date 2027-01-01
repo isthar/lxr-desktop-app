@@ -839,23 +839,51 @@ extern uint8_t *morphParameters;
 static uint8_t ccSent[NUM_PARAMS];	/* the times each parameter went out as a CC, and its last value */
 static uint8_t ccValue[NUM_PARAMS];
 
-/** LICHOMAT v0.14: MIDI's controller 6 is among the kit's parameters and is no sound: with it the kit's 0 went to the
- * parameter that an NRPN had set last, a PLAY knob's, at each morph and each kit */
-TEST(presets_a_kit_is_no_nrpn_data)
+/** LICHOMAT v0.14: bytes 5, 97 and 98 of a kit are the value of an NRPN and its number. As on fw 1.7 a kit that loads writes
+ * the value to the number that the kit before it has left, whether that one came at once or as a morph does; but none of the
+ * three goes out as MIDI's own: a kit's 0 went to what MIDI had set last, a PLAY knob above all */
+TEST(presets_a_kit_has_an_nrpn_of_its_own)
 {
-	for (int p = 0; p < END_OF_SOUND_PARAMETERS; p++)
-		parameterOrder[p] = (uint8_t)p;
-	for (int way = 0; way < 2; way++) {
+	enum { VALUE = 5, FINE = 97, COARSE = 98, TO = 74 };	/* to 128 + 74, the click of voice 6 */
+	for (int p = 0; p < END_OF_SOUND_PARAMETERS; p++)	/* the value after what it is for, as the kick's drive in the list, and */
+		parameterOrder[p] = (uint8_t)((p + 128) % END_OF_SOUND_PARAMETERS);	/* before the number */
+	for (int asMorph = 0; asMorph < 2; asMorph++) {
 		reset();
 		morphUntilIdle(1000);
-		memset(ccSent, 0, sizeof ccSent);
-		if (way == 0) {
-			preset_morph(64);
-			morphUntilIdle(1000);
-		} else
+		for (int kit = 0; kit < 3; kit++) {
+			const uint8_t before = kit ? TO : 0;
+			activeParameters[VALUE] = morphParameters[VALUE] = (uint8_t)(33 + kit);
+			activeParameters[FINE] = morphParameters[FINE] = TO;
+			activeParameters[COARSE] = morphParameters[COARSE] = 0;
+			activeParameters[128] = morphParameters[128] = 68;
+			activeParameters[128 + TO] = morphParameters[128 + TO] = 90;
+			memset(ccSent, 0, sizeof ccSent);
+			/* the first of a project comes as a morph does */
+			const int morph = asMorph && !kit;
+			if (morph) {
+				preset_morph(0);
+				morphUntilIdle(1000);
+			} else
+				preset_sendDrumsetParametersImmediate();
+			for (int p = 0; p < END_OF_SOUND_PARAMETERS; p++) {
+				const int own = (p == VALUE) || (p == FINE) || (p == COARSE);
+				ASSERT_EQ(ccSent[p], own ? 0 : (!morph && (p == 128 + before)) ? 2 : 1);
+				ASSERT_EQ(ccValue[p], own ? ccValue[p] : (!morph && (p == 128 + before)) ? 33 + kit : activeParameters[p]);
+			}
+			if (asMorph && (kit == 1))
+				ASSERT_EQ(ccValue[128], 68);	/* the first has left its number */
+		}
+		/* a number of a PLAY knob is none, as on fw 1.7 */
+		for (int nr = 119; nr <= 127; nr++) {
+			activeParameters[FINE] = (uint8_t)nr;
 			preset_sendDrumsetParametersImmediate();
-		for (int p = 0; p < END_OF_SOUND_PARAMETERS; p++)
-			ASSERT_EQ(ccSent[p], p != NRPN_DATA_ENTRY_COARSE - 1);
+			memset(ccSent, 0, sizeof ccSent);
+			preset_sendDrumsetParametersImmediate();
+			for (int p = 0; p < NUM_PARAMS; p++)
+				ASSERT_TRUE(ccSent[p] <= (p < END_OF_SOUND_PARAMETERS));
+		}
+		activeParameters[FINE] = activeParameters[COARSE] = 0;
+		preset_sendDrumsetParametersImmediate();
 	}
 }
 
