@@ -2108,6 +2108,10 @@ def V14_targets(t):
     check(part(dry, 6.55, 7.4) != part(x, 6.55, 7.4), 'a step\'s own voi, set after BAR<, is not heard')
     x = hear(step % (229, 100), '3900ms press mode2\n4100ms press bar-\n6200ms param active_step=4\n6220ms param p1_dest=231\n')[1]
     check(part(dry, 3, 4.8) == part(x, 3, 4.8) and part(dry, 6.55, 7.4) != part(x, 6.55, 7.4), 'snd, chosen after BAR< for a value that was there, is not heard')
+    # but a target that only comes by, on another step that has no value, brings nothing back
+    x = hear(step % (229, 100), '3900ms press mode2\n4100ms press bar-\n4300ms param active_step=0\n4310ms param p1_val=0\n'
+             + ''.join('%dms param p1_dest=%d\n' % (4320 + 20 * k, to) for k, to in enumerate((229, 230, 231, 232, 0))))[1]
+    check(part(dry, 3, 7.9) == part(x, 3, 7.9), 'a target that comes by brings back what BAR< has silenced')
     # REC: pot 3 is voi; voice 6 has a hit on every other step
     keep = t.path('K')
     script = (base + '+50ms press voice6\n1000ms press mode2\n1100ms press rec\n1300ms press start\n'
