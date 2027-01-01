@@ -9,7 +9,7 @@ the repository.
 
 # LICHOMAT, version by version
 
-What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.14 first, then what 0.1–0.3 brought, then
+What each version of LICHOMAT changes against firmware 1.7: 0.4 to 0.15 first, then what 0.1–0.3 brought, then
 the [fixed bugs of 1.7](#fixed-bugs-of-firmware-17) and [what older firmware does with the
 files](#files-in-older-firmware). How to play it, with every page and setting, is in the manual in Polish
 ([instrukcja.md](instrukcja.md)).
@@ -346,7 +346,41 @@ to 30 and gets loud above that; the full checks on the device are still open.
 0.14 changes the format of no file. In a kit or a pattern the new targets are numbers that older firmware plays as nothing,
 and `LR`, `8B` and `16B` are values past the end of its lists.
 
-It keeps everything of 0.4–0.12 but 0.9's `ech`, `sct` and `scd`, and of 0.3, which added tools for
+Version 0.15 keeps the bed when everything above it changes, and gives the knobs of PLAY more way and a more even one. It
+has not been played on an LXR-02 yet.
+
+- **The bed stays.** A bed that has been up for two bars stays when the pattern, the kit or the project changes while
+  the sequencer runs: the same chord in the same key at about the same level, over as many changes as you make. The new
+  kick ducks it, and `voi col mov gat snd` go on working on it, `snd` a little less. Nothing of the new groove goes into
+  it; only a bed that was made of an intro's hats alone is filled anew, in its old key, when the whole groove comes in.
+  A new bed, made of what plays now, comes with BAR < twice (at once), with BAR > and, when the knobs have arrived, BAR >
+  again (as a glide), or with `voi` to 0 and up again; on the page where the pattern is chosen these keys change the
+  bank, so PERF first. STOP lets it ring out. A kit with a reverb of its own (`lvl` above 0) has the room to itself: of
+  the old bed the key of the chord and the score of `snd` stay. In 0.14 the room of the old kit stayed for three bars.
+- **`voi` goes evenly,** 1 dB for five steps. The middle of the knob is what 25 was in 0.14, and the loud end is as loud
+  as it was. The same amount of bed:
+
+  | `voi` in 0.14 | 20 | 25 | 30 | 40 | 50 | 64 | 80 | 100 | 127 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | `voi` in 0.15 | 61 | 64 | 68 | 76 | 84 | 95 | 104 | 114 | 127 |
+
+  A step with a `voi` of its own that was saved with 0.14 sounds softer now: the table says what to set for the old amount.
+- **`mov`** goes deeper, and its tide comes down over six bars instead of two; only when the kick is back it still takes two.
+- **`col`** reaches further at both ends: more weight and less else in the cellar, more air at the top.
+- **`dub`** is louder from a third of the knob on, and wider the further it goes.
+- **An LFO or the velocity on a knob of PLAY** goes as far as the knob has room: up to `mod` 64 it turns round at the end of
+  the knob at the latest, above that it stands there longer and longer. In 0.14 it stood there as soon as the knob was off
+  its middle.
+- **The sounds of `snd`** are at their level from the start. In 0.14 they took the loudness of the groove from the one block
+  they began in, and after BAR <, which lies on the beat, they were up to 11 dB too loud for eight bars.
+- The bed that BAR < brings in after power-up is `voi` 64, `snd` 28, `mov` 40, `col` in the middle.
+- From the rhythm page a select button opens that page of the same voice. In 0.14 it did nothing there.
+- BAR > that lands together with another pattern also takes the values home that the last steps of the old pattern had set.
+- An autosave that begins just as an audio block is asked for no longer plays the block before twice, as 1.7 does.
+
+0.15 changes the format of no file.
+
+It keeps everything of 0.4–0.14 but 0.9's `ech`, `sct` and `scd`, and of 0.3, which added tools for
 playing live and for acid lines. In the performance mode (the second mode button) holding step 8 turns
 the fill mode on, steps 9–16 recall eight mute scenes and COPY + a step stores one; the scenes are saved
 with the project. Rolls go from a whole bar to 1/32, triplets included, on each track's own tempo. Drum
@@ -370,13 +404,13 @@ the step sequencer a new timing core and fixed the timing and MIDI problems of 1
   appears, right after the page with the clock in and clock out PPQ.
 
 Kits, patterns, projects, songs and global settings saved with 1.7 load unchanged. The start-up
-screen shows `LICHOMAT` and `v0.14 unofficial`. The main changes of 0.1 are listed in its
+screen shows `LICHOMAT` and `v0.15 unofficial`. The main changes of 0.1 are listed in its
 [release notes](release-notes-v0.1.md), and every change against 1.7 in section 2 of the
 [stage 1 report](reports/stage1-report.md). Each version has its release notes
 (in Polish): [0.2](release-notes-v0.2.md), [0.3](release-notes-v0.3.md), [0.4](release-notes-v0.4.md),
 [0.5](release-notes-v0.5.md), [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md),
-[0.8](release-notes-v0.8.md), [0.9](release-notes-v0.9.md), [0.12](release-notes-v0.12.md) and
-[0.14](release-notes-v0.14.md).
+[0.8](release-notes-v0.8.md), [0.9](release-notes-v0.9.md), [0.12](release-notes-v0.12.md),
+[0.14](release-notes-v0.14.md) and [0.15](release-notes-v0.15.md).
 
 ## Fixed bugs of firmware 1.7
 

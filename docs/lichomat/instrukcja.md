@@ -1,11 +1,12 @@
-# LICHOMAT 0.14: instrukcja
+# LICHOMAT 0.15: instrukcja
 
 LICHOMAT to nieoficjalny firmware dla Erica Synths LXR-02, zbudowany na fw 1.7. Erica Synths go nie robi, nie zatwierdza
 i nie wspiera.
 
 - Instalacja i droga z powrotem: [Instalacja i powrót do 1.7](#instalacja-i-powrót-do-17).
 - Pierwszy groove krok po kroku: [praca z LICHOMAT](praca-z-lichomat.md).
-- **Stan:** 0.14 grał na jednym LXR-02; pełna [lista sprawdzeń](hardware-checklist.md) jest jeszcze otwarta.
+- **Stan:** 0.15 czeka na pierwsze granie na LXR, 0.14 grał na jednym. Pełna [lista sprawdzeń](hardware-checklist.md) jest
+  jeszcze otwarta.
 
 ## Ściąga: granie na żywo
 
@@ -23,11 +24,15 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 |---|---|
 | ![Strona 1 ekranu PLAY w emulatorze: djf, dub, voi, col](img/emu-play.png) | ![Strona 2: mov, gat, snd, drt](img/emu-play2.png) |
 
-- Zacznij od `voi` 20–30, `col` w środku, `snd` 40, `mov` 40. Wyżej `voi` robi się głośne: to zapas na break albo finał.
+- Zacznij od BAR <: wpuszcza gotowe tło, `voi` 64, `col` 64, `snd` 28, `mov` 40. Ostatnia ćwiartka `voi` jest głośna: to
+  zapas na break albo finał.
+- **Zmień wzorzec, kit albo projekt: tło zostaje,** zmieniają się tylko bębny. Wzorzec: SHIFT + krok 16, krok z numerem.
+  Kit: trzymaj LOAD, naciśnij krok 8, puść LOAD, wybierz enkoderem i naciśnij go. Potem PERF i jesteś znów na PLAY.
+- **Nowe tło, z tego, co gra teraz:** PERF, potem BAR < dwa razy. Na stronie wyboru wzorca BAR < i BAR > zmieniają bank.
 - `djf` i `col` nic nie zmieniają na 64, reszta na 0. `col`, `mov` i `gat` działają na tło z `voi` i `snd`: bez niego ich
   nie słychać. `col` rozjaśnia też echo `dub`.
-- **Wycisz stopę** (dla tła to zawsze głos 1): tło samo się otwiera, prawie całe już w pierwszym takcie. Stopa wraca i w dwa
-  takty je chowa.
+- **Wycisz stopę** (dla tła to zawsze głos 1): tło samo się otwiera, prawie całe już w pierwszym takcie. Stopa wraca i w
+  dwa takty je chowa.
 
 ### Do domu i z powrotem: BAR < i BAR >
 
@@ -38,8 +43,9 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 
 - Dioda BAR < świeci, gdy jest co zabrać do domu. BAR > mruga po drodze.
 - Gałka ruszona po drodze zostaje w Twojej ręce.
-- Zaraz po włączeniu gałki są w domu, więc BAR < od razu wpuszcza gotowe tło (`voi` 64, `snd` 40, `mov` 40), a BAR >
-  wprowadza je płynnie. Za głośno? Skręć `voi` do 20–30.
+- Zaraz po włączeniu gałki są w domu, więc BAR < od razu wpuszcza gotowe tło (`voi` 64, `snd` 28, `mov` 40), a BAR >
+  wprowadza je płynnie.
+- **Dwa razy BAR < to nowe tło:** stare znika, a wraca to samo ustawienie zrobione z tego, co gra teraz.
 - Wzorzec, tempo i wyciszenia zostają.
 
 ### Pod krokami
@@ -91,17 +97,17 @@ Głosy: 1–3 bębny (`drum`), 4 werbel, 5 clap i talerz, 6 hi-hat zamknięty, 7
 
 **Najpierw skopiuj całą kartę SD na komputer.**
 
-1. Pobierz `LXR_V2_LICHOMAT_0.14.img`: na [stronie wydań](https://github.com/isthar/lxr-desktop-app/releases) znajdź
-   0.14. Zawiera wszystko z wcześniejszych wersji, więc wystarczy jedna instalacja.
+1. Pobierz `LXR_V2_LICHOMAT_0.15.img`: na [stronie wydań](https://github.com/isthar/lxr-desktop-app/releases) znajdź
+   0.15. Zawiera wszystko z wcześniejszych wersji, więc wystarczy jedna instalacja.
 2. Skopiuj plik do głównego folderu karty, bez zmiany nazwy. Usuń stamtąd każdy inny `LXR*.img`: updater instaluje
    pierwszy, który znajdzie.
 3. Wyłącz LXR i włóż kartę. Trzymaj przycisk enkodera i włącz LXR. Puść, gdy pojawi się `LXR Updater`.
-4. Poczekaj na `Update OK!`. LXR uruchomi się sam i pokaże `LICHOMAT` i `v0.14 unofficial`.
+4. Poczekaj na `Update OK!`. LXR uruchomi się sam i pokaże `LICHOMAT` i `v0.15 unofficial`.
 
-**Ekran został ciemny?** Usuń z karty plik 0.14, skopiuj na nią poprzedni albo `LXR_V2_V1.7.img` i zainstaluj tak samo.
+**Ekran został ciemny?** Usuń z karty plik 0.15, skopiuj na nią poprzedni albo `LXR_V2_V1.7.img` i zainstaluj tak samo.
 Komunikaty błędów updatera (np. karta w exFAT) wyjaśnia po angielsku [building.md](../building.md#troubleshooting).
 
-**Powrót do 1.7:** usuń z karty `LXR_V2_LICHOMAT_0.14.img`, skopiuj na nią oficjalny `LXR_V2_V1.7.img` od Erica Synths i
+**Powrót do 1.7:** usuń z karty `LXR_V2_LICHOMAT_0.15.img`, skopiuj na nią oficjalny `LXR_V2_V1.7.img` od Erica Synths i
 zainstaluj go tak samo. Updater się nie zmienia. Kity, wzorce, projekty i piosenki zostają na karcie, a 1.7 wczytuje je
 bez nowych ustawień: [zgodność z 1.7](#zgodność-z-17). Po angielsku:
 [building.md](../building.md#going-back-to-the-official-firmware).
@@ -189,14 +195,15 @@ jest tylko reszta.
 
 ### Tło: `voi col mov gat snd`
 
-- `voi` to ciemna przestrzeń za bitem, zrobiona z samego bitu. Stoi w niej cichy, nieruchomy akord w tonacji Twojej stopy.
-  Miks zostaje cały z przodu. Stopa chowa tło, a między stopami podnosi się ono z powrotem. Na sprawdzonym LXR siedzi pod
-  groovem na 20–30. Wyżej robi się głośne, a 127 to bardzo dużo: zapas na break albo finał.
+- `voi` to ciemna przestrzeń za bitem, zrobiona z samego bitu. Stoi w niej cichy, nieruchomy akord w tonacji Twojej
+  stopy. Miks zostaje cały z przodu. Stopa chowa tło, a między stopami podnosi się ono z powrotem. Gałka idzie równo,
+  1 dB na pięć kroków: w środku jest tyle tła, ile w 0.14 na 25, a 127 to bardzo dużo, zapas na break albo finał.
 - `col` zmienia barwę, a głośność prawie nie. W lewo zostaje piwnica z samym dołem, w środku ciemny pokój, w prawo jasne
-  powietrze. Od barwy zależy też, jakie dźwięki siedzą w `snd`: ciemno to niski pomruk, jaśniej dalekie tony, na końcu
-  stal.
-- `mov`: tło powoli jaśnieje do ostatnich taktów szesnastki i opada w dwóch pierwszych następnej, za każdym razem inaczej
-  wysoko. Lewa i prawa strona idą osobno. Szesnastka liczy się od START, a po breaku od taktu, w którym wraca stopa.
+  powietrze, na samym końcu o 3–5 dB głośniejsze. Od barwy zależy też, jakie dźwięki siedzą w `snd`: ciemno to niski
+  pomruk, jaśniej dalekie tony, na końcu stal.
+- `mov`: tło powoli jaśnieje do ostatnich taktów szesnastki i schodzi przez sześć pierwszych następnej, za każdym razem
+  inaczej wysoko. Lewa i prawa strona idą osobno. Szesnastka liczy się od START, a po breaku od taktu, w którym wraca
+  stopa: wtedy schodzi w dwa takty.
 - `gat`: na 0 tło stoi. Do 64 coraz mocniej ugina się na każdej ćwierćnucie, jak spięte ze stopą, także gdy stopy nie ma.
   Od 64 do 127 zostaje z niego samo uderzenie na offbeacie, a `snd` tnie się w pętli trzech szesnastek. Głośność całego
   tła prawie się nie zmienia. Rytmu nie rusza.
@@ -208,7 +215,16 @@ jest tylko reszta.
   wyciszysz, zostaje w nim jako ogon. Stopa wraca: tło od razu schodzi pod nią, a po dwóch taktach jest jak przedtem.
   Krótkie wybicie nie zaczyna ruchu `mov` od nowa, break od czterech taktów tak. Stopa co drugi takt to też rytm, tło
   się wtedy nie otwiera.
-- **Zmiana kitu:** stare tło stoi jeszcze trzy takty pod nowym groovem i przez dwa takty znika.
+- **Zmiana wzorca, kitu albo projektu:** tło, które gra od co najmniej dwóch taktów, zostaje takie, jakie jest: ten sam
+  akord, ta sama tonacja, podobna głośność, także przez wiele zmian z rzędu. Nowa stopa dalej je chowa, a wszystkie
+  gałki tła działają, `snd` trochę słabiej. Nowy bit już do niego nie wchodzi, więc to, co wyciszysz, nie zostaje w nim
+  jako ogon. Wyjątek: tło z intra na samych hi-hatach jest za ciche dla całego bitu, więc gdy on wchodzi, napełnia się
+  nim od nowa, w tej samej tonacji.
+  - **Nowe, z tego, co gra teraz:** PERF, potem BAR < dwa razy. Płynnie: BAR >, a gdy gałki dojadą, jeszcze raz BAR >.
+    Ręką: `voi` do 0 i z powrotem.
+  - STOP pozwala mu wybrzmieć, a po START powstaje nowe.
+  - Kit z własnym pogłosem (`lvl` powyżej 0) bierze przestrzeń dla siebie: ze starego tła zostaje wtedy akord i układ
+    dźwięków `snd`.
 - `voi` gra pogłosem kitu, także przy `lvl` 0. `siz pre mod ton` kitu kształtują więc i to tło, a `dec` jest wtedy nie
   krótszy niż ok. 2 s przy małym `voi`, 4 s w środku i 8 s na końcu.
 
@@ -218,11 +234,12 @@ Biorą cały miks z obu wyjść stereo, więc nie potrzebują `out` `FX` ani slo
 
 - `djf`: w lewo dolnoprzepustowy, w prawo górnoprzepustowy ([liczby](#filtr-dj-djf-djr)). Echo i tło są za filtrem, więc
   grają dalej, gdy się zamyka. W środku gałka na chwilę się zatrzymuje, żeby łatwo trafić w 64.
-- `dub`: po lewej ósemka z kropką, po prawej ósemka (poniżej 82 BPM oba czasy o połowę krótsze), bez dołu miksu. Od ok.
-  105 podtrzymuje się samo, ale zostaje pod miksem; niżej zawsze wygasa. Każde powtórzenie jest ciemniejsze. Hi-haty
-  wchodzą do echa tym głośniej, im dalej w prawo jest `col`: gdy echo szumi, skręć `col` w lewo. Echo jest tak głośne
-  jak to, co gra: gdy zostają same hi-haty, w dwa, trzy takty cichnie razem z nimi i wraca z resztą. Fadery działają
-  przed echem: gdy ściszasz nimi cały miks, echo schodzi razem z nim, a to, co już w nim brzmi, wybrzmiewa po swojemu.
+- `dub`: po lewej ósemka z kropką, po prawej ósemka (poniżej 82 BPM oba czasy o połowę krótsze), bez dołu miksu. Im
+  dalej w prawo, tym głośniej i szerzej. Od ok. 105 podtrzymuje się samo; niżej zawsze wygasa. Każde powtórzenie jest
+  ciemniejsze. Hi-haty wchodzą do echa tym głośniej, im dalej w prawo jest `col`: gdy echo szumi, skręć `col` w lewo.
+  Echo jest tak głośne jak to, co gra: gdy zostają same hi-haty, w dwa, trzy takty cichnie razem z nimi i wraca z
+  resztą. Fadery działają przed echem: gdy ściszasz nimi cały miks, echo schodzi razem z nim, a to, co już w nim brzmi,
+  wybrzmiewa po swojemu.
 - `drt`: przester miksu z osobno prowadzonym dołem. Głośność prawie się nie zmienia.
 - `djf` i `drt` działają na każdym wyjściu osobno. `dub` i tło wychodzą tylko na jednym: na tym, na którym gra miks (gdy
   grają oba, zwykle na 1).
@@ -242,8 +259,9 @@ Biorą cały miks z obu wyjść stereo, więc nie potrzebują `out` `FX` ani slo
 - **Nagrywanie:** w trakcie grania włącz REC i kręć jedną z tych pięciu gałek: ruch zapisuje się w uderzeniach wybranego
   głosu. `mov gat drt` się nie nagrywają.
 - **MIDI:** [NRPN 119–122](#nrpn-i-cc).
-- LFO i velocity chodzą w obie strony od miejsca, w którym stoi gałka. **Gałka na 0 milczy**, cokolwiek ją moduluje, a
-  podniesionej modulacja nigdy nie zamknie do końca. Gdy LFO i krok mają ten sam cel, wygrywa LFO.
+- LFO i velocity chodzą w obie strony od miejsca, w którym stoi gałka, tak daleko, jak jest miejsca: przy `mod` do 64
+  fala dochodzi najwyżej do końca gałki i zawraca, powyżej coraz dłużej na nim stoi. **Gałka na 0 milczy**, cokolwiek ją
+  moduluje, a podniesionej modulacja nigdy nie zamknie do końca. Gdy LFO i krok mają ten sam cel, wygrywa LFO.
 - `djf` stoi w domu w środku, a nie na 0, więc jego LFO, velocity i kroki działają dalej także po BAR <.
 - **Krok gra swoje także przy gałce na 0:** tak dasz jednemu uderzeniu własne `voi`, `snd` albo `dub`. BAR < ucisza i
   takie kroki. Wracają, gdy ruszysz tę gałkę, zmienisz wzorzec, naciśniesz START albo jeszcze raz BAR <.
@@ -280,6 +298,7 @@ Efekt sam zniknął, bo zabrakło procesora. Skręć jeden z tych, które grają
 
 - Przycisk innego głosu pokazuje od razu jego rytm.
 - SHIFT + PERF też otwiera stronę rytmu i idzie po jej ekranach; ósme naciśnięcie wraca na pierwszy.
+- Przycisk wyboru (OSC, FILTER, LFO…) przechodzi stąd na tę stronę brzmienia tego samego głosu.
 - Ustawienia działają na wybrany głos w pokazanym wzorcu. Zapisz wzorzec, zanim go zmienisz.
 
 ### Gotowe rytmy (clave): `clv len dst`, `rot`
@@ -551,15 +570,15 @@ Z powrotem: `bpm` na 2 albo więcej. Drobiazgi:
 - **Strona CPU:** SHIFT + krok 12, aż pojawi się `CPU ..% pk ..%`. `CPU` to średnie obciążenie w ostatniej sekundzie,
   `pk` najcięższy blok audio w tej sekundzie, w procentach czasu bloku (1,45 ms). `Qmax` i `ovf` są do zgłaszania
   błędów.
-- Z 0.12 na sprawdzonym LXR było `CPU` 70 i `pk` 92 przy wszystkich efektach na maksimum. 0.14 na LXR jeszcze nie
+- Z 0.12 na sprawdzonym LXR było `CPU` 70 i `pk` 92 przy wszystkich efektach na maksimum. 0.15 na LXR jeszcze nie
   zmierzono, a symulator daje, zależnie od kitu (na urządzeniu bywa o kilka więcej):
 
   | Gałki | `CPU` | `pk` |
   |---|---|---|
-  | wszystkie w domu | 38–41 | 49–53 |
-  | gotowe tło z BAR <: `voi` 64, `snd` 40, `mov` 40 | 57–60 | 70–74 |
-  | siedem na 127, `djf` w środku | 68–71 | 81–86 |
-  | wszystkie osiem | 73–76 | 85–90 |
+  | wszystkie w domu | 36–41 | 47–53 |
+  | gotowe tło z BAR <: `voi` 64, `snd` 28, `mov` 40 | 55–60 | 67–74 |
+  | siedem na 127, `djf` w środku | 67–72 | 79–86 |
+  | wszystkie osiem | 72–77 | 84–91 |
 
 - Gdy `CPU` zostaje powyżej 80, ustaw najpierw `djf` na 64, potem skręć `drt`.
 

@@ -1,4 +1,4 @@
-# LICHOMAT 0.1–0.14: hardware checklist (H1–H13, U1–U45, U50–U67, X4, optional X1–X3)
+# LICHOMAT 0.1–0.15: hardware checklist (H1–H13, U1–U45, U50–U70, X4, optional X1–X3)
 
 These are the checks of spec §13.2, written out as procedures for the LXR-02. Only the owner can run
 them, on the real device; nothing here is ever marked as passed by an agent. Record every result in
@@ -150,6 +150,11 @@ BAR > take them home and back; the display's wrong letters are fixed, and the pi
 format.** Run U62–U67 on it, on a project of your own. It takes the place of U50–U61, except U55 (the rhythm page) and U56.
 On 1 January 2027 the owner played it on one LXR-02 and had it released; what the owner said is in the run sheet. The
 steps of U62–U67 were not reported one by one, so they stay open.
+
+**LICHOMAT 0.15.** 0.14 with a bed that stays over another pattern, kit or project, and with more even knobs on PLAY: the
+middle of `voi` is what 25 was. Install `LXR_V2_LICHOMAT_0.15.img`; H1 then shows `v0.15 unofficial`. **0.15 changes no file
+format.** Run U68–U70 on it first, on a project of your own, then what is open of U62–U67: U68 takes the place of step 3
+of U65, and U70 has the figures for step 3 of U62.
 
 **What you need**
 
@@ -2257,6 +2262,45 @@ pattern first.
 
 **Record:** pass or fail of 1–4; the kit that hisses with all knobs home.
 
+## U68–U70: the bed that stays (0.15)
+
+Run these on `LXR_V2_LICHOMAT_0.15.img` with **a project of your own**; the LXR alone. Save the pattern first.
+
+## U68: another pattern, kit and project
+
+1. Playing, on PLAY (the second mode button), all knobs home: BAR < brings in the bed. Give it four bars, then go to another
+   pattern with its kit (SHIFT + step 16, then the pattern's step), and after eight bars to a third: the drums change, the
+   bed stays as it is, no gap, no click, and the new kick ducks it.
+2. PERF, then BAR < twice: the old bed is gone and a new one comes in, in the key of the kit that plays now. (On the page
+   where the pattern is chosen BAR < and BAR > change the bank.)
+3. Load another project while it plays (LOAD held, step 11): the same as in 1.
+4. `voi` down to about 10, another pattern, and `voi` back to where it was: the bed is as loud as it was before.
+5. Play on for ten minutes, a new pattern every 8 or 16 bars, without touching the bed.
+
+**Record:** pass or fail of 1–4; the kits under which the old chord sounds wrong; whether the bed of 5 gets boring, and when.
+
+## U69: the knobs
+
+1. `voi` from 0 to 127 over eight bars: it grows evenly all the way. Is the middle the right amount under the groove? Is the
+   first third too little to be of use? In a break, `voi` at the end: big enough for a finale, and not broken?
+2. `voi` 64, `mov` 64 and then 127, 32 bars each: a tide, no event. `col` from end to end: no rumble into the kick on the left,
+   no hiss on the right.
+3. `dub` 40, 64, 90 over the whole groove. When it seems weak: where do the faders stand? The echo is as loud as what goes
+   through them.
+4. LFO of any voice: `snc` `16B`, `dst` `COL`, `mod` 64, with `voi` 64: the colour goes up and down with the phrase and turns
+   round at the ends. `mod` 127: it stands at each end for a while.
+
+**Record:** for each knob keep, more or less; the place of `voi` you like, per kit.
+
+## U70: the display, the CPU and the small things
+
+1. Playing, SHIFT + step 12 until `CPU ..% pk ..%`, on the heaviest kit, 30 s each: all knobs home (the simulator says
+   36–41, 47–53); BAR <, the bed as it comes in after power-up (55–60, 67–74); all but `djf` at 127 (67–72, 79–86);
+   `djf` at 30 too (72–77, 84–91).
+2. The rhythm page of a voice, then any select button: that page of the same voice's sound, on its first screen.
+
+**Record:** `CPU` and `pk` of each, the kit and the BPM; pass or fail of 2.
+
 ## X4: USB MIDI out
 
 Not in the spec's list: 1.7 defects of the USB MIDI out that LICHOMAT fixes (tracker E2.8).
@@ -2372,7 +2416,8 @@ Update files under test (filled in when the files were built):
 | `LXR_V2_LICHOMAT_0.8.img` | filled in when CI builds the release commit | `v0.8`, the release commit, built by CI, once 0.7's release is merged in | the artifact of that CI run (filled in then) |
 | `LXR_V2_LICHOMAT_0.12.img` | `94fda7e164387b5de464fbb4c65f8f56b5e41516d864f437b390a40759479187` | `8c329ba`, the code of the tag `v0.12`, built on a Mac; this is the file the owner installed on 31 December 2026 | the GitHub release `v0.12`; the checksum is in its notes |
 | `LXR_V2_LICHOMAT_0.13.img` | a trial, not released | ebe7f26 | the owner's trial folder |
-| `LXR_V2_LICHOMAT_0.14.img` | filled in when the release file is built | the release commit of 0.14 | the GitHub release `v0.14` (filled in then) |
+| `LXR_V2_LICHOMAT_0.14.img` | `20aa12450073c1315dc1faa65a8265a9757e1c86997d448e53ac591967d2c1d3` | `403065b`, the tag `v0.14`, built on a Mac | the GitHub release `v0.14` |
+| `LXR_V2_LICHOMAT_0.15.img` | filled in when the file is built | branch `v0.15-bed` | the owner's trial folder |
 
 The LICHOMAT file is the one CI builds, the file the release attaches (spec §14). Download it with
 `gh run download 40435442579 --repo isthar/lxr-desktop-app -n lichomat-firmware-3527cbc935eac5d629f08c1970336a45e4a5606f`
@@ -2471,6 +2516,9 @@ Results (PASS, FAIL or SKIPPED, with the date and the values asked for under **R
 | U65 | | 2027-01-01 | the owner asks whether the bed can be kept over a change of kit, pattern and so on. Open: all steps |
 | U66 | | 2027-01-01 | the owner's report: the modulations could do a little more. Open: all steps |
 | U67 | | 2027-01-01 | the owner's report: `dub` and the modulations could do a little more; no word of hissing hats or changed kits. Open: all steps |
+| U68 | | | |
+| U69 | | | |
+| U70 | | | |
 | X1 | | | |
 | X2 | | | |
 | X3 | | | |

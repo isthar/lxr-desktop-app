@@ -1,6 +1,6 @@
-# LICHOMAT 0.14: praca z firmware w praktyce
+# LICHOMAT 0.15: praca z firmware w praktyce
 
-LICHOMAT 0.14 zamienia LXR-02 w groovebox do minimal groove techno: długie, hipnotyczne groove'y z ghostami,
+LICHOMAT 0.15 zamienia LXR-02 w groovebox do minimal groove techno: długie, hipnotyczne groove'y z ghostami,
 cichą perkusją i żywym tłem pod gałkami. Wszystko robisz na samym LXR. Ten plik prowadzi przez pierwszy groove
 i granie na żywo. Klawisze na jednym ekranie, instalacja i pełny opis każdej funkcji są w
 [instrukcji](instrukcja.md).
@@ -83,7 +83,7 @@ dopóki generator ich nie wydłuży.
     4 i 6, a `vol` należy do kitu. Ustawienia generatora (`typ`, `sed` i reszta) nie zapisują się, zapisują się
     kroki. Po wyłączeniu i włączeniu LXR każde `typ` to `---`, a wzorzec gra tak samo.
 
-## Na imprezę: granie na żywo (0.14)
+## Na imprezę: granie na żywo (0.15)
 
 W domu:
 
@@ -95,24 +95,27 @@ W domu:
 Na scenie: PERF otwiera PLAY, PERF jeszcze raz przechodzi na drugą stronę. Całość na jednym ekranie:
 [ściąga](instrukcja.md#ściąga-granie-na-żywo).
 
-1. **Tło wjeżdża.** Kręć `voi` do 20–30: tam siedzi pod bitem, a głośniejsza reszta gałki zostaje na break albo finał.
-   Albo BAR >: gałki same dojadą na początek czterotaktu, do tego, co grało ostatnio.
+1. **Tło wjeżdża.** BAR >: gałki same dojadą na początek czterotaktu, do gotowego tła albo do tego, co grało ostatnio.
+   Albo ręką: `voi` do środka. Ostatnia ćwiartka gałki jest głośna i zostaje na break albo finał.
 2. **Barwa zamiast głośności.** Przez następne minuty kręć już tylko `col`: od piwnicy w lewo do powietrza w prawo. Druga
    strona, `mov` 40: tło oddycha samo co 16 taktów i masz wolne ręce.
-3. **Dźwięki w tle.** `snd` do ok. 40: cichy akord wychodzi z tła, a w nim odzywają się dalekie dźwięki. Co 16 taktów
-   układają się inaczej.
+3. **Dźwięki w tle.** `snd` po BAR > stoi na 28. Wyżej, do ok. 50, cichy akord wychodzi z tła, a w nim odzywają się
+   dalekie dźwięki. Co 16 taktów układają się inaczej.
 4. **Pompowanie.** `gat` do 64: tło ugina się pod stopą. Wyżej zostaje z niego sam offbeat. Rytm gra cały czas swoje.
-5. **Break.** Wycisz stopę głosem 1. Tło otwiera się już w pierwszym takcie, a to, co wyciszysz, zostaje w nim jako ogon.
-   Odcisz na jedynce.
+5. **Break i drop.** Wycisz stopę głosem 1, a potem, co chcesz. Tło otwiera się już w pierwszym takcie. Odcisz na
+   jedynce: bit wraca, a tło zostaje to samo.
 6. **Echo.** `dub` na chwilę do 50–60 i z powrotem. Od ok. 105 trzyma się samo.
-7. **Porządek.** BAR < i jest sucho. Jeszcze raz BAR < i jest to, co było, z otwartym filtrem. Tak robi się drop jednym
-   palcem.
-8. **Zmiana kitu.** Tło starego kitu stoi jeszcze trzy takty pod nowym groovem, więc przejście samo się skleja.
+7. **Porządek.** BAR < i jest sucho. Jeszcze raz BAR < i gałki stoją jak przedtem, z otwartym filtrem, a tło powstaje z
+   tego, co gra teraz. To drop jednym palcem.
+8. **Zmiana wzorca, kitu albo projektu.** Tło zostaje, zmieniają się tylko bębny, więc całość się klei. Gdy chcesz nowe,
+   z tego, co gra teraz: PERF, potem BAR < dwa razy.
+9. **Finał.** W breaku `voi` do końca, a za nim `mov` i `col`. Skręć `voi`, zanim wróci stopa: wtedy uderzy najmocniej.
 
 - Reszta jak dotąd: rolki (trzymaj krok 1–7), fill (krok 8), sceny (krok 9–16), wyciszanie przyciskami głosów. Tempo:
   enkoder o jedno kliknięcie w lewo od `djf`.
-- **Tło, które gra samo:** daj LFO głosu cel `COL` albo `VOI` (na końcu listy `dst`), `snc` `16B` i `mod` ok. 40: przy 0 nic
-  się nie dzieje. Zapisz kit, a będzie tak za każdym razem, gdy podniesiesz `voi`.
+- **Tło, które gra samo:** daj LFO głosu cel `COL` albo `VOI` (na końcu listy `dst`), `snc` `16B` i `mod` ok. 40: przy 0
+  nic się nie dzieje. Zapisz to samo LFO w każdym kicie, między którymi przechodzisz: fala liczy się od START i idzie
+  dalej przez zmianę. Kit bez LFO oddaje tło gałce, czasem ze skokiem o 5–7 dB.
 - **Nie zapisuj projektu w trakcie grania:** na końcu zapisu może krótko zabrzęczeć, jak w oryginalnym firmware.
 
 ## Generator w szczegółach
@@ -184,7 +187,7 @@ Dla ciekawych: do grania wystarczy to, co wyżej. Jak go otworzyć i jak cofną�
 | Sceny mute | brak | 8 scen: COPY + krok 9–16 zapisuje, krok 9–16 przywołuje; `scn` `bar` albo `stp` | 0.3 | ekran PLAY; `scn`: SHIFT + krok 12 piąty raz |
 | Ekran PLAY | `bpm rol mrp srt`, na drugim ekranie `shu` | dwie strony: `djf dub voi col` i `mov gat snd drt`; tempo o kliknięcie enkodera w lewo | 0.14 | PERF, jeszcze raz PERF |
 | Efekty na cały miks | brak | `dub` echo, `drt` przester z osobnym dołem | 0.12 | ekran PLAY |
-| Tło | brak | `voi` ile, `col` jaka barwa, `mov` ruch, `gat` bit w tle, `snd` cichy akord i dalekie dźwięki; bez stopy samo się otwiera, przy zmianie kitu zostaje na trzy takty | 0.14 (`voi` 0.12) | ekran PLAY |
+| Tło | brak | `voi` ile, `col` jaka barwa, `mov` ruch, `gat` bit w tle, `snd` cichy akord i dalekie dźwięki; bez stopy samo się otwiera, przy zmianie wzorca, kitu i projektu zostaje | 0.14 (`voi` 0.12), zostaje od 0.15 | ekran PLAY |
 | Modulacja gałek PLAY | brak | `VOI COL SND DUB DJF` jako cele LFO, velocity i kroków; `snc` `8B` i `16B` z frazą | 0.14 | koniec listy `dst` |
 | Powrót | brak | wszystkie gałki PLAY do domu i z powrotem: od razu albo płynnie na początek czterotaktu | 0.14 | ekran PLAY, BAR < i BAR > |
 | Cofnij wzorzec | brak | kroki wszystkich ścieżek do ostatniego zapisu; gałki zostają | 0.9 | ekran PLAY, SHIFT + krok 8 |
@@ -197,7 +200,7 @@ Dla ciekawych: do grania wystarczy to, co wyżej. Jak go otworzyć i jak cofną�
 | MIDI out | Note On i Note Off bez przesunięcia, nuty dwa razy | Note On z przesunięciem (`shf`, `mic`, `tpl`, `dly`), velocity z `vtp`, zawsze Note Off | 0.2 (`mic` `tpl` 0.6, `vtp` 0.7) | zawsze |
 | Slave, zegar | tempo bez ułamków, brak SPP, gubiony reset jacka | tempo ułamkowe, Song Position Pointer, poprawki jacków `cki cko` | 0.2 | `bpm`: SHIFT + krok 12; `cki cko`: trzeci raz |
 | Strona CPU | brak | `CPU pk Qmax ovf`: obciążenie i kolejka sekwencera | 0.1 | SHIFT + krok 12 czwarty raz |
-| Pliki i zgodność | – | 0.8–0.14 nie zmieniają żadnego formatu; wszystkie wersje wczytują pliki 0.14. fw 1.7 gra kroki z warunkiem w każdej pętli (jak `prb` 100) | 0.8 | [zgodność z 1.7](instrukcja.md#zgodność-z-17) |
+| Pliki i zgodność | – | 0.8–0.15 nie zmieniają żadnego formatu; wszystkie wersje wczytują pliki 0.15. fw 1.7 gra kroki z warunkiem w każdej pętli (jak `prb` 100) | 0.8 | [zgodność z 1.7](instrukcja.md#zgodność-z-17) |
 
 ## Czego unikać
 
