@@ -39,12 +39,12 @@ void lfo_init(Lfo *lfo)
 }
 //-------------------------------------------------------------
 /* LICHOMAT v0.14: an LFO of 8 or 16 bars goes with the sequencer's: it begins on the line, where the phrase does, not
- * where it happened to be when it was set, and no voice restarts it. One whose rate something moves runs by itself */
+ * where it happened to be when it was set, and no voice restarts it */
 #define LFO_8_BARS 12
 #define LFO_16_BARS 13
 static uint8_t lfo_onLine(const Lfo *lfo)
 {
-	return ((lfo->sync == LFO_8_BARS) || (lfo->sync == LFO_16_BARS)) && (lfo->modNodeValue == 1.f) && seqc_isRunning();
+	return ((lfo->sync == LFO_8_BARS) || (lfo->sync == LFO_16_BARS)) && seqc_isRunning();
 }
 /* its phase at the end of this block: the block in which the line falls has the new turn's value already, for the hit on it */
 static uint32_t lfo_linePhase(const Lfo *lfo)

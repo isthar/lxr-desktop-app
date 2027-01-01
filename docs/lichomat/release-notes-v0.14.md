@@ -29,7 +29,7 @@ Przycisk PERF otwiera pierwszą stronę, a potem przełącza je tam i z powrotem
 | 3 | **`voi` ile tła** | `snd` cichy akord i dalekie dźwięki |
 | 4 | **`col` barwa tła** | `drt` brud |
 
-- **BAR <** zabiera wszystkie osiem gałek do domu, od razu. Gdy nic z nich nie słychać, oddaje całe ostatnie ustawienie, tylko `djf` zostaje otwarty. **BAR >** robi to samo płynnie, w co najmniej dwa takty, i ląduje na początku czterotaktu.
+- **BAR <** zabiera wszystkie osiem gałek do domu, od razu. Gdy nic z nich nie słychać, oddaje całe ostatnie ustawienie, tylko `djf`, `mrp` i freeze zostają w domu. **BAR >** robi to samo płynnie, w co najmniej dwa takty, i ląduje na początku czterotaktu.
 - **Tło jest z Twojego bitu:** ciemna przestrzeń, a w niej cichy, nieruchomy akord w tonacji stopy. Stoi za groovem i nie udaje zdarzeń.
 - **Wycisz stopę**, a tło samo się otworzy, prawie całe już w pierwszym takcie. Stopa wraca i w dwa takty je chowa.
 - **Zmień kit**, a tło starego zostanie jeszcze na trzy takty pod nowym groovem.

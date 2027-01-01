@@ -33,7 +33,7 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 
 | Przycisk | Co robi |
 |---|---|
-| **BAR <** | słychać coś z gałek: wszystkie osiem do domu, od razu. Nie słychać nic: **wraca całe ostatnie ustawienie**, tylko `djf` zostaje otwarty |
+| **BAR <** | słychać coś z gałek: wszystkie osiem do domu, od razu. Nie słychać nic: **wraca całe ostatnie ustawienie**, tylko `djf`, `mrp` i freeze zostają w domu |
 | **BAR >** | to samo, ale płynnie: dojeżdża na początek czterotaktu, a LCD odlicza takty. Jedzie co najmniej dwa: naciśnięty w trzecim albo czwartym takcie ląduje na końcu następnego czterotaktu. Naciśnięty jeszcze raz ląduje już na najbliższym takcie |
 
 - Dioda BAR < świeci, gdy jest co zabrać do domu. BAR > mruga po drodze.
@@ -52,9 +52,11 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 | SHIFT + **krok 8** | undo: kroki wzorca wracają do ostatniego zapisu, gałki zostają |
 | SHIFT + **krok 13** | zapisany kit od razu, zapisany wzorzec od końca pętli; gałki zostają |
 
-- Trzymane SHIFT przypomina na LCD: `8undo   13reload`. Obu nie da się cofnąć, więc **przed graniem zapisz wzorzec:**
-  trzymaj SAVE, naciśnij krok 16, **puść SAVE**, naciśnij krok z numerem wzorca. LCD pokaże `success!`, a PERF wraca na
-  PLAY.
+- Trzymane SHIFT przypomina na LCD: `8undo   13reload`. Obu nie da się cofnąć, a po kroku 13 przepada wszystko, co nie
+  jest zapisane w kicie i we wzorcu. Dlatego **przed graniem zapisz jedno i drugie**. LCD pokaże `success!`, a PERF wraca
+  na PLAY:
+  - wzorzec: trzymaj SAVE, naciśnij krok 16, **puść SAVE**, naciśnij krok z numerem wzorca;
+  - kit, w swoim slocie: trzymaj SAVE, naciśnij krok 8, puść SAVE, naciśnij enkoder dwa razy.
 - **Tempo:** enkoder o jedno kliknięcie w lewo od `djf`, dioda PERF gaśnie. Naciśnij go i kręć: 1 BPM na kliknięcie.
   PERF wraca na PLAY.
 - Efekt sam zniknął? Zabrakło mocy procesora. Skręć któryś z efektów, a wróci sam.
@@ -179,9 +181,9 @@ jest tylko reszta.
 - Enkoder idzie w kółko przez wszystkie dwanaście gałek: osiem z PLAY i cztery z rzędu tempa, `srt mrp rrt bpm`.
   `srt` to sample rate głosów, `mrp` przejście w drugi kit (wybierz go wcześniej: LOAD + krok 9), `rrt` tempo rolek. Z
   tych czterech do domu wraca tylko `mrp`.
-- BAR < i BAR > oddają to, co grało, zanim gałki poszły do domu, razem z ostatnim ruchem. Co było w górze krócej niż takt,
-  przepada: wraca ustawienie sprzed niego. `djf` nie wraca nigdy, bo filtr zamknięty na break zabrałby potem bit. Pogłos,
-  który kit ma na stałe, wybrzmiewa po swojemu. Czterotakty liczą się od START.
+- BAR < i BAR > oddają to, co grało, zanim gałki poszły do domu, razem z ostatnim ruchem. Co było w górze krócej niż
+  takt, przepada: wraca ustawienie sprzed niego. `djf` nie wraca nigdy, bo filtr zamknięty na break zabrałby potem bit;
+  `mrp` i freeze też nie. Pogłos, który kit ma na stałe, wybrzmiewa po swojemu. Czterotakty liczą się od START.
 - `bpm` do końca w lewo to `EXT` i `MID`: LXR czeka na [zegar z zewnątrz](#zegar-z-zewnątrz) i groove staje.
 
 ### Tło: `voi col mov gat snd`
@@ -216,9 +218,10 @@ Biorą cały miks z obu wyjść stereo, więc nie potrzebują `out` `FX` ani slo
 - `djf`: w lewo dolnoprzepustowy, w prawo górnoprzepustowy ([liczby](#filtr-dj-djf-djr)). Echo i tło są za filtrem, więc
   grają dalej, gdy się zamyka. W środku gałka na chwilę się zatrzymuje, żeby łatwo trafić w 64.
 - `dub`: po lewej ósemka z kropką, po prawej ósemka (poniżej 82 BPM oba czasy o połowę krótsze), bez dołu miksu. Od ok.
-  105 podtrzymuje się samo, ale zostaje pod miksem; niżej zawsze wygasa. Każde powtórzenie jest ciemniejsze. Hi-haty wchodzą
-  do echa tym głośniej, im dalej w prawo jest `col`: gdy echo szumi, skręć `col` w lewo. Fadery działają przed echem: gdy
-  ściszasz nimi cały miks, echo schodzi razem z nim, a to, co już w nim brzmi, wybrzmiewa po swojemu.
+  105 podtrzymuje się samo, ale zostaje pod miksem; niżej zawsze wygasa. Każde powtórzenie jest ciemniejsze. Hi-haty
+  wchodzą do echa tym głośniej, im dalej w prawo jest `col`: gdy echo szumi, skręć `col` w lewo. Echo jest tak głośne
+  jak to, co gra: gdy zostają same hi-haty, w dwa, trzy takty cichnie razem z nimi i wraca z resztą. Fadery działają
+  przed echem: gdy ściszasz nimi cały miks, echo schodzi razem z nim, a to, co już w nim brzmi, wybrzmiewa po swojemu.
 - `drt`: przester miksu z osobno prowadzonym dołem. Głośność prawie się nie zmienia.
 - `djf` i `drt` działają na każdym wyjściu osobno. `dub` i tło wychodzą tylko na jednym: na tym, na którym gra miks (gdy
   grają oba, zwykle na 1).
@@ -228,12 +231,13 @@ Biorą cały miks z obu wyjść stereo, więc nie potrzebują `out` `FX` ani slo
 `voi col snd dub djf` są też celami, tak jak parametry głosów.
 
 - **LFO:** przycisk wyboru LFO naciśnięty dwa razy, `dst`. Na końcu listy każdego głosu stoją `VOI COL SND DUB DJF`.
-  Głębokość to `mod` na pierwszym ekranie: przy 0 nic się nie dzieje. `snc` ma nowe `8B` i `16B`: osiem i szesnaście taktów
-  liczonych od START. Taka fala zawsze idzie razem z frazą, także gdy w `rtg` stoi głos.
+  Głębokość to `mod` na pierwszym ekranie: przy 0 nic się nie dzieje. `snc` ma nowe `8B` i `16B`: osiem i szesnaście
+  taktów liczonych od START. Taka fala zawsze idzie razem z frazą, także gdy w `rtg` stoi głos. Z `wav` `rnd` losuje
+  tylko raz na frazę, więc prawie nic się nie rusza.
 - **Velocity:** MOD, ekran `dst amt vol`, ta sama lista. Przy `amt` 0 nic się nie dzieje.
 - **Krok (p-lock):** VOICE na stronie głosu, potem klikaj ten sam krok, aż LCD pokaże `dst val dst val`. Albo z ręki: na
-  stronie głosu trzymaj krok, naciśnij PERF (dla `snd` dwa razy) i kręć gałką. Wartość działa od tego uderzenia do
-  następnego na tej ścieżce, najdłużej przez jedno jej okrążenie.
+  stronie głosu trzymaj krok co najmniej pół sekundy, naciśnij PERF (dla `snd` dwa razy) i kręć gałką. Wartość działa od
+  tego uderzenia do następnego na tej ścieżce, najdłużej przez jedno jej okrążenie.
 - **Nagrywanie:** w trakcie grania włącz REC i kręć jedną z tych pięciu gałek: ruch zapisuje się w uderzeniach wybranego
   głosu. `mov gat drt` się nie nagrywają.
 - **MIDI:** [NRPN 119–122](#nrpn-i-cc).

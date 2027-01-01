@@ -304,10 +304,10 @@ is behind SHIFT, and the pattern plays exactly as it is written. It has not run 
 - **Home and back.** BAR < on PLAY has one rule. While something is heard, of the knobs or of the steps' own values, it
   takes all eight knobs, the freeze and the kit morph (`mrp`) home at once and cuts the tails. While nothing is, it
   brings back the whole setting that went home, its last turn included, and the steps: all but the filter, which stays
-  open, and nothing that was up for less than a bar. BAR > does the same as a glide to the next four-bar line, at least
-  two bars away; the display counts the bars, a second press lands on the next bar line, and a knob you turn meanwhile
-  stays with you. After power-up there is a quiet bed to come back to. The LED of BAR < is lit while there is something
-  to take home, that of BAR > blinks on the way.
+  open, the freeze and the morph, and nothing that was up for less than a bar. BAR > does the same as a glide to the
+  next four-bar line, at least two bars away; the display counts the bars, a second press lands on the next bar line,
+  and a knob you turn meanwhile stays with you. After power-up there is a quiet bed to come back to. The LED of BAR < is
+  lit while there is something to take home, that of BAR > blinks on the way.
 - **Without a kick** (muted, its fader down, or away for longer than its pattern has it) the bed opens, most of the way in
   the first bar and the rest by the fourth. When it is back the bed gives way at once and is as before two bars later. What
   you mute stays in it. Over a change of kit the room of the old one stays for three bars under the new groove and goes in
@@ -318,8 +318,8 @@ is behind SHIFT, and the pattern plays exactly as it is written. It has not run 
   BAR < silences the steps as well (START, another pattern, or a hand on that knob lets them be heard again); it goes
   back to the knob with the next hit of its track, after a turn of the track at the latest, and when the track is muted,
   the sequencer stops or its clock goes away. NRPN 119 was the rate of the rolls until now.
-- **LFOs of 8 and 16 bars**, `8B` and `16B` in `snc`. They go with the sequencer's phrase, whatever `rtg` says; only one
-  whose rate something else moves runs by itself.
+- **LFOs of 8 and 16 bars**, `8B` and `16B` in `snc`. They always go with the sequencer's phrase, whatever `rtg` says
+  and whatever moves their rate.
 - **The tempo** is one step of the encoder to the left of `djf`, in the row `srt mrp rrt bpm`: push it and turn, one BPM
   a step. The encoder goes round all twelve knobs.
 - **Behind SHIFT** on PLAY there are only step 8, the pattern's undo, which leaves the knobs alone now, and step 13, the
@@ -329,7 +329,8 @@ is behind SHIFT, and the pattern plays exactly as it is written. It has not run 
 - **`dub` and the hats.** What goes into the echo passes two low-passes that follow `col`: at 64 the hats no longer fill
   the gaps between the hits with hiss, at the bright end it is what it was. The faders are before the echo, as with a
   desk's send: what goes in goes down with the loudest of them, where the echo stayed at a level of its own, and what
-  rings in it stays. While `djf` closes it goes on.
+  rings in it stays. It is as loud as what plays: with the hats alone it comes down to them in two or three bars. While
+  `djf` closes it goes on. Kits whose drive leaves a constant in the mix have as much of it as the others now.
 - **Gone:** `gst rol tri gap`, `wrp`, the kinds of the void, the throw, the kick by hand, the landing, and freeze, home and
   morph on SHIFT + a step. Freeze is still `frz` on the reverb's page. Held rolls have the factory's even velocity again.
 - **A held step with a knob** reads and writes the step of the voice you see, and gives back what the knobs had: 1.7 took
