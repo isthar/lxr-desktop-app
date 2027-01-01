@@ -575,14 +575,13 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 	v.past = 0;
 	if(sounds)
 	{	/* the bed's own sounds beside the send, at the level they are to have in the mix: into the room, and as far as
-		 * the gate cuts them, past it. A room that is held gathers more of them, so it gets less. Past one that stays they
-		 * are as loud as they were in it: there they stand out more */
+		 * the gate cuts them, past it. A room that is held gathers more of them, so it gets less */
 		float own[N_MAX / 2], side[N_MAX / 2];
 		const float beat = (v.gate.back[2] > 0.f) ? pfx_dB(v.gate.down[2] + v.gate.back[2]) : 1.f;
 		const float loop = v.fb + v.hold * (1.f - v.fb), l2 = loop * loop, l4 = l2 * l2;
 		const float each = beat * toRoom / (fmaxf(v.room, fmaxf(VOID_ROOM * (1.f - keep.side), 0.03f)) * v.norm * (1.f + keep.lift));
 		const float beside = fmaxf(v.gate.past, keep.side);
-		const float g0 = each * (1.f - beside) * sqrtf(fmaxf(1.f - l4 * l4, 0.0004f)), g1 = each * beside * VOID_PAST * (1.f - 0.32f * keep.side);
+		const float g0 = each * (1.f - beside) * sqrtf(fmaxf(1.f - l4 * l4, 0.0004f)), g1 = each * beside * VOID_PAST;
 		const float d0 = (g0 - v.live[0]) * (2.f / (float)frames), d1 = (g1 - v.live[1]) * (2.f / (float)frames);
 		float gl = v.live[0], gp = v.live[1];
 		v.past = (g1 > 0.f) || (gp > 0.f);

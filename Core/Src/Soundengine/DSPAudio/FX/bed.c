@@ -29,6 +29,7 @@
 static volatile uint8_t bed_knob[BED_KNOBS] = { BED_COLOUR_HOME };
 
 static INDTCMZ uint8_t bed_stays;	/* LICHOMAT v0.15: over a change of kit or pattern */
+static INDTCMZ uint8_t bed_past;	/* and its sounds go past the room, which is held */
 void bed_keep(uint8_t stays) { bed_stays = stays; }
 
 /* ---- chance --------------------------------------------------------------------------------------- */
@@ -308,7 +309,7 @@ static void bed_live(String *s)
 		break;
 	}
 	case HOLD: s->dur = bed_drawn(k->hold); break;
-	case FALL: s->dur = bed_drawn(k->fall); break;
+	case FALL: s->dur = bed_drawn(k->fall) * (bed_past ? 1.8f : 1.f); break;	/* past a room that stays there is no tail after it */
 	default: s->dur = 0.2f; break;	/* long enough for the last pitch to be gone */
 	}
 }
@@ -461,6 +462,8 @@ void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float
 		bed_start();
 	}
 	const float block = (float)n / FS_HALF, n1 = 1.f / (float)n;
+	bed_past = bed_stays && side;
+	const float wide = bed_past ? 0.15f : 0.6f;	/* the return makes its sides wider: 0.6 is all the way to one side there */
 	bed.knob += 0.05f * (bed_knob[BED_SOUND] * (1.f / 127.f) - bed.knob);
 	bed.up = bed_colour();
 	bed.kit = kit;
@@ -536,7 +539,7 @@ void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float
 		v += dVol;
 		out[i] = v * (sum[0][i] + sum[1][i]);
 		if(side)
-			side[i] = 0.6f * v * (sum[0][i] - sum[1][i]);
+			side[i] = wide * v * (sum[0][i] - sum[1][i]);
 	}
 	bed.vol = vol;
 	if((bed_knob[BED_SOUND] == 0) && (k < 0.001f))

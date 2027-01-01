@@ -33,7 +33,7 @@
  * VO42 the sounds are as loud wherever in a beat they begin; VO43 and they come in over a bed that stays;
  * VO44 the movement and the bright end together are no riser; VO45 a hand on voi while the
  * change comes leaves the bed as loud as it was; VO46 one made of an intro's hats is made anew when the groove comes in;
- * VO47 nothing of what plays gets into a room that stays.
+ * VO47 nothing of what plays gets into a room that stays; VO48 the sounds past it are on no side.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -1314,6 +1314,31 @@ TEST(VO47_nothing_gets_into_a_room_that_stays)
 		printf("%s, another stab for two bars: what is not the same in the room is %.0f dB under it\n", c ? "a room that is open" : "a room that stays", -other);
 		ASSERT_TRUE(c ? other > -20 : other < -45);
 	}
+}
+
+TEST(VO48_the_sounds_past_a_room_that_stays_are_on_no_side)
+{
+	/* in a room each of them comes from everywhere. Past one that stays they are all there is, and the return makes their sides
+	 * wider: none of them may stand at the left or at the right alone. Two kits before the change have two scores of them, and
+	 * nothing else of the bed differs */
+	static int16_t x[2][2][BLOCKS * N];	/* by score; the left, and the middle */
+	double most = 0;
+	for (int c = 0; c < 4; c++) {
+		watch = (c & 1) ? MIDDLE : LEFT;
+		PLAY(x[c >> 1][c & 1], BEAT, 0, { -6000, VOID, 64 }, { -6000, KIT, 3 + (c >> 1) }, { 1000, KIT, 1 }, { 1001, SND, 127 });
+	}
+	watch = LEFT;
+	for (int k = 1600; k + 200 <= BLOCKS; k += 200) {
+		double l = 0, r = 0;
+		for (int i = k * N; i < (k + 200) * N; i++) {
+			const double dl = x[1][0][i] - x[0][0][i], dm = x[1][1][i] - x[0][1][i];
+			l += dl * dl;
+			r += (2 * dm - dl) * (2 * dm - dl);
+		}
+		most = fmax(most, fabs(10 * log10((l + 1) / (r + 1))));
+	}
+	printf("over a third of a second the left is %.1f dB from the right at most\n", most);
+	ASSERT_TRUE(most < 6);
 }
 
 TEST(VO25_narrow_at_the_bottom_and_wide_on_top)
