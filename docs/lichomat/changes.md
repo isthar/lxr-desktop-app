@@ -301,30 +301,35 @@ is behind SHIFT, and the pattern plays exactly as it is written. It has not run 
   - `snd`: the chord comes forward, and four strings tuned to the kit's kick join it, far under the groove: a low tone, a
     wash into the line of eight bars, far tones, steel. Each kit has a score of its own, another one every 16 bars and the
     same way through from each START.
-- **Home and back.** BAR < on PLAY takes all eight knobs, the freeze and the kit morph (`mrp`) home at once and cuts the
-  tails; pressed again, with nothing up, it brings back the setting that last stood for a bar (not the filter alone). BAR > does the same as a glide to the next four-bar line, at least two
-  bars away; the display counts the bars, a second press lands on the next bar line, and a knob you turn meanwhile stays
-  with you. After power-up there is a quiet bed to come back to. The LED of BAR < is lit while something is up, that of
-  BAR > blinks on the way.
+- **Home and back.** BAR < on PLAY has one rule. While something is heard, of the knobs or of the steps' own values, it
+  takes all eight knobs, the freeze and the kit morph (`mrp`) home at once and cuts the tails. While nothing is, it
+  brings back the whole setting that went home, its last turn included, and the steps: all but the filter, which stays
+  open, and nothing that was up for less than a bar. BAR > does the same as a glide to the next four-bar line, at least
+  two bars away; the display counts the bars, a second press lands on the next bar line, and a knob you turn meanwhile
+  stays with you. After power-up there is a quiet bed to come back to. The LED of BAR < is lit while there is something
+  to take home, that of BAR > blinks on the way.
 - **Without a kick** (muted, its fader down, or away for longer than its pattern has it) the bed opens, most of the way in
   the first bar and the rest by the fourth. When it is back the bed gives way at once and is as before two bars later. What
   you mute stays in it. Over a change of kit the room of the old one stays for three bars under the new groove and goes in
   two.
-- **The knobs as targets.** `VOI COL SND DUB DJF` come at the end of the target lists of the LFOs, of the velocity and of a
-  step; REC takes `voi col snd dub` from the knobs, NRPN 119 to 122 turn them. A knob at 0 stays silent whatever an LFO or
-  the velocity does to it. A step's own `voi`, `snd` or `dub` is heard with the knob at 0 too, until BAR < silences the
-  steps as well; it goes back to the knob with the next hit of its track, after a turn of the track at the latest, and when
-  the track is muted or the sequencer stops. NRPN 119 was the rate of the rolls until now.
-- **LFOs of 8 and 16 bars**, `8B` and `16B` in `snc`. They go with the sequencer's phrase, unless a voice restarts them.
-- **The tempo** is one step of the encoder to the left of `djf`, in the row `srt mrp rrt bpm`: push it and turn, one BPM a step.
-  The encoder goes round all twelve knobs.
+- **The knobs as targets.** `VOI COL SND DUB DJF` come at the end of the target lists of the LFOs, of the velocity and
+  of a step; REC takes all five from the knobs, NRPN 119 to 122 turn `voi col snd dub`. A knob at 0 stays silent
+  whatever an LFO or the velocity does to it. A step's own `voi`, `snd` or `dub` is heard with the knob at 0 too, until
+  BAR < silences the steps as well (START, another pattern, or a hand on that knob lets them be heard again); it goes
+  back to the knob with the next hit of its track, after a turn of the track at the latest, and when the track is muted,
+  the sequencer stops or its clock goes away. NRPN 119 was the rate of the rolls until now.
+- **LFOs of 8 and 16 bars**, `8B` and `16B` in `snc`. They go with the sequencer's phrase, whatever `rtg` says; only one
+  whose rate something else moves runs by itself.
+- **The tempo** is one step of the encoder to the left of `djf`, in the row `srt mrp rrt bpm`: push it and turn, one BPM
+  a step. The encoder goes round all twelve knobs.
 - **Behind SHIFT** on PLAY there are only step 8, the pattern's undo, which leaves the knobs alone now, and step 13, the
   reload of pattern and kit. The display says so while SHIFT is held.
 - **Knobs that keep their word.** A knob counts as far as it was turned: 1.7 lost up to a third of a quick turn. The middle
   of `djf` holds for four steps, so that it is easy to find.
-- **`dub` and the hats.** What goes into the echo passes two low-passes that follow `col`: at 64 the hats no longer fill the
-  gaps between the hits with hiss, at the bright end it is what it was. The echo goes down with the faders; it stayed at a
-  level of its own.
+- **`dub` and the hats.** What goes into the echo passes two low-passes that follow `col`: at 64 the hats no longer fill
+  the gaps between the hits with hiss, at the bright end it is what it was. The faders are before the echo, as with a
+  desk's send: what goes in goes down with the loudest of them, where the echo stayed at a level of its own, and what
+  rings in it stays. While `djf` closes it goes on.
 - **Gone:** `gst rol tri gap`, `wrp`, the kinds of the void, the throw, the kick by hand, the landing, and freeze, home and
   morph on SHIFT + a step. Freeze is still `frz` on the reverb's page. Held rolls have the factory's even velocity again.
 - **A held step with a knob** reads and writes the step of the voice you see, and gives back what the knobs had: 1.7 took
@@ -386,6 +391,9 @@ In 0.14:
 - The text of a card error stayed when a card that could not be read was put in while playing. Under the screensaver
   it could come out as garbage, and with it all that followed.
 - The first key, knob or turn of the encoder after the screensaver took effect up to half a second late.
+- A kit that was loaded changed which NRPN MIDI had selected: from a controller that sends the number once and then only
+  values, the next one went to something else. A kit has a number of its own now. And an NRPN that was recorded went into
+  the steps as its value alone, which then turned whatever had been selected last; a step gets the parameter now.
 
 In 0.12:
 

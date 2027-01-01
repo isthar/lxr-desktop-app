@@ -2201,9 +2201,13 @@ pattern first.
 1. The start-up screen shows `v0.14 unofficial`; your project plays as before.
 2. Playing, press the second mode button 30 times, slowly and fast, and hold SHIFT in between: the names are always whole
    (`DJF dub voi col`, `MOV gat snd drt`), never `jf` or `*.F`.
-3. All eight knobs to 127 (`djf` to 100) on the heaviest kit. SHIFT + step 12 until `CPU ..% pk ..%`; read it for 30 s.
+3. SHIFT + step 12 until `CPU ..% pk ..%`, on the heaviest kit, 30 s each: all knobs home (the simulator says
+   38–41/49–53); `voi` 64, `snd` 40, `mov` 40 (57–60/70–74); all but `djf` at 127 (68–71/81–86); `djf` at 30 too (73–76/85–90).
+4. The same with rolls: `rrt` 16; on PLAY hold as many of steps 1–7 as one hand can, keep them down, and with the other
+   hand SHIFT + step 12 until the CPU page shows: the rolls go on and `pk` has them (on that page the steps start none).
+   Then the same at `rrt` 32. Listen for a click or a late hit.
 
-**Record:** pass or fail of 1–2, and what a wrong display looked like; `CPU`, `pk`, the kit and the BPM.
+**Record:** pass or fail of 1–2 and 4, and what a wrong display looked like; `CPU` and `pk` of each, the kit and the BPM.
 
 ## U63: `voi` and `col`
 
@@ -2215,9 +2219,10 @@ pattern first.
 
 ## U64: home and back
 
-1. A few knobs up for two bars, then BAR <: dry at once. BAR < again: all is back.
-2. BAR >: the bars count down in the display's right corner, and on the line of four bars the knobs are home. BAR > again: they
-   come back in the same way. Pressed twice: on the next bar line.
+1. From power-up, playing, on PLAY (the second mode button): BAR < brings in a quiet bed, once more and it is gone. Then
+   a few knobs up for two bars, `djf` too, and BAR <: dry at once. BAR < again: all is back but `djf`, which stays open.
+2. BAR >: the bars count down in the display's right corner, and on the line of four bars the knobs are home. BAR >
+   again: they come back in the same way. Pressed twice: on the next bar line.
 3. Turn one knob while the others go home: it stays where you put it.
 
 **Record:** pass or fail of 1–3; whether the keys lie well in the hand.
@@ -2241,12 +2246,14 @@ pattern first.
 
 ## U67: the hats, the kits and the modulation
 
-1. All knobs home (BAR <) and your brightest kit: do the hats hiss? Then `dub` 64, `col` 64, and `col` 127.
+1. Nothing up (the LED of BAR < is dark) and your brightest kit: do the hats hiss? Then `dub` 64, `col` 64, and `col` 127.
 2. A kit with a ping-pong delay that you know from 1.7: it sounds as you remember it.
-3. LFO of any voice: `dst` `COL` (at the end of the list), `snc` `16B`, `amt` 40, `voi` 64: the bed opens and closes with the
-   phrase. `voi` 0: silence.
+3. LFO of any voice: `snc` `16B`, `mod` 40, on its second screen `dst` `COL` (at the end of the list); then on PLAY
+   `voi` 64: the bed opens and closes with the phrase. `voi` 0 on PLAY: silence.
+4. `dub` 64, then all faders slowly down and up again: the echo goes down with the mix, what rang in it rings out, and it
+   comes back with the faders.
 
-**Record:** pass or fail of 1–3; the kit that hisses with all knobs home.
+**Record:** pass or fail of 1–4; the kit that hisses with all knobs home.
 
 ## X4: USB MIDI out
 

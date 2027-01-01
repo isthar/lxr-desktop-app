@@ -14,8 +14,8 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 
 | Gałka | Strona 1 | Strona 2 |
 |---|---|---|
-| 1 | `djf`: filtr. W lewo zostaje dół, w prawo góra | `mov`: tło samo jaśnieje i ciemnieje w szesnastu taktach |
-| 2 | `dub`: echo w tempie, cichnie razem z faderami. Od ok. 95 podtrzymuje się samo | `gat`: bit tnie tło, nigdy rytmu. Do środka pompuje, dalej zostaje sam offbeat |
+| 1 | `djf`: filtr bitu, tło i echo grają dalej. W lewo zostaje dół, w prawo góra | `mov`: tło samo jaśnieje i ciemnieje w szesnastu taktach |
+| 2 | `dub`: echo w tempie. Od ok. 105 podtrzymuje się samo | `gat`: bit tnie tło, nigdy rytmu. Do środka pompuje, dalej zostaje sam offbeat |
 | 3 | **`voi`: ile tła** | `snd`: wyciąga z tła cichy akord i dokłada dalekie dźwięki |
 | 4 | **`col`: jaka barwa tła**, od ciemnego dołu do samego powietrza | `drt`: brud na całym miksie |
 
@@ -26,18 +26,19 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 - Zacznij od `voi` 64, `col` w środku, `snd` 40, `mov` 40.
 - `djf` i `col` nic nie zmieniają na 64, reszta na 0. `col`, `mov` i `gat` działają na tło z `voi` i `snd`: bez niego ich
   nie słychać. `col` rozjaśnia też echo `dub`.
-- **Wycisz stopę:** tło samo się otwiera, prawie całe już w pierwszym takcie. Stopa wraca i w dwa takty je chowa.
+- **Wycisz stopę** (dla tła to zawsze głos 1): tło samo się otwiera, prawie całe już w pierwszym takcie. Stopa wraca i w dwa
+  takty je chowa.
 
 ### Do domu i z powrotem: BAR < i BAR >
 
 | Przycisk | Co robi |
 |---|---|
-| **BAR <** | wszystkie osiem gałek do domu, od razu. Naciśnięty jeszcze raz **oddaje to, co grało** |
-| **BAR >** | to samo, ale płynnie: dojeżdża na początek czterotaktu, a LCD odlicza takty. Naciśnięty jeszcze raz ląduje już na najbliższym takcie |
+| **BAR <** | słychać coś z gałek: wszystkie osiem do domu, od razu. Nie słychać nic: **wraca całe ostatnie ustawienie**, tylko `djf` zostaje otwarty |
+| **BAR >** | to samo, ale płynnie: dojeżdża na początek czterotaktu, a LCD odlicza takty. Jedzie co najmniej dwa: naciśnięty w trzecim albo czwartym takcie ląduje na końcu następnego czterotaktu. Naciśnięty jeszcze raz ląduje już na najbliższym takcie |
 
-- Dioda BAR < świeci, gdy coś jest podniesione. BAR > mruga po drodze.
+- Dioda BAR < świeci, gdy jest co zabrać do domu. BAR > mruga po drodze.
 - Gałka ruszona po drodze zostaje w Twojej ręce.
-- Zaraz po włączeniu, gdy nic jeszcze nie grało, BAR > sam wprowadza ciche tło.
+- Zaraz po włączeniu gałki są w domu, więc BAR < od razu wpuszcza ciche tło, a BAR > wprowadza je płynnie.
 - Wzorzec, tempo i wyciszenia zostają.
 
 ### Pod krokami
@@ -49,7 +50,7 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 | krok 9–16 | scena mute; zapis: COPY + krok 9–16 |
 | głos | wycisza i odcisza |
 | SHIFT + **krok 8** | undo: kroki wzorca wracają do ostatniego zapisu, gałki zostają |
-| SHIFT + **krok 13** | zapisany wzorzec i kit od nowa |
+| SHIFT + **krok 13** | zapisany kit od razu, zapisany wzorzec od końca pętli; gałki zostają |
 
 - Trzymane SHIFT przypomina na LCD: `8undo   13reload`. Obu nie da się cofnąć, więc **przed graniem zapisz wzorzec:**
   trzymaj SAVE, naciśnij krok 16, **puść SAVE**, naciśnij krok z numerem wzorca. LCD pokaże `success!`, a PERF wraca na
@@ -178,8 +179,9 @@ jest tylko reszta.
 - Enkoder idzie w kółko przez wszystkie dwanaście gałek: osiem z PLAY i cztery z rzędu tempa, `srt mrp rrt bpm`.
   `srt` to sample rate głosów, `mrp` przejście w drugi kit (wybierz go wcześniej: LOAD + krok 9), `rrt` tempo rolek. Z
   tych czterech do domu wraca tylko `mrp`.
-- BAR < i BAR > oddają to, co stało co najmniej takt. Sam `djf` nie jest takim ustawieniem: po powrocie do domu zostaje w
-  środku. Pogłos, który kit ma na stałe, wybrzmiewa po swojemu. Czterotakty liczą się od START.
+- BAR < i BAR > oddają to, co grało, zanim gałki poszły do domu, razem z ostatnim ruchem. Co było w górze krócej niż takt,
+  przepada: wraca ustawienie sprzed niego. `djf` nie wraca nigdy, bo filtr zamknięty na break zabrałby potem bit. Pogłos,
+  który kit ma na stałe, wybrzmiewa po swojemu. Czterotakty liczą się od START.
 - `bpm` do końca w lewo to `EXT` i `MID`: LXR czeka na [zegar z zewnątrz](#zegar-z-zewnątrz) i groove staje.
 
 ### Tło: `voi col mov gat snd`
@@ -198,10 +200,11 @@ jest tylko reszta.
 - `snd`: akord wychodzi z tła do przodu, a w nim podnoszą się i znikają cztery dalekie dźwięki nastrojone do stopy. Każdy
   kit ma własny układ. Co 16 taktów jest inny, a po każdym START idzie od początku tak samo. Grają tylko, gdy gra
   sekwencer. Bez `voi` działa też: wpuszcza wtedy do przestrzeni odrobinę bitu, bo z niego jest akord.
-- **Bez stopy** (wyciszona, fader na dole albo nie ma jej we wzorcu) tło rośnie i jaśnieje: prawie całe w pierwszym takcie,
-  reszta do czwartego. To, co wyciszysz, zostaje w nim jako ogon. Stopa wraca: tło od razu schodzi pod nią, a po dwóch
-  taktach jest jak przedtem. Krótkie wybicie nie zaczyna ruchu `mov` od nowa, break od czterech taktów tak. Stopa co drugi
-  takt to też rytm, tło się wtedy nie otwiera.
+- **Bez stopy** (wyciszona, fader na dole albo nie ma jej we wzorcu) tło rośnie i jaśnieje: prawie całe w pierwszym
+  takcie, reszta do czwartego. Na niektórych kitach z głośnym własnym pogłosem robi się przy tym cichsze. To, co
+  wyciszysz, zostaje w nim jako ogon. Stopa wraca: tło od razu schodzi pod nią, a po dwóch taktach jest jak przedtem.
+  Krótkie wybicie nie zaczyna ruchu `mov` od nowa, break od czterech taktów tak. Stopa co drugi takt to też rytm, tło
+  się wtedy nie otwiera.
 - **Zmiana kitu:** stare tło stoi jeszcze trzy takty pod nowym groovem i przez dwa takty znika.
 - `voi` gra pogłosem kitu, także przy `lvl` 0. `siz pre mod ton` kitu kształtują więc i to tło, a `dec` jest wtedy nie
   krótszy niż ok. 2 s przy małym `voi`, 4 s w środku i 8 s na końcu.
@@ -212,10 +215,10 @@ Biorą cały miks z obu wyjść stereo, więc nie potrzebują `out` `FX` ani slo
 
 - `djf`: w lewo dolnoprzepustowy, w prawo górnoprzepustowy ([liczby](#filtr-dj-djf-djr)). Echo i tło są za filtrem, więc
   grają dalej, gdy się zamyka. W środku gałka na chwilę się zatrzymuje, żeby łatwo trafić w 64.
-- `dub`: po lewej ósemka z kropką, po prawej ósemka (poniżej 82 BPM oba czasy o połowę krótsze), bez dołu miksu. Od trzech
-  czwartych gałki podtrzymuje się samo, ale zostaje pod miksem. Każde powtórzenie jest ciemniejsze. Hi-haty wchodzą do echa tym
-  głośniej, im dalej w prawo jest `col`: gdy echo szumi, skręć `col` w lewo. Ściszasz głosy faderami, echo schodzi razem
-  z nimi.
+- `dub`: po lewej ósemka z kropką, po prawej ósemka (poniżej 82 BPM oba czasy o połowę krótsze), bez dołu miksu. Od ok.
+  105 podtrzymuje się samo, ale zostaje pod miksem; niżej zawsze wygasa. Każde powtórzenie jest ciemniejsze. Hi-haty wchodzą
+  do echa tym głośniej, im dalej w prawo jest `col`: gdy echo szumi, skręć `col` w lewo. Fadery działają przed echem: gdy
+  ściszasz nimi cały miks, echo schodzi razem z nim, a to, co już w nim brzmi, wybrzmiewa po swojemu.
 - `drt`: przester miksu z osobno prowadzonym dołem. Głośność prawie się nie zmienia.
 - `djf` i `drt` działają na każdym wyjściu osobno. `dub` i tło wychodzą tylko na jednym: na tym, na którym gra miks (gdy
   grają oba, zwykle na 1).
@@ -224,17 +227,21 @@ Biorą cały miks z obu wyjść stereo, więc nie potrzebują `out` `FX` ani slo
 
 `voi col snd dub djf` są też celami, tak jak parametry głosów.
 
-- **LFO:** przycisk wyboru LFO, `dst`. Na końcu listy każdego głosu stoją `VOI COL SND DUB DJF`. `snc` ma nowe `8B` i
-  `16B`: osiem i szesnaście taktów liczonych od startu, więc fala zaczyna się razem z frazą.
-- **Velocity:** MOD, `dst`, ta sama lista.
-- **Krok (p-lock):** trzeci ekran kroku, `dst` i `val`. Albo z ręki: na stronie głosu trzymaj krok, naciśnij PERF i kręć
-  gałką. Wartość działa od tego uderzenia do następnego na tej ścieżce, najdłużej przez jedno jej okrążenie.
-- **Nagrywanie:** włącz REC i kręć gałką na PLAY; ruch zapisuje się w krokach wybranego głosu.
+- **LFO:** przycisk wyboru LFO naciśnięty dwa razy, `dst`. Na końcu listy każdego głosu stoją `VOI COL SND DUB DJF`.
+  Głębokość to `mod` na pierwszym ekranie: przy 0 nic się nie dzieje. `snc` ma nowe `8B` i `16B`: osiem i szesnaście taktów
+  liczonych od START. Taka fala zawsze idzie razem z frazą, także gdy w `rtg` stoi głos.
+- **Velocity:** MOD, ekran `dst amt vol`, ta sama lista. Przy `amt` 0 nic się nie dzieje.
+- **Krok (p-lock):** VOICE na stronie głosu, potem klikaj ten sam krok, aż LCD pokaże `dst val dst val`. Albo z ręki: na
+  stronie głosu trzymaj krok, naciśnij PERF (dla `snd` dwa razy) i kręć gałką. Wartość działa od tego uderzenia do
+  następnego na tej ścieżce, najdłużej przez jedno jej okrążenie.
+- **Nagrywanie:** w trakcie grania włącz REC i kręć jedną z tych pięciu gałek: ruch zapisuje się w uderzeniach wybranego
+  głosu. `mov gat drt` się nie nagrywają.
 - **MIDI:** [NRPN 119–122](#nrpn-i-cc).
 - LFO i velocity chodzą w obie strony od miejsca, w którym stoi gałka. **Gałka na 0 milczy**, cokolwiek ją moduluje, a
   podniesionej modulacja nigdy nie zamknie do końca. Gdy LFO i krok mają ten sam cel, wygrywa LFO.
+- `djf` stoi w domu w środku, a nie na 0, więc jego LFO, velocity i kroki działają dalej także po BAR <.
 - **Krok gra swoje także przy gałce na 0:** tak dasz jednemu uderzeniu własne `voi`, `snd` albo `dub`. BAR < ucisza i
-  takie kroki. Wracają, gdy ruszysz tę gałkę, naciśniesz BAR < jeszcze raz albo START.
+  takie kroki. Wracają, gdy ruszysz tę gałkę, zmienisz wzorzec, naciśniesz START albo jeszcze raz BAR <.
 - Gałki z PLAY nie zapisują się w kicie. LFO, velocity i p-locki z tymi celami zapisują się normalnie.
 
 ### Rolki, fill i sceny mute
@@ -539,8 +546,17 @@ Z powrotem: `bpm` na 2 albo więcej. Drobiazgi:
 - **Strona CPU:** SHIFT + krok 12, aż pojawi się `CPU ..% pk ..%`. `CPU` to średnie obciążenie w ostatniej sekundzie,
   `pk` najcięższy blok audio w tej sekundzie, w procentach czasu bloku (1,45 ms). `Qmax` i `ovf` są do zgłaszania
   błędów.
-- Z 0.12 na sprawdzonym LXR było `CPU` 70 i `pk` 92 przy wszystkich efektach na maksimum. W symulatorze 0.14 ze wszystkimi
-  ośmioma gałkami w górze bierze tyle co 0.13, czyli mniej niż 0.12. Na LXR to jeszcze niezmierzone.
+- Z 0.12 na sprawdzonym LXR było `CPU` 70 i `pk` 92 przy wszystkich efektach na maksimum. 0.14 na LXR jeszcze nie
+  zmierzono, a symulator daje, zależnie od kitu (na urządzeniu bywa o kilka więcej):
+
+  | Gałki | `CPU` | `pk` |
+  |---|---|---|
+  | wszystkie w domu | 38–41 | 49–53 |
+  | ciche tło: `voi` 64, `snd` 40, `mov` 40 | 57–60 | 70–74 |
+  | siedem na 127, `djf` w środku | 68–71 | 81–86 |
+  | wszystkie osiem | 73–76 | 85–90 |
+
+- Gdy `CPU` zostaje powyżej 80, ustaw najpierw `djf` na 64, potem skręć `drt`.
 
 ## Pliki
 

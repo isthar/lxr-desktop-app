@@ -6,7 +6,7 @@
 
 LICHOMAT to nieoficjalny firmware dla Erica Synths LXR-02. Nie jest robiony, zatwierdzany ani wspierany przez Erica Synths.
 
-**W 0.14 ekran PLAY gra tłem.** Osiem gałek na dwóch stronach, nic pod SHIFT, a wzorzec gra dokładnie tak, jak jest zapisany.
+**W 0.14 ekran PLAY gra tłem.** Osiem gałek na dwóch stronach, żadnego efektu pod SHIFT, a wzorzec gra dokładnie tak, jak jest zapisany.
 
 ## Instalacja
 
@@ -24,12 +24,12 @@ Przycisk PERF otwiera pierwszą stronę, a potem przełącza je tam i z powrotem
 
 | Gałka | Strona 1 | Strona 2 |
 |---|---|---|
-| 1 | `djf` filtr całości | `mov` ruch tła w szesnastu taktach |
+| 1 | `djf` filtr bitu, tło i echo grają dalej | `mov` ruch tła w szesnastu taktach |
 | 2 | `dub` echo w tempie | `gat` bit w tle: do środka pompuje, dalej zostaje sam offbeat |
 | 3 | **`voi` ile tła** | `snd` cichy akord i dalekie dźwięki |
 | 4 | **`col` barwa tła** | `drt` brud |
 
-- **BAR <** zabiera wszystkie osiem gałek do domu, od razu. Naciśnięty jeszcze raz oddaje to, co grało. **BAR >** robi to samo płynnie i ląduje na początku czterotaktu.
+- **BAR <** zabiera wszystkie osiem gałek do domu, od razu. Gdy nic z nich nie słychać, oddaje całe ostatnie ustawienie, tylko `djf` zostaje otwarty. **BAR >** robi to samo płynnie, w co najmniej dwa takty, i ląduje na początku czterotaktu.
 - **Tło jest z Twojego bitu:** ciemna przestrzeń, a w niej cichy, nieruchomy akord w tonacji stopy. Stoi za groovem i nie udaje zdarzeń.
 - **Wycisz stopę**, a tło samo się otworzy, prawie całe już w pierwszym takcie. Stopa wraca i w dwa takty je chowa.
 - **Zmień kit**, a tło starego zostanie jeszcze na trzy takty pod nowym groovem.
@@ -42,13 +42,13 @@ Cała ściąga: [instrukcja](instrukcja.md#ściąga-granie-na-żywo).
 
 - **Wyświetlacz** nie pokazuje już `jf` albo `*.F` zamiast `DJF`. Rysowanie nowej strony wchodziło w wysyłanie starej, a zły znak zostawał, aż stronę otworzyło się jeszcze raz.
 - **Kity z 1.7 brzmią jak na 1.7.** Od 0.6 ping-pong przerzucał echa inaczej niż oryginał, a od 0.5 LFO wyzwalane głosem startowało minimalnie inaczej przy każdym uderzeniu. Oba grają znowu jak w 1.7. Echo skaczące z boku na bok ma teraz własny typ `LR`.
-- **`dub` nie wciąga hi-hatów:** przy `col` w środku nie robi się z nich szum między uderzeniami. Jaśniejsze echo daje `col` w prawo. Echo schodzi też razem z faderami, a dotąd zostawało na swoim poziomie.
+- **`dub` nie wciąga hi-hatów:** przy `col` w środku nie robi się z nich szum między uderzeniami. Jaśniejsze echo daje `col` w prawo. Gdy ściszasz faderami cały miks, echo schodzi razem z nim, a dotąd zostawało na swoim poziomie.
 - **Gałki** liczą cały obrót, także szybki. 1.7 gubił do jednej trzeciej.
 - **P-lock z ręki** (trzymany krok i gałka) zapisuje się na kroku głosu, który widzisz, i niczego nie kasuje na innych.
 
 ## Zniknęło
 
-`gst rol tri gap`, `wrp`, rodzaje `voi` i wszystko, co było pod SHIFT + krok 1–7 na PLAY. Zostało SHIFT + krok 8 (undo wzorca, gałki zostają) i SHIFT + krok 13 (wzorzec i kit od nowa).
+`gst rol tri gap`, `wrp`, rodzaje `voi` i wszystko, co było pod SHIFT + krok 1–7 na PLAY. Zostało SHIFT + krok 8 (undo wzorca, gałki zostają) i SHIFT + krok 13 (zapisany kit i wzorzec).
 
 ## Zgodność
 

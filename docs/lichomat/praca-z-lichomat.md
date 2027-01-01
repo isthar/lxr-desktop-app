@@ -103,14 +103,15 @@ Na scenie: PERF otwiera PLAY, PERF jeszcze raz przechodzi na drugą stronę. Ca�
 4. **Pompowanie.** `gat` do 64: tło ugina się pod stopą. Wyżej zostaje z niego sam offbeat. Rytm gra cały czas swoje.
 5. **Break.** Wycisz stopę głosem 1. Tło otwiera się już w pierwszym takcie, a to, co wyciszysz, zostaje w nim jako ogon.
    Odcisz na jedynce.
-6. **Echo.** `dub` na chwilę do 50–60 i z powrotem. Od ok. 95 trzyma się samo.
-7. **Porządek.** BAR < i jest sucho. Jeszcze raz BAR < i jest to, co było. Tak robi się drop jednym palcem.
+6. **Echo.** `dub` na chwilę do 50–60 i z powrotem. Od ok. 105 trzyma się samo.
+7. **Porządek.** BAR < i jest sucho. Jeszcze raz BAR < i jest to, co było, z otwartym filtrem. Tak robi się drop jednym
+   palcem.
 8. **Zmiana kitu.** Tło starego kitu stoi jeszcze trzy takty pod nowym groovem, więc przejście samo się skleja.
 
 - Reszta jak dotąd: rolki (trzymaj krok 1–7), fill (krok 8), sceny (krok 9–16), wyciszanie przyciskami głosów. Tempo:
   enkoder o jedno kliknięcie w lewo od `djf`.
-- **Tło, które gra samo:** daj LFO głosu cel `COL` albo `VOI` (na końcu listy `dst`) i `snc` `16B`. Zapisz kit, a będzie
-  tak za każdym razem, gdy podniesiesz `voi`.
+- **Tło, które gra samo:** daj LFO głosu cel `COL` albo `VOI` (na końcu listy `dst`), `snc` `16B` i `mod` ok. 40: przy 0 nic
+  się nie dzieje. Zapisz kit, a będzie tak za każdym razem, gdy podniesiesz `voi`.
 - **Nie zapisuj projektu w trakcie grania:** na końcu zapisu może krótko zabrzęczeć, jak w oryginalnym firmware.
 
 ## Generator w szczegółach
