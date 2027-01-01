@@ -5698,7 +5698,7 @@
     {
       "n": 725,
       "at": "2027-01-01 14:56",
-      "text": "E10.38, E10.37: 0.15 jest zbudowane i przeszło wszystkie testy (281 na komputerze, 386 w emulatorze, 1 pominięty). Tło, które gra od dwóch taktów, zostaje przy zmianie wzorca, kitu i całego projektu: ten sam akord, ta sama tonacja, głośność w granicach ok. 2,5 dB. Nowe daje BAR < dwa razy. Gałka voi idzie równo, dawne 25 jest w środku, a koniec tak głośny jak był. mov, col, dub i LFO sięgają dalej. Poprawione też trzy drobiazgi z kontroli 0.14. Teraz sprawdza je sześć niezależnych osób testujących, potem trzy próbują obalić ich uwagi. Na LXR 0.15 jeszcze nie grało."
+      "text": "E10.38, E10.37: 0.15 jest zbudowane i przeszło wszystkie testy (281 na komputerze, 386 w emulatorze, 1 pominięty). Tło, które gra od dwóch taktów, zostaje przy zmianie wzorca, kitu i całego projektu: ten sam akord, ta sama tonacja, głośność w granicach ok. 2,5 dB. Nowe daje BAR < dwa razy. Gałka voi idzie równo, dawne 25 jest w środku, a koniec tak głośny jak był. mov, col, dub i LFO sięgają dalej. Poprawione też trzy drobiazgi z kontroli 0.14. Teraz sprawdza je sześciu niezależnych agentów, potem trzech następnych próbuje obalić ich uwagi. Na LXR 0.15 jeszcze nie grało."
     }
   ]
 }
