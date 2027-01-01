@@ -2097,9 +2097,9 @@ def V14_targets(t):
     out = '3000ms press step5\n3060ms press step13\n'
     plain, x = hear('', out)[1], hear(step.replace('active_step=4', 'active_step=12') % (233, 20), out)[1]
     check(part(plain, 1.8, 3.5) != part(x, 1.8, 3.5) and part(plain, 4, 7.9) == part(x, 4, 7.9), 'a step that was taken out keeps DJF')
-    # its own voi, the pot at 0: BAR< cuts it, then the mix is the dry one; BAR< again and the next bar has it
+    # its own voi, the pot at 0: BAR< cuts it, then the mix is the dry one; BAR< again, 3.7 s in, has it back, and the bed
     x = hear(step % (229, 100), '3900ms press mode2\n4100ms press bar-\n5000ms press bar-\n')[1]
-    check(part(dry, .55, 1.45) != part(x, .55, 1.45) and part(dry, 3, 4.45) == part(x, 3, 4.45) and part(dry, 4.6, 5.4) != part(x, 4.6, 5.4),
+    check(part(dry, .55, 1.45) != part(x, .55, 1.45) and part(dry, 3, 3.65) == part(x, 3, 3.65) and part(dry, 3.9, 4.4) != part(x, 3.9, 4.4),
           'BAR< and a step\'s own voi')
     # REC: pot 3 is voi; voice 6 has a hit on every other step
     keep = t.path('K')
@@ -2210,6 +2210,14 @@ def V14_slave(t):
     was, soon, late = (dbfs(wav, (0, 1), a, b) for a, b in ((7, 7.9), (9, 10), (12.5, 13.5)))
     print('the room: %.1f dBFS with the kick, %.1f a second after the last clock, %.1f after five' % (was, soon, late))
     check(was > -30 and late < -75, 'the room stays when the clock has gone')
+    # and a step that has shut the filter gives it back: a note that is played then sounds as it is
+    x = []
+    for lock in ('', '1040ms param active_step=4\n1060ms param p1_dest=233\n1080ms param p1_val=5\n'):
+        ch, y = samples(t.render(t.seed(), ['--no-start', '--bpm', 'mid', '--seconds', '6', '--events', t.script(
+            base + lock + '1200ms din-clock 128\n1500ms din FA\n2150ms din-clock off\n4500ms din 90 30 64\n')])[1])
+        x.append([y[int(a * 44140.625) * ch:int(b * 44140.625) * ch] for a, b in ((1.5, 2.3), (4.45, 5.5))])
+    check(x[0][0] != x[1][0], 'the step does not shut the filter')
+    check(max(map(abs, x[0][1])) > 3000 and x[0][1] == x[1][1], 'the filter stays shut when the clock has gone')
 
 @case
 def V14_lists(t):
@@ -2301,6 +2309,61 @@ def V14_hand(t):
         got[name] = open(tmp[0], 'rb').read() if tmp else None
         print('%-6s TMP.SND: %s' % (name, 'none' if got[name] is None else '%d bytes' % len(got[name])))
     check(got['play'] is None and got['play2'] is None and got['voice'] is not None, 'the kit is saved by the wrong pots')
+
+KEY_63 = 932.1	# the chord of the bed over the kit of the seed card, its kick on note 63
+
+def line_db(x, hz, rate=44140.625):
+    """how far a tone of hz stands out of x, dB over what lies 25 to 70 cents beside it: Goertzel through a Hann window"""
+    n = len(x)
+    w = [v * (.5 - .5 * math.cos(2 * math.pi * i / n)) for i, v in enumerate(x)]
+    def power(f):
+        c, a, b = 2 * math.cos(2 * math.pi * f / rate), 0., 0.
+        for v in w:
+            a, b = v + c * a - b, a
+        return a * a + b * b - c * a * b
+    beside = [power(hz * 2 ** (k / 1200.)) for k in (-70, -55, -40, -25, 25, 40, 55, 70)]
+    return 10 * math.log10(max(power(hz * 2 ** (k / 1200.)) for k in (-3, 0, 3)) * len(beside) / sum(beside))
+
+@case
+def V14_key(t):
+    # v0.14: the bed's chord is in the key of the kick before the kick has played: brought in with the sequencer stopped, or
+    # in an intro without it. The voice stands on note 60 then, and these steps play 63, as those of fw 1.7's patterns do
+    seed = t.seed()
+    base = ('0ms press voice4\n' + ''.join('+50ms press step%d\n' % n for n in (3, 7, 11, 15)) + '+90ms press voice1\n'
+            + ''.join('+50ms press step%d\n+30ms param active_step=%d\n+30ms param step_note=63\n' % (n, n - 1) for n in (1, 5, 9, 13))
+            + '1000ms press mode2\n')
+    up = ''.join('1300ms param %s\n' % p for p in ('fx_void=100', 'bed_sound=50'))
+    for name, more in (('from START on', ''), ('with the kick muted', '1200ms press voice1\n')):
+        dry, wet = (samples(t.render(seed, ['--no-start', '--seconds', '11', '--events', t.script(base + more + bed + '6000ms press start\n')])[1])
+                    for bed in ('', up))
+        x = [b - a for a, b in zip(dry[1][int(6.2 * 44140.625) * dry[0]::dry[0]], wet[1][int(6.2 * 44140.625) * wet[0]::wet[0]])]
+        right, wrong = ([line_db(x, hz * k) for k in (1, 1.5)] for hz in (KEY_63, KEY_63 * 2 ** -.25))
+        print('%-20s the key stands out by %.1f and %.1f dB, that of note 60 by %.1f and %.1f' % (name, *right, *wrong))
+        check(sum(right) > 12 and sum(right) > sum(wrong) + 10, 'the chord is not in the key of the kick, %s' % name)
+
+@case
+def V14_echo(t):
+    # v0.14: the echo goes down with the faders and does not stand over what is played for long; under the DJ filter, which
+    # takes as much away from what it hears, it goes on, as in v0.13
+    seed = t.seed()
+    base = ('0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 5, 9, 13))
+            + '+50ms press voice6\n' + ''.join('+30ms press step%d\n' % n for n in range(1, 17, 2))
+            + '+90ms press voice4\n+50ms press step5\n+50ms press step13\n1000ms press mode2\n1100ms press start\n')
+    got = {}
+    for name, more in (('open', ''), ('faders', ''.join('5000ms fader %d 0.3\n' % n for n in range(1, 7))), ('filter', '5000ms param dj_filter=14\n')):
+        dry, wet = (samples(t.render(seed, ['--no-start', '--seconds', '13', '--events', t.script(base + dub + more)])[1]) for dub in ('', '1100ms param fx_dub=64\n'))
+        def level(x, a, b, less=None):
+            p = x[1][int(a * 44140.625) * x[0]:int(b * 44140.625) * x[0]]
+            if less:
+                p = [u - v for u, v in zip(p, less[1][int(a * 44140.625) * x[0]:int(b * 44140.625) * x[0]])]
+            return 20 * math.log10(max(math.sqrt(sum(v * v for v in p) / len(p)), 1e-3) / 32768)
+        got[name] = [(level(wet, a, b, dry), level(dry, a, b)) for a, b in ((3, 5), (6, 8), (9, 13))]
+        print('%-7s the echo and the mix, dBFS: %s' % (name, ', '.join('%.1f and %.1f' % v for v in got[name])))
+    was = got['open'][0][0] - got['open'][0][1]
+    for k, over in ((1, 10), (2, 6)):		# what rang before goes first
+        echo, mix = got['faders'][k]
+        check(was - 3 < echo - mix < was + over, 'faders down: the echo is %.1f dB over the mix, with them up %.1f' % (echo - mix, was))
+        check(got['open'][k][0] - 3 < got['filter'][k][0] < got['open'][k][0] + 9, 'under the filter the echo goes: %r' % got['filter'])
 
 @case
 def V13_first(t):
