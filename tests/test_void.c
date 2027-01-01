@@ -29,7 +29,8 @@
  * its first half only; VO37 the first phrase from power-on moves as any other does.
  *
  * LICHOMAT v0.15: VO38 voi turns a bed that stays as it turns any other; VO39 the sounds and the key stay without the room
- * too; VO40 the sounds are as loud past a room that stays as in one that is open; VO41 an empty room is not kept.
+ * too; VO40 the sounds are as loud past a room that stays as in one that is open; VO41 an empty room is not kept;
+ * VO42 the sounds are as loud wherever in a beat they begin; VO43 and they come in over a bed that stays.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -1178,6 +1179,39 @@ TEST(VO41_an_empty_room_is_not_kept)
 	}
 	printf("another pattern before the first sound changes the bed by %.1f dB of what it is\n", 10 * log10((off + 1e-9) / bed));
 	ASSERT_TRUE(bed > 0 && off < 1e-3 * bed);
+}
+
+TEST(VO42_the_sounds_are_as_loud_wherever_they_begin)
+{
+	/* they go by how loud the groove is, which is its mean over their first second: taken from the one block they began with, a
+	 * hit in it made them 11 dB too loud for bars, and BAR < lies on the beat. The stab is on block 2208 */
+	static const int at[3] = { 2100, 2208, 2212 };
+	double is[3];
+	PLAY(plain, BEAT, 0, { 0, MIX, 1 });
+	for (int c = 0; c < 3; c++) {
+		PLAY(out, BEAT, 0, { at[c], SND, 64 });
+		is[c] = against(at[c] + 2 * SECOND, at[c] + 4 * SECOND);
+		printf("begun in block %d: %.1f dB against the mix without its bass\n", at[c], is[c]);
+	}
+	ASSERT_TRUE(fabs(is[1] - is[0]) < 2 && fabs(is[2] - is[0]) < 2);
+}
+
+TEST(VO43_the_sounds_come_in_over_a_bed_that_stays)
+{
+	/* their knob is at 0 when the kit changes and goes up after it: they are heard as they are without a change, and go with
+	 * the groove that plays. Nothing but them is between the two runs of each, and the chord they lift */
+	static int16_t was[BLOCKS * N];
+	double is[2];
+	for (int c = 0; c < 2; c++) {
+		PLAY(was, BEAT, 0, { -4500, KIT, c ? 0 : 1 }, { -4000, VOID, 40 }, { 1000, KIT, 1 });
+		PLAY(out, BEAT, 0, { -4500, KIT, c ? 0 : 1 }, { -4000, VOID, 40 }, { 1000, KIT, 1 }, { 1500, SND, 100 });
+		double off = 0;
+		for (int i = 2600 * N; i < BLOCKS * N; i++)
+			off += pow(out[i] - was[i], 2);
+		is[c] = 10 * log10(off / ((BLOCKS - 2600) * N)) - 90.3;
+	}
+	printf("the sounds and what they lift: %.1f dB in a room that is open, %.1f over one that stays\n", is[0], is[1]);
+	ASSERT_TRUE(is[1] > is[0] - 6 && is[1] < is[0] + 2);
 }
 
 TEST(VO25_narrow_at_the_bottom_and_wide_on_top)

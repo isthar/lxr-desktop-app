@@ -204,7 +204,7 @@ typedef struct
 static INDTCMZ struct
 {
 	String s[STRINGS];
-	uint8_t on, turn, kit;
+	uint8_t on, turn, kit, late;	/* late: they came in over a bed that stays */
 	float knob;			/* smoothed */
 	float vol;			/* the level the last block ended on */
 	uint16_t age;			/* blocks, to 700 */
@@ -431,6 +431,7 @@ static void bed_start(void)
 {
 	memset(&bed, 0, sizeof bed);
 	bed.on = 1;
+	bed.late = bed_stays;
 	for(uint8_t i = 0; i < STRINGS; i++)
 	{	/* they come one after another */
 		String *const s = &bed.s[i];
@@ -490,7 +491,13 @@ void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float
 	const float slow = fmaxf(2.f * SLOW, 1.f / (float)bed.age);
 	bed.sendMs += slow * (ms * n1 - bed.sendMs);
 	bed.hitMs += slow * (hs * n1 - bed.hitMs);
+	/* LICHOMAT v0.15: in their first second it is the mean as that comes about: taken from the one block they began with, a hit
+	 * in it made them 11 dB too loud for bars. Over a bed that stays it stands, but for sounds that came in later */
 	if(!bed_stays)
+		bed.late = 0;
+	if(bed.age < 700u)
+		bed.loud = bed.sendMs;
+	else if(!bed_stays || bed.late)
 		bed.loud += ((bed.sendMs > bed.loud) ? slow : (bed.sendMs > 0.05f * bed.loud) ? 0.0002f : 0.f) * (bed.sendMs - bed.loud);
 	const float hits = 1.f / sqrtf(bed.hitMs + 0.03f * bed.loud + 100.f);
 	bed.fed += 0.003f * (hs * n1 * hits * hits - bed.fed);
