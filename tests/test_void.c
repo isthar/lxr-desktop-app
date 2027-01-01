@@ -822,6 +822,20 @@ TEST(VO12_the_movement)
 	printf("it moves up by %.1f dB in an eighth of a bar at most; from a break's end it opens by %.1f dB, and over the line %.1f down\n", rise, up, down);
 	ASSERT_TRUE(rise < 1.5);
 	ASSERT_TRUE(up > 5 && down > 5);
+	/* the kick goes on the line, where the movement lets go: what opens without it is not taken back by that */
+	double least[2];
+	for (int m = 0; m < 2; m++) {
+		bed_set(BED_MOVE, m ? 127 : 0);
+		least[m] = 99;
+		for (int i = 0; i < 8 * 72; i++) {
+			const double bar = i / 8., without = (bar > 64) ? bar - 64 : 0;
+			const double t = dB(bed_look(0.125f, (float)without, without > 0, (float)bar, 1)->top);
+			if (bar > 66)
+				least[m] = fmin(least[m], t);
+		}
+	}
+	printf("the kick goes on the line: from two bars on the top is no lower than %.1f dB, and with all of the movement %.1f\n", least[0], least[1]);
+	ASSERT_TRUE(least[1] > least[0] - 1);
 	bed_set(BED_MOVE, 0);
 }
 

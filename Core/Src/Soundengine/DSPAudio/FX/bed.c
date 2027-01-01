@@ -717,8 +717,9 @@ const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, floa
 	look.sound += 0.2f * (bed_knob[BED_SOUND] * (1.f / 127.f) - look.sound);
 	look.groove += 0.1f * (groove - look.groove);
 	const float lift = look.lift = 2.5f * open + 2.f * fmaxf(c - 1.f, 0.f) + look.groove * (CHORD_LIFT + 6.f * fminf(look.sound, 0.5f)) + 4.f * fminf(c - 1.f, 0.f);
-	/* LICHOMAT v0.15: 22 dB of it at the knob's end, a third of them down after the line and two thirds up before the next */
-	const float swell = 22.f * m * (t - 0.35f) * (1.f - 0.35f * open);
+	/* LICHOMAT v0.15: 22 dB of it at the knob's end, a third of them down after the line and two thirds up before the next. Without
+	 * the kick it is nothing under the middle: a break that begins on the line is to open, and not to close */
+	const float swell = 22.f * m * (fmaxf(t, 0.35f * open) - 0.35f) * (1.f - 0.35f * open);
 	const float up = 3.f * open + swell - 0.25f * lift;
 	look.way.open = open;
 	/* what voi leaves free is the tide's and the bright end's as well, but 6 dB of it at most: both together made a riser of it */
