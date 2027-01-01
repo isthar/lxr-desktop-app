@@ -222,6 +222,7 @@ jest tylko reszta.
   nim od nowa, w tej samej tonacji.
   - **Nowe, z tego, co gra teraz:** PERF, potem BAR < dwa razy. Płynnie: BAR >, a gdy gałki dojadą, jeszcze raz BAR >.
     Ręką: `voi` do 0 i z powrotem.
+  - Dźwięki `snd`, które już w nim brzmią, zostają, także po skręceniu `snd` do zera. Znikają dopiero z nowym tłem.
   - STOP pozwala mu wybrzmieć, a po START powstaje nowe.
   - Kit z własnym pogłosem (`lvl` powyżej 0) bierze przestrzeń dla siebie: ze starego tła zostaje wtedy akord i układ
     dźwięków `snd`.
