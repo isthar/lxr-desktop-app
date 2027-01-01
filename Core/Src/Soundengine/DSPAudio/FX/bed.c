@@ -28,6 +28,9 @@
 
 static volatile uint8_t bed_knob[BED_KNOBS] = { BED_COLOUR_HOME };
 
+static INDTCMZ uint8_t bed_stays;	/* LICHOMAT v0.15: over a change of kit or pattern */
+void bed_keep(uint8_t stays) { bed_stays = stays; }
+
 /* ---- chance --------------------------------------------------------------------------------------- */
 
 static uint32_t bed_seed = 7u;
@@ -487,7 +490,8 @@ void bed_play(const float *send, float note, uint8_t kit, uint8_t running, float
 	const float slow = fmaxf(2.f * SLOW, 1.f / (float)bed.age);
 	bed.sendMs += slow * (ms * n1 - bed.sendMs);
 	bed.hitMs += slow * (hs * n1 - bed.hitMs);
-	bed.loud += ((bed.sendMs > bed.loud) ? slow : (bed.sendMs > 0.05f * bed.loud) ? 0.0002f : 0.f) * (bed.sendMs - bed.loud);
+	if(!bed_stays)
+		bed.loud += ((bed.sendMs > bed.loud) ? slow : (bed.sendMs > 0.05f * bed.loud) ? 0.0002f : 0.f) * (bed.sendMs - bed.loud);
 	const float hits = 1.f / sqrtf(bed.hitMs + 0.03f * bed.loud + 100.f);
 	bed.fed += 0.003f * (hs * n1 * hits * hits - bed.fed);
 	const float gone = clamp01(1.f - bed.fed);	/* where hits are missing they have their breath */

@@ -930,7 +930,7 @@ TEST(GU10_a_spike_is_not_its_cost)
 TEST(GU11_the_beds_sounds_go_and_come_with_the_room)
 {
 	/* with the void at 0 they need the room by themselves: it goes for them, and comes back with them */
-	perfFx_groove(50.f, 0, 1, 0., 0);
+	perfFx_groove(50.f, 0, 1, 0., 0, 0);
 	begin(84, 5, 16, 5);
 	perfFx_set(PERFFX_VOID, 0);
 	bed_set(BED_SOUND, 100);
@@ -955,6 +955,29 @@ TEST(GU11_the_beds_sounds_go_and_come_with_the_room)
 	bed_set(BED_SOUND, 60);
 	play(2, 0);
 	ASSERT_EQ(perfFx_voidActive(), 1);
+}
+
+/* LICHOMAT v0.15 */
+TEST(GU12_a_bed_that_stays_goes_with_the_room)
+{
+	/* up for two bars and more, and another kit: it stays. The guard takes the room, and what comes back is a new one */
+	perfFx_groove(50.f, 0, 1, 0., 0, 0);
+	begin(39, 5, 16, 5);
+	play(6 * SECOND, 0);
+	ASSERT_TRUE(perfFx_voidActive() && perfFx_voidHold() < 0.5f);
+	perfFx_groove(56.f, 0, 1, 1., 1, 0);
+	play(SECOND, 0);
+	printf("held %.3f over another kit\n", perfFx_voidHold());
+	ASSERT_TRUE(perfFx_voidHold() > 0.95f);
+	base = 84;
+	play(SECOND, 0);
+	ASSERT_EQ(perfFx_guarded(), BIT(PERFFX_VOID));
+	ASSERT_TRUE(perfFx_voidHold() == 0.f);
+	base = 39;
+	play(9 * SECOND, 0);
+	printf("held %.3f when it is back\n", perfFx_voidHold());
+	ASSERT_EQ(perfFx_guarded(), 0);
+	ASSERT_TRUE(perfFx_voidActive() && perfFx_voidHold() < 0.5f);
 }
 
 TEST_MAIN()

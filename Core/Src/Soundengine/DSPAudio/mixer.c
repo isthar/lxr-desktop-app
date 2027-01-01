@@ -586,7 +586,7 @@ static void __attribute__((noinline)) mixer_effects(int16_t *output, int16_t *ou
 	const uint8_t struck = vsched_struck(), off = seq_isTrackMuted(0) || (adc_getFaderVolume(0) <= 0.01f);
 	const uint8_t running = (seqc_state() == SEQC_RUNNING) && !seqc_clockLost(), kit = menu_loadedPresetNr[CURRENT_KIT];
 	perfFx_groove(mixer_kickPitch(struck & 1u, running, kit), off ? PERFFX_KICK_OFF : (struck & 1u) ? PERFFX_STRUCK : 0,
-			running, seqc_position(), kit);
+			running, seqc_position(), kit, seq_activePattern);
 	FxBus_process(fxBusData, &output[0], &output[1], &output2[0], &output2[1], OUTPUT_DMA_SIZE);
 	djFilter_process(output, output2, OUTPUT_DMA_SIZE);	//LICHOMAT v0.4: the DJ filter on both stereo outputs (plan D39)
 	//LICHOMAT v0.11: after the filter, so the echo and the space ring on while the mix goes under, and the

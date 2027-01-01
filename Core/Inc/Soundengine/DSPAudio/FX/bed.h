@@ -52,6 +52,9 @@ void bed_cut(void);
 /** where the sounds' knob has got to, 0..1 */
 float bed_soundKnob(void);
 
+/** LICHOMAT v0.15: 1: the bed stays over a change of kit or pattern, and its sounds are as loud as they were before it */
+void bed_keep(uint8_t stays);
+
 /** the room is closed: when it opens again, the kick was never away */
 void bed_forget(void);
 /** the sequencer begins anew, and the phrases count from there, though the room may be closed */

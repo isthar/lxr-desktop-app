@@ -18,7 +18,7 @@
  * kick the bed opens over four bars, and gives half of it back at once and the rest over two; VO21 the reverb, the smear and the strings share four
  * rings, and none reads what another wrote; VO22 what is muted stays in the room, and a stop lets it go; VO23 the
  * gate: its loops, no louder and no softer on the whole, no edge that clicks, and the sounds are cut in the room;
- * VO24 the room of the old kit stays three bars under a new one; VO25 it is in the middle at the bottom and wide from
+ * VO24 a bed that is up stays over another kit or pattern; VO25 it is in the middle at the bottom and wide from
  * 1 kHz on, whatever its colour; VO26 the chord: it rings in the key of the kick, a kick with a tune does not move it,
  * and another kit's does; VO27 it is made of the groove alone, and bounded; VO28 a change of kit makes the room no
  * louder, one with a reverb of its own neither, and one with voi at 0 is no matter later; VO29 a kick on every second bar is no break, a hand that takes it
@@ -27,6 +27,8 @@
  * that slows down ends no break, and what a hand has muted is no gap of the pattern's; VO35 the phrases count from the
  * sequencer's start, also from one that the closed room has not seen; VO36 the chord comes out with the sounds' knob in
  * its first half only; VO37 the first phrase from power-on moves as any other does.
+ *
+ * LICHOMAT v0.15: VO38 voi turns a bed that stays as it turns any other; VO39 the sounds alone stay too.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -65,12 +67,12 @@ static int lastActive;			/* the last block the reverb was computed in */
 static int running;			/* the sequencer */
 static int kickOff;			/* voice 1 is muted, or its fader is down */
 static double note;			/* and its pitch */
-static uint8_t kitNr;			/* the kit that is loaded */
+static uint8_t kitNr, patternNr;	/* the kit that is loaded, the pattern that plays */
 static float held[BLOCKS];		/* how far the room was held */
 static enum { LEFT, MIDDLE, SIDE } watch;	/* of the main output */
 static int poison;			/* noise into the shared rings after each block: 1 where nobody has anything, 2 where the strings are too */
 
-typedef struct { int at; enum { VOID, CUT, DJ, MIX, FREEZE, LEVEL, COL, MOV, SND, GAT, RUN, STAMP, KIT, KOFF, NOTE, SIZE, TONE } what; int v; } Move;
+typedef struct { int at; enum { VOID, CUT, DJ, MIX, FREEZE, LEVEL, COL, MOV, SND, GAT, RUN, STAMP, KIT, KOFF, NOTE, SIZE, TONE, PATTERN } what; int v; } Move;
 enum { TAIL, BEAT, KICK, RUMBLE, BUS, BED, HUM, WILD, CHORDS };
 
 /** Of each ring the reverb reads back 379 samples, a string 736 from its own place and the smear 557 from its */
@@ -144,6 +146,8 @@ static void playHere(int16_t *to, int sound, int kitLevel, const Move *m, int mo
 					running = m[e].v;
 				if (m[e].what == KIT)
 					kitNr = (uint8_t)m[e].v;
+				if (m[e].what == PATTERN)
+					patternNr = (uint8_t)m[e].v;
 				if (m[e].what == KOFF)
 					kickOff = m[e].v;
 				if (m[e].what == NOTE)
@@ -209,7 +213,7 @@ static void playHere(int16_t *to, int sound, int kitLevel, const Move *m, int mo
 			const double beat = (k + 9000.0) * N / 22070.0;
 			const int kick = sound != TAIL && sound != BUS && sound != HUM && mix > 0 && stamp > 0 && k >= 0;
 			const uint8_t struck = kick && floor(beat) != floor(beat - N / 22070.0);
-			perfFx_groove((float)note, kickOff ? PERFFX_KICK_OFF : struck, (uint8_t)running, 384 * beat, kitNr);
+			perfFx_groove((float)note, kickOff ? PERFFX_KICK_OFF : struck, (uint8_t)running, 384 * beat, kitNr, patternNr);
 		}
 		if (atmo_active()) {
 			atmo_process(bus, o1, o2, N);
@@ -1055,22 +1059,84 @@ TEST(VO22_what_is_muted_stays_in_the_room)
 
 TEST(VO24_the_old_room_stays_under_a_new_kit)
 {
-	/* the stab goes with the old kit, and it stands in the room for a bar and a half; without a room there is nothing to hold */
+	/* a bed that has been up for two bars stays over another kit, and over another pattern of the same kit, wherever the
+	 * movement is. 1380 blocks are a bar at 120 BPM */
+	static const int what[2] = { KIT, PATTERN };
 	PLAY(plain, BEAT, 0, { 0, MIX, 1 });
+	for (int w = 0; w < 2; w++) {
+		play(out, BEAT, 0, (const Move[]){ { -4000, VOID, 64 }, { -4000, MOV, 127 * w }, { 1000, what[w], 1 + w } }, 3);
+		for (int b = 200; b < 1000; b++)
+			ASSERT_TRUE(held[b] < 0.02);
+		printf("held %.3f after a tenth of a second, %.3f at the end\n", held[1070], held[BLOCKS - 1]);
+		ASSERT_TRUE(held[1070] > 0.95 && held[BLOCKS - 1] > 0.99);
+	}
+	/* two in a row are as one, and back to the first is no end of it either */
+	PLAY(out, BEAT, 0, { -4000, VOID, 64 }, { 1000, KIT, 1 }, { 1100, KIT, 2 }, { 1400, KIT, 0 });
+	for (int b = 1100; b < BLOCKS; b++)
+		ASSERT_TRUE(held[b] > 0.95);
+	/* one that came up less than two bars ago is none yet, nor is a room without voi; and the same kit again is no change */
 	PLAY(out, BEAT, 0, { 10, VOID, 64 }, { 1000, KIT, 1 });
-	for (int b = 200; b < 1000; b++)
-		ASSERT_TRUE(held[b] < 0.02);
-	/* five bars at 120 BPM are 6900 blocks; held for three */
-	printf("held %.2f after half a bar, %.2f after two and a half\n", held[1690], held[4450]);
-	ASSERT_TRUE(held[1690] > 0.85 && held[4450] > 0.85 && held[1690] < 0.95);
-	PLAY(out, BEAT, 0, { 10, SND, 64 }, { 1000, KIT, 1 });
+	ASSERT_TRUE(held[1690] < 0.02);
+	PLAY(out, BEAT, 0, { -4000, SND, 64 }, { 1000, KIT, 1 });
 	for (int b = 200; b < BLOCKS; b++)
 		ASSERT_TRUE(held[b] == 0);
-	/* the same kit again is no change, and with the sequencer stopped it is loaded into a room that rings out */
-	PLAY(out, BEAT, 0, { 10, VOID, 64 }, { 1000, KIT, 0 });
+	PLAY(out, BEAT, 0, { -4000, VOID, 64 }, { 1000, KIT, 0 });
 	ASSERT_TRUE(held[1690] < 0.02);
-	PLAY(out, BEAT, 0, { 10, VOID, 64 }, { 990, RUN, 0 }, { 1000, KIT, 1 });
-	ASSERT_TRUE(held[1690] < 0.001);
+	/* the sequencer stopped: it rings out, and what plays after START has the room at once; so has a knob that was closed,
+	 * with the sounds up too */
+	PLAY(out, BEAT, 0, { -4000, VOID, 64 }, { 1000, KIT, 1 }, { 1400, RUN, 0 }, { 2000, RUN, 1 });
+	ASSERT_TRUE(held[1380] > 0.95 && held[1690] < 0.001 && held[2200] < 0.02);
+	PLAY(out, BEAT, 0, { -4000, VOID, 64 }, { -4000, SND, 40 }, { 1000, KIT, 1 }, { 1400, VOID, 0 }, { 2000, VOID, 64 });
+	ASSERT_TRUE(held[1380] > 0.95 && held[1690] < 0.001 && held[4000] < 0.02);
+	/* a kit with a reverb of its own has the room at once; and two bars after it the bed is one that stays again */
+	PLAY(out, BEAT, 0, { -4000, VOID, 64 }, { 1000, KIT, 1 }, { 1400, LEVEL, 100 }, { 1400, KIT, 2 }, { 1700, LEVEL, 0 }, { 1700, KIT, 1 },
+		{ 4850, KIT, 0 });
+	printf("held %.3f before a kit with its own reverb, %.3f in it, %.3f after it, %.3f over the next change\n", held[1380], held[1600], held[4800], held[4990]);
+	ASSERT_TRUE(held[1380] > 0.95 && held[1600] < 0.02 && held[4800] < 0.1 && held[4990] > 0.95);
+}
+
+TEST(VO38_voi_turns_a_bed_that_stays)
+{
+	/* what goes into a room that is held is next to nothing, so there the knob has the return: it is as far as the law says,
+	 * 0.2 dB a step, and no less than in one that is not, where sounds that are loud keep the whole up. Each against the same
+	 * bed at the same place with the knob left alone, for one that stays settles in its first seconds */
+	static const int to[3] = { 64, 30, 100 };
+	PLAY(plain, BEAT, 0, { 0, MIX, 1 });
+	for (int s = 0; s <= 56; s += 28) {
+		double is[2][3], mix;
+		for (int c = 0; c < 2; c++)
+			for (int k = 0; k < 3; k++) {
+				PLAY(out, BEAT, 0, { -4000, VOID, 64 }, { -4000, SND, s }, { c ? 500 : -4500, KIT, 1 }, { 2000, VOID, to[k] });
+				ASSERT_TRUE(c ? held[1900] > 0.95 : held[1900] < 0.02);
+				loudness(3620, BLOCKS, &is[c][k], &mix);
+			}
+		for (int k = 1; k < 3; k++) {
+			const double law = 8.686 * 3 * (to[k] - 64) / 127., any = dB(is[0][k]) - dB(is[0][0]), stays = dB(is[1][k]) - dB(is[1][0]);
+			printf("sounds %2d, voi from 64 to %3d: the law %.1f dB, a bed %.1f, one that stays %.1f\n", s, to[k], law, any, stays);
+			ASSERT_TRUE(fabs(stays - law) < ((s == 0) ? 0.5 : (s == 28) ? 1.5 : 3));
+			ASSERT_TRUE(s || fabs(stays - any) < 0.5);
+		}
+	}
+}
+
+TEST(VO39_the_sounds_alone_stay_too)
+{
+	/* the same groove under another kit's number and another pitch of its kick: what the sounds play, in what key and how loud,
+	 * is what they played; and without a bed from before they are others */
+	static int16_t was[BLOCKS * N];
+	for (int c = 0; c < 2; c++) {
+		PLAY(was, BEAT, 0, { c ? 800 : -4000, SND, 64 });
+		PLAY(out, BEAT, 0, { c ? 800 : -4000, SND, 64 }, { 1000, KIT, 1 }, { 1000, NOTE, 56 });
+		PLAY(plain, BEAT, 0, { 0, MIX, 1 });
+		double off = 0, all = 0;
+		for (int i = 1000 * N; i < BLOCKS * N; i++) {
+			off += pow(out[i] - was[i], 2);
+			all += pow(was[i] - plain[i], 2);
+		}
+		printf("%s: another kit changes them by %.1f dB of what they are\n", c ? "up for less than a bar" : "up for two bars and more",
+			10 * log10(off / all));
+		ASSERT_TRUE(c ? off > 0.3 * all : off < 0.1 * all);
+	}
 }
 
 TEST(VO25_narrow_at_the_bottom_and_wide_on_top)
@@ -1245,9 +1311,9 @@ TEST(VO28_a_new_kit_is_no_louder)
 	double most = -99;
 	watch = MIDDLE;
 	PLAY(plain, KICK, 0, { 0, MIX, 1 });
-	PLAY(out, KICK, 0, { 10, VOID, 64 });
+	PLAY(out, KICK, 0, { -4000, VOID, 64 });
 	const int n = swell(690, BLOCKS, 690, a);
-	PLAY(out, KICK, 0, { 10, VOID, 64 }, { 690, KIT, 1 });
+	PLAY(out, KICK, 0, { -4000, VOID, 64 }, { 690, KIT, 1 });
 	swell(690, BLOCKS, 690, b);
 	watch = LEFT;
 	printf("against no change, half a bar each:");
