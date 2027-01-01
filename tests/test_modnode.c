@@ -146,7 +146,9 @@ TEST(modnode_turns_a_play_knob)
 					continue;
 				}
 				ASSERT_EQ(sentTo, id - 128);
-				float want = fminf(fmaxf(at / 127.f + 2.f * lfo - 1.f, 0.f), 1.f);
+				/* LICHOMAT v0.15: from the middle all the way, and as much less as the knob is nearer to that end */
+				const float by = 2.f * lfo - 1.f, way = (by < 0.f) ? at / 127.f : 1.f - at / 127.f;
+				float want = fminf(fmaxf(at / 127.f + by * fminf(2.f * way, 1.f), 0.f), 1.f);
 				if (knob[k].rests)
 					want = fmaxf(want, 1.5f / 127.f);
 				ASSERT_NEAR(sent, want, 1e-6);

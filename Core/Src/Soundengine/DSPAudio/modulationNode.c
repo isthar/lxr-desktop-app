@@ -251,7 +251,7 @@ void modNode_updateValue(ModulationNode* vm, float val)
 	{
 		if((knob == 0) && (PLAY_TARGET_BIT(vm->destination) & PLAY_TARGETS_HEARD))
 			return;		//nothing to turn, and what a step does there stays
-		newValue = playTarget_mod(vm->destination, newValue);
+		newValue = playTarget_mod(vm->destination, originalValue, vm->amount * (val*2.f-1.f));
 	}
 	if(vm->destination < 128)
 	{

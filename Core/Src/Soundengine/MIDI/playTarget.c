@@ -11,6 +11,7 @@
  * the repository.
  */
 #include "Soundengine/MIDI/playTarget.h"
+#include <math.h>
 
 static const uint16_t play_target[PLAY_TARGETS] = { PAR_FX_VOID, PAR_BED_COLOUR, PAR_BED_SOUND, PAR_FX_DUB };
 
@@ -29,9 +30,11 @@ uint16_t playTarget_par(uint16_t id)
 
 /* A knob that is down stays down whatever turns it, so a kit with such an LFO begins dry (modulationNode.c). One that is up
  * is not shut by it: the room would fall silent at each low point and begin again empty */
-float playTarget_mod(uint16_t id, float value)
+float playTarget_mod(uint16_t id, float knob, float by)
 {
-	if(playTarget_par(id) == PAR_BED_COLOUR)
-		return value;
-	return (value < 1.5f / 127.f) ? 1.5f / 127.f : value;
+	/* LICHOMAT v0.15: from the middle as far as ever, both ways; a knob that is nearer to an end goes there as much less, so a wave
+	 * that just reaches the ends from the middle just reaches them from anywhere, and does not stand there */
+	const float way = (by < 0.f) ? knob : 1.f - knob, value = knob + by * fminf(2.f * way, 1.f);
+	const float least = (playTarget_par(id) == PAR_BED_COLOUR) ? 0.f : 1.5f / 127.f;
+	return (value < least) ? least : (value > 1.f) ? 1.f : value;
 }
