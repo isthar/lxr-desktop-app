@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2027-01-01 18:17",
-    "phase": "Etap 5: 0.14 wydane; 0.15 w poprawkach po kontroli",
-    "focus": "0.15: poprawki po kontroli; nowe kity do nagrań: kick, sub kick, sub bass, soczysty clap, perkusjonalia, przygaszone hi-haty",
-    "branch": "main",
-    "head": "e4de867",
-    "next": "0.15: obraz do próby na LXR i nagrania do odsłuchu na nowych kitach. Ty, gdy chcesz: posty o 0.14",
-    "updated_at": "2027-01-01T18:17:00+01:00",
-    "now": "W tle: trzech agentów sprawdza uwagi z kontroli 0.15, czterech projektuje głosy do nowych kitów"
+    "updated": "2027-01-01 19:49",
+    "phase": "Etap 5: 0.14 wydane; 0.15 gotowe do próby na LXR",
+    "focus": "0.15 na Twoim LXR: czy tło zostaje i jak gra voi; w tle trzy nowe kity do nagrań: kick, sub kick, sub bass, clap, perkusjonalia, hi-haty",
+    "branch": "v0.15-bed",
+    "head": "c6d455d",
+    "next": "Ty: 0.15 na LXR według CO-SPRAWDZIC.txt. Ja: nagrania do odsłuchu na nowych kitach. Wydanie 0.15 po Twoim słowie",
+    "updated_at": "2027-01-01T19:49:00+01:00",
+    "now": "W tle: agenci składają trzy nowe kity i sprawdzają ich brzmienie"
   },
   "epics": [
     {
@@ -1591,7 +1591,7 @@
       "id": "E10.38",
       "epic": "E10",
       "status": "w toku",
-      "title": "0.15: tło zostaje przy zmianie wzorca, kitu i projektu; voi z dawnym 25 w środku gałki, a głośna góra na finał; mov, col, dub i LFO dają więcej. Kontrola znalazła błędy, trwają poprawki",
+      "title": "0.15: tło zostaje przy zmianie wzorca, kitu i projektu; voi z dawnym 25 w środku gałki, a głośna góra na finał; mov, col, dub i LFO dają więcej. Uwagi z kontroli naprawione, plik czeka na próbę na LXR",
       "updated": "2027-01-01"
     },
     {
@@ -5711,6 +5711,11 @@
       "n": 726,
       "at": "2027-01-01 18:17",
       "text": "E10.38, E10.39: Kontrola 0.15 znalazła błędy, trwają poprawki. Najważniejszy wskazało trzech agentów niezależnie od siebie: gdy voi stoi nisko w chwili zmiany wzorca albo kitu, zachowane tło wraca potem o 10–16 dB za głośno i takie zostaje. Poprawka jest wypróbowana, trzech następnych agentów próbuje ją obalić. Przy układaniu nagrań wyszedł też błąd obecny już w 0.14: po BAR < dźwięki snd bywały przez osiem taktów do 11 dB za głośne. Ma poprawkę i dwa testy; z pierwszymi poprawkami przechodzą 283 testy. Twoja uwaga o nagraniach: koniec z cowbellami i kongami. Pomiar potwierdził, że dawny głos „figura” to ton 248 Hz dzwoniący jak konga, a hi-haty nie miały spadku w górze i dlatego szumiały. Powstają trzy nowe kity na Twoim składzie, mierzone względem nagrań wzorcowych."
+    },
+    {
+      "n": 727,
+      "at": "2027-01-01 19:49",
+      "text": "E10.38: 0.15 jest gotowe do próby na LXR, w folderze build/images/0.15-proba: plik na kartę, ściąga i lista sprawdzeń na kwadrans. Trzech agentów próbowało obalić uwagi z kontroli i żadnej nie obaliło, więc dziesięć poprawek jest w gałęzi, każda za pełnym zestawem testów. Najważniejsze: tło po zmianie kitu jest tak głośne jak przedtem, gdziekolwiek stało voi; finał z voi, mov i col do końca nie wychodzi już ponad bit o 9 dB, tylko najwyżej o 4; nic z nowego bitu nie dokleja się do starego tła; dalekie dźwięki snd po zmianie nie stoją z jednego boku. Testy: 288 na komputerze, te same z kontrolą pamięci, 386 w emulatorze (1 pominięty). Symulator: CPU 72–77 i pk 84–91 z wszystkimi gałkami do końca. Na LXR 0.15 jeszcze nie grało i nikt go nie słuchał. E10.39: głosy do trzech nowych kitów są zaprojektowane i zmierzone, zostało złożenie kitów, ich kontrola i nagrania."
     }
   ]
 }
