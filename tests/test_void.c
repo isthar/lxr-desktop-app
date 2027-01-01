@@ -28,7 +28,8 @@
  * sequencer's start, also from one that the closed room has not seen; VO36 the chord comes out with the sounds' knob in
  * its first half only; VO37 the first phrase from power-on moves as any other does.
  *
- * LICHOMAT v0.15: VO38 voi turns a bed that stays as it turns any other; VO39 the sounds alone stay too.
+ * LICHOMAT v0.15: VO38 voi turns a bed that stays as it turns any other; VO39 the sounds and the key stay without the room
+ * too; VO40 the sounds are as loud past a room that stays as in one that is open; VO41 an empty room is not kept.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -67,7 +68,8 @@ static int lastActive;			/* the last block the reverb was computed in */
 static int running;			/* the sequencer */
 static int kickOff;			/* voice 1 is muted, or its fader is down */
 static double note;			/* and its pitch */
-static uint8_t kitNr, patternNr;	/* the kit that is loaded, the pattern that plays */
+static uint8_t kitNr;			/* the kit that is loaded */
+static uint16_t patternNr;		/* the pattern that plays, and 256 times the project */
 static float held[BLOCKS];		/* how far the room was held */
 static enum { LEFT, MIDDLE, SIDE } watch;	/* of the main output */
 static int poison;			/* noise into the shared rings after each block: 1 where nobody has anything, 2 where the strings are too */
@@ -147,7 +149,7 @@ static void playHere(int16_t *to, int sound, int kitLevel, const Move *m, int mo
 				if (m[e].what == KIT)
 					kitNr = (uint8_t)m[e].v;
 				if (m[e].what == PATTERN)
-					patternNr = (uint8_t)m[e].v;
+					patternNr = (uint16_t)m[e].v;
 				if (m[e].what == KOFF)
 					kickOff = m[e].v;
 				if (m[e].what == NOTE)
@@ -1059,12 +1061,12 @@ TEST(VO22_what_is_muted_stays_in_the_room)
 
 TEST(VO24_the_old_room_stays_under_a_new_kit)
 {
-	/* a bed that has been up for two bars stays over another kit, and over another pattern of the same kit, wherever the
-	 * movement is. 1380 blocks are a bar at 120 BPM */
-	static const int what[2] = { KIT, PATTERN };
+	/* a bed that has been up for two bars stays over another kit, over another pattern of the same kit, and over the same
+	 * pattern of another project, wherever the movement is. 1380 blocks are a bar at 120 BPM */
+	static const struct { int what, to, mov; } run[3] = { { KIT, 1, 0 }, { PATTERN, 2, 127 }, { PATTERN, 256, 40 } };
 	PLAY(plain, BEAT, 0, { 0, MIX, 1 });
-	for (int w = 0; w < 2; w++) {
-		play(out, BEAT, 0, (const Move[]){ { -4000, VOID, 64 }, { -4000, MOV, 127 * w }, { 1000, what[w], 1 + w } }, 3);
+	for (int w = 0; w < 3; w++) {
+		play(out, BEAT, 0, (const Move[]){ { -4000, VOID, 64 }, { -4000, MOV, run[w].mov }, { 1000, run[w].what, run[w].to } }, 3);
 		for (int b = 200; b < 1000; b++)
 			ASSERT_TRUE(held[b] < 0.02);
 		printf("held %.3f after a tenth of a second, %.3f at the end\n", held[1070], held[BLOCKS - 1]);
@@ -1122,21 +1124,60 @@ TEST(VO38_voi_turns_a_bed_that_stays)
 TEST(VO39_the_sounds_alone_stay_too)
 {
 	/* the same groove under another kit's number and another pitch of its kick: what the sounds play, in what key and how loud,
-	 * is what they played; and without a bed from before they are others */
+	 * is what they played; and without a bed from before they are others. So it is with voi up and a kit that has a reverb of
+	 * its own, from before the change or from there on: the room is the kit's, the chord and the sounds are the bed's */
+	static const struct { const char *name; int up, voi, from, lvl; } run[4] = {
+		{ "up for two bars and more", -4000, 0, 0, 0 }, { "up for less than a bar", 800, 0, 0, 0 },
+		{ "to a kit with its own reverb", -4000, 64, 1000, 40 }, { "from one to another", -4000, 64, -4500, 40 } };
 	static int16_t was[BLOCKS * N];
-	for (int c = 0; c < 2; c++) {
-		PLAY(was, BEAT, 0, { c ? 800 : -4000, SND, 64 });
-		PLAY(out, BEAT, 0, { c ? 800 : -4000, SND, 64 }, { 1000, KIT, 1 }, { 1000, NOTE, 56 });
-		PLAY(plain, BEAT, 0, { 0, MIX, 1 });
+	for (int c = 0; c < 4; c++) {
+		PLAY(was, BEAT, 0, { run[c].from, LEVEL, run[c].lvl }, { run[c].up, SND, 64 }, { run[c].up, VOID, run[c].voi });
+		PLAY(out, BEAT, 0, { run[c].from, LEVEL, run[c].lvl }, { run[c].up, SND, 64 }, { run[c].up, VOID, run[c].voi },
+			{ 1000, KIT, 1 }, { 1000, NOTE, 56 });
+		PLAY(plain, BEAT, 0, { 0, MIX, 1 }, { run[c].from, LEVEL, run[c].lvl });
 		double off = 0, all = 0;
 		for (int i = 1000 * N; i < BLOCKS * N; i++) {
 			off += pow(out[i] - was[i], 2);
 			all += pow(was[i] - plain[i], 2);
 		}
-		printf("%s: another kit changes them by %.1f dB of what they are\n", c ? "up for less than a bar" : "up for two bars and more",
-			10 * log10(off / all));
-		ASSERT_TRUE(c ? off > 0.3 * all : off < 0.1 * all);
+		printf("%s: another kit changes them by %.1f dB of what they are\n", run[c].name, 10 * log10(off / all));
+		ASSERT_TRUE((c == 1) ? off > 0.3 * all : off < 0.1 * all);
 	}
+}
+
+TEST(VO40_the_sounds_are_no_louder_past_a_room_that_stays)
+{
+	/* they cannot go into it any more, and past it, without its tail, they stand out more. With nothing but them in the room
+	 * they are as loud past it, within 1 dB on the mean of three kits; here closing their knob also gives the chord and the
+	 * groove's wash another level, and with that the one that stays loses 4 dB less */
+	static int16_t was[BLOCKS * N];
+	double is[2];
+	for (int c = 0; c < 2; c++) {
+		PLAY(was, BEAT, 0, { -4500, KIT, c ? 0 : 1 }, { -4000, VOID, 40 }, { -4000, SND, 100 }, { 1000, KIT, 1 });
+		PLAY(out, BEAT, 0, { -4500, KIT, c ? 0 : 1 }, { -4000, VOID, 40 }, { -4000, SND, 100 }, { 1000, KIT, 1 }, { 1500, SND, 0 });
+		double off = 0;
+		for (int i = 2600 * N; i < BLOCKS * N; i++)
+			off += pow(out[i] - was[i], 2);
+		is[c] = 10 * log10(off / ((BLOCKS - 2600) * N)) - 90.3;
+	}
+	printf("the sounds and what they lift: %.1f dB in a room that is open, %.1f past one that stays\n", is[0], is[1]);
+	ASSERT_TRUE(fabs(is[1] - is[0] + 4) < 2);
+}
+
+TEST(VO41_an_empty_room_is_not_kept)
+{
+	/* voi up over a pattern that plays nothing, and another one after it: there is no bed to keep, so that one makes it */
+	static int16_t was[BLOCKS * N];
+	PLAY(was, BEAT, 0, { -4000, VOID, 64 });
+	PLAY(out, BEAT, 0, { -4000, VOID, 64 }, { -500, PATTERN, 1 });
+	PLAY(plain, BEAT, 0, { 0, MIX, 1 });
+	double bed = 0, off = 0;
+	for (int i = 0; i < BLOCKS * N; i++) {
+		bed += pow(was[i] - plain[i], 2);
+		off += pow(out[i] - was[i], 2);
+	}
+	printf("another pattern before the first sound changes the bed by %.1f dB of what it is\n", 10 * log10((off + 1e-9) / bed));
+	ASSERT_TRUE(bed > 0 && off < 1e-3 * bed);
 }
 
 TEST(VO25_narrow_at_the_bottom_and_wide_on_top)

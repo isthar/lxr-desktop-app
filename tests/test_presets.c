@@ -1999,6 +1999,19 @@ TEST(user_templates_project_round_trip)
 	ASSERT_EQ(userClearCalls, 0);
 }
 
+TEST(a_project_that_is_loaded_counts)
+{
+	/* LICHOMAT v0.15: it goes on playing meanwhile, and the bed stays over the change: so it must know before the first of it is
+	 * there, whatever the numbers of its pattern and its kit are */
+	reset();
+	ASSERT_EQ(preset_saveProject(0), FR_OK);
+	const uint8_t was = preset_projectLoads;
+	ASSERT_EQ(preset_loadProject(64, 1), FR_INVALID_PARAMETER);
+	ASSERT_EQ(preset_projectLoads, was);
+	ASSERT_EQ(preset_loadProject(0, 1), FR_OK);
+	ASSERT_EQ(preset_projectLoads, (uint8_t)(was + 1));
+}
+
 TEST(user_templates_absent_or_empty)
 {
 	/* empty templates write no file (the project is v0.6's); a project without the file loads

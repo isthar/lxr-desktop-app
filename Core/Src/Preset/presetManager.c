@@ -3159,6 +3159,8 @@ void preset_loadProjectNames(uint8_t projectNr)
 
 }
 //----------------------------------------------------
+volatile uint8_t preset_projectLoads;
+
 FRESULT preset_loadProject(uint8_t presetNr, uint8_t clearTmp)
 {
 	FRESULT res;
@@ -3166,6 +3168,7 @@ FRESULT preset_loadProject(uint8_t presetNr, uint8_t clearTmp)
 	char text[17];
 
 	if(presetNr >= NUM_KIT_SLOTS) return FR_INVALID_PARAMETER; //no project past the 64 slots
+	preset_projectLoads++;	//LICHOMAT v0.15: before the first of it is there, for it goes on playing
 	lcd_process_display_interrupt = 0;
 	while(sendDisplayBuffer() != 0);
 

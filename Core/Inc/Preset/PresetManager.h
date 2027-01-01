@@ -92,6 +92,7 @@ void preset_loadDefaultGlobals();
 
 FRESULT preset_saveProject(uint8_t presetNr);
 FRESULT preset_loadProject(uint8_t presetNr, uint8_t clearTmp);
+extern volatile uint8_t preset_projectLoads;	//LICHOMAT v0.15: counts them: the same pattern of another project is another one
 FRESULT preset_createProject(uint8_t presetNr);
 //LICHOMAT v0.3: the mute scenes after the 8-byte name in prj.nfo (plan D20), at the file position
 //of SDFile after the name: write them, or read them (no block or another version: none)
