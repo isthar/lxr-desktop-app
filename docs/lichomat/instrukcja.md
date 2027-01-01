@@ -260,9 +260,10 @@ Biorą cały miks z obu wyjść stereo, więc nie potrzebują `out` `FX` ani slo
 - **Nagrywanie:** w trakcie grania włącz REC i kręć jedną z tych pięciu gałek: ruch zapisuje się w uderzeniach wybranego
   głosu. `mov gat drt` się nie nagrywają.
 - **MIDI:** [NRPN 119–122](#nrpn-i-cc).
-- LFO i velocity chodzą w obie strony od miejsca, w którym stoi gałka. Przy `mod` do 64 fala zawraca najdalej na końcu
-  gałki, powyżej coraz dłużej na nim stoi; `djf` poza środkiem stoi tam wcześniej. **Gałka na 0 milczy**, cokolwiek ją
-  moduluje, a podniesionej modulacja nigdy nie zamknie do końca. Gdy LFO i krok mają ten sam cel, wygrywa LFO.
+- LFO i velocity chodzą w obie strony od miejsca, w którym stoi gałka. Przy `mod` (w velocity `amt`) do 64 fala zawraca
+  najdalej na końcu gałki, powyżej coraz dłużej na nim stoi; `djf` poza środkiem stoi tam wcześniej. **Gałka na 0
+  milczy**, cokolwiek ją moduluje, a podniesionej modulacja nigdy nie zamknie do końca. Gdy LFO i krok mają ten sam cel,
+  wygrywa LFO.
 - `djf` stoi w domu w środku, a nie na 0, więc jego LFO, velocity i kroki działają dalej także po BAR <.
 - **Krok gra swoje także przy gałce na 0:** tak dasz jednemu uderzeniu własne `voi`, `snd` albo `dub`. BAR < ucisza i
   takie kroki. Wracają, gdy ruszysz tę gałkę, zmienisz wzorzec, naciśniesz START albo jeszcze raz BAR <.

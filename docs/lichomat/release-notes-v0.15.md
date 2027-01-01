@@ -38,7 +38,7 @@ Powrót: usuń `LXR_V2_LICHOMAT_0.15.img` i zainstaluj tak samo 0.14 albo oficja
 - **`mov`** sięga głębiej i schodzi dłużej, przez sześć taktów. Gdy wraca stopa, schodzi w dwa.
 - **`col`** ma więcej na obu końcach: cięższa piwnica, jaśniejsze powietrze.
 - **`dub`** jest głośniejszy od jednej trzeciej gałki, a dalej w prawo także szerszy.
-- **LFO i velocity** na `voi col snd dub` przy `mod` do 64 zawracają najdalej na końcu gałki, zamiast na nim stać.
+- **LFO i velocity** na `voi col snd dub` przy głębokości do 64 (`mod`, w velocity `amt`) zawracają najdalej na końcu gałki, zamiast na nim stać.
 - Zaraz po włączeniu BAR < wpuszcza gotowe tło: `voi` 64, `snd` 28, `mov` 40, `col` w środku. To dobre miejsce na start.
 
 Cała ściąga: [instrukcja](instrukcja.md#ściąga-granie-na-żywo).
@@ -53,14 +53,14 @@ Cała ściąga: [instrukcja](instrukcja.md#ściąga-granie-na-żywo).
 ## Zgodność
 
 - Żaden format pliku się nie zmienia. Kity, wzorce, projekty i piosenki z 1.7, 1.8 i 0.12–0.14 wczytują się jak dotąd.
-- Kroki z własnym `voi` zapisane na 0.14 zagrają ciszej: dawną ilość daje wartość z tabeli wyżej. LFO na gałkach PLAY chodzi inaczej niż w 0.14.
+- Kroki z własnym `voi` zapisane na 0.14 zagrają ciszej: dawną ilość daje wartość z tabeli wyżej. Krok z własnym `dub` jest głośniejszy, a LFO na gałkach PLAY chodzi inaczej niż w 0.14.
 - Ze wszystkimi gałkami PLAY w domu 0.15 gra jak 0.14, próbka w próbkę.
 
 ## Znane ograniczenia
 
 - **Przed zapisem projektu zapisz kit we własnym slocie.** Zapis projektu wkłada też dźwięk, który gra, do slotu kitu pokazanego ostatnio na LOAD albo SAVE. Jeśli ten kit był tylko oglądany, przepada. Tak samo robi 1.7; w 1.8 to poprawiono, tu jeszcze nie.
 - Zapis projektu w trakcie grania może na końcu krótko zabrzęczeć, jak w oryginalnym firmware.
-- Z poprawek oficjalnego 1.8 brakuje jeszcze spokojniejszych potencjometrów i trzech poprawek zapisu: [lista](changes.md#the-official-firmware-18) (po angielsku).
+- Z poprawek oficjalnego 1.8 brakuje jeszcze spokojniejszych potencjometrów i kilku innych: [lista](changes.md#the-official-firmware-18) (po angielsku).
 - Pozostałe ograniczenia 0.12 zostają.
 
 ## Licencja

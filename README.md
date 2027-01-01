@@ -38,7 +38,7 @@ then [Praca z LICHOMAT](docs/lichomat/praca-z-lichomat.md), a groove in five min
   knobs. Fill mode, mute scenes, rolls down to 1/32, slides on Drum 1–3.
 - **Timing** (0.1, 0.5): an exact tempo, a shuffle that moves whole steps, no dropped notes as a MIDI
   clock slave, one Note On per hit, every voice starting at its own sample.
-- **Kits**: twelve kits in slots 52–63, most of them for groove techno, with demos
+- **Kits**: twelve kits to copy to slots 52–63 of the card, most of them for groove techno, with demos
   ([kits](kits/README.md), in Polish).
 
 Kits, patterns, projects and songs from the official firmware 1.7 and 1.8 load unchanged, and both still load what
@@ -58,7 +58,7 @@ every change, version by version: [changes](docs/lichomat/changes.md#the-officia
   tests in its own test hosts; the checks in Live and Logic are still to come. [More](plugin/README.md).
 
 Both need macOS 13 or later on Apple silicon. A first build, LICHOMAT Emu 0.7 and the VST3 plugin
-0.2.0 (both with firmware 0.7, so without the pattern generator), is in the
+0.2.0 (both with firmware 0.7: no background, no pattern generator), is in the
 [releases](https://github.com/isthar/lxr-desktop-app/releases); builds with newer firmware and the
 Audio Unit are made from source for now.
 

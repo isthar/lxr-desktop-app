@@ -369,9 +369,9 @@ has been played on one LXR-02; the full checks on the device are still open.
 - **`mov`** goes deeper, and its tide comes down over six bars instead of two; only when the kick is back it still takes two.
 - **`col`** reaches further at both ends: more weight and less else in the cellar, more air at the top.
 - **`dub`** is louder from a third of the knob on, and wider the further it goes.
-- **An LFO or the velocity on `voi col snd dub`** goes as far as the knob has room: up to `mod` 64 it turns round at the
-  end of the knob at the latest, above that it stands there longer and longer. In 0.14 it stood there the sooner, the
-  further the knob was from its middle, and on `djf` it still does.
+- **An LFO or the velocity on `voi col snd dub`** goes as far as the knob has room: up to a depth of 64 (`mod`, for
+  velocity `amt`) it turns round at the end of the knob at the latest, above that it stands there longer and longer. In
+  0.14 it stood there the sooner, the further the knob was from its middle, and on `djf` it still does.
 - **The sounds of `snd`** are at their level from the start. In 0.14 they took the loudness of the groove from the one block
   they began in, and after BAR <, which lies on the beat, they were up to 11 dB too loud for eight bars.
 - The bed that BAR < brings in after power-up is `voi` 64, `snd` 28, `mov` 40, `col` in the middle.
@@ -420,10 +420,14 @@ was repaired here already, see the next section. Not in LICHOMAT 0.15:
 
 - **Saving a project can overwrite another kit.** It writes the sound that plays into the kit slot last shown under LOAD
   or SAVE, even if that kit was only looked at, and the kit in the slot is lost. Save your kit to its own slot first.
-- **A new project** shows 120 BPM, but the tempo of the old one goes on until `bpm` is turned.
-- **After switching on,** the old pattern can come back with the kit of the new one, when a pattern was chosen less than
-  two seconds before START.
+- **Voice 1 can play without its filter `drv`** when a kit comes with its pattern or at power-on, as in 1.7. A kit
+  loaded with LOAD has it.
+- **A new project** shows 120 BPM and the other settings of a new one, but the tempo, the clock and the MIDI channels of
+  the old one go on until each is turned.
+- **After switching on,** the old pattern can come back with the kit of the new one, when the power went off while
+  playing or just after STOP.
 - **The steadier knobs of 1.8:** a longer reading of each, and single wrong readings left out.
+- A track length of 16 that an old file holds as 0 is shown as 0, and the pattern does not wait for that track.
 
 1.8 changes no file format: its source loads and saves the files as 1.7 does.
 
