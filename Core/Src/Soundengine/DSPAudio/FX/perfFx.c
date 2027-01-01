@@ -441,9 +441,7 @@ static float pfx_stay(void)
 {
 	if(!keep.room)
 		return 1.f;
-	const float loop = v.fb + v.part * (REVERB_HELD - v.fb);
-	const float a2 = v.fb * v.fb, a4 = a2 * a2, b2 = loop * loop, b4 = b2 * b2;
-	return fminf(sqrtf((1.f - b4 * b4) / fmaxf(1.f - a4 * a4, 0.01f)), 1.f);
+	return 0.f;	/* nothing: it loses next to nothing, and a tone of the groove that meets one of its lines would add up there bar after bar */
 }
 
 void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const int16_t *out2, uint32_t frames, float kit)

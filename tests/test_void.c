@@ -32,7 +32,8 @@
  * too; VO40 the sounds are as loud past a room that stays as in one that is open; VO41 an empty room is not kept;
  * VO42 the sounds are as loud wherever in a beat they begin; VO43 and they come in over a bed that stays;
  * VO44 the movement and the bright end together are no riser; VO45 a hand on voi while the
- * change comes leaves the bed as loud as it was; VO46 one made of an intro's hats is made anew when the groove comes in.
+ * change comes leaves the bed as loud as it was; VO46 one made of an intro's hats is made anew when the groove comes in;
+ * VO47 nothing of what plays gets into a room that stays.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -77,7 +78,7 @@ static float held[BLOCKS];		/* how far the room was held */
 static enum { LEFT, MIDDLE, SIDE } watch;	/* of the main output */
 static int poison;			/* noise into the shared rings after each block: 1 where nobody has anything, 2 where the strings are too */
 
-typedef struct { int at; enum { VOID, CUT, DJ, MIX, FREEZE, LEVEL, COL, MOV, SND, GAT, RUN, STAMP, KIT, KOFF, NOTE, SIZE, TONE, PATTERN } what; int v; } Move;
+typedef struct { int at; enum { VOID, CUT, DJ, MIX, FREEZE, LEVEL, COL, MOV, SND, GAT, RUN, STAMP, KIT, KOFF, NOTE, SIZE, TONE, PATTERN, STAB } what; int v; } Move;
 enum { TAIL, BEAT, KICK, RUMBLE, BUS, BED, HUM, WILD, CHORDS };
 
 /** Of each ring the reverb reads back 379 samples, a string 736 from its own place and the smear 557 from its */
@@ -105,6 +106,7 @@ static void playHere(int16_t *to, int sound, int kitLevel, const Move *m, int mo
 {
 	int16_t o1[2 * N], o2[2 * N], direct[2 * N], bus[2 * N];
 	double mix = 1, stamp = 1;		/* the mix, and the kick in KICK */
+	double stab = 300;			/* Hz, in BEAT */
 	uint32_t rnd = 1;
 	memset(activeParameters, 0, sizeof activeParameters);
 	atmo_init();
@@ -157,6 +159,8 @@ static void playHere(int16_t *to, int sound, int kitLevel, const Move *m, int mo
 					kickOff = m[e].v;
 				if (m[e].what == NOTE)
 					note = m[e].v;
+				if (m[e].what == STAB)
+					stab = m[e].v;
 				if (m[e].what == SIZE)
 					atmo_setParam(PAR_REV_SIZE, (float)m[e].v / 127.f);
 				if (m[e].what == TONE)
@@ -189,7 +193,7 @@ static void playHere(int16_t *to, int sound, int kitLevel, const Move *m, int mo
 				x = 0.6 * exp(-9 * t) * sin(2 * PI * 50 * t);
 				if (off >= 0) {
 					x += 0.12 * exp(-60 * off) * ((rnd >> 16) / 32768.0 - 1);
-					y = 0.3 * exp(-12 * off) * sin(2 * PI * 300 * n / FS);
+					y = 0.3 * exp(-12 * off) * sin(2 * PI * stab * n / FS);
 				}
 			} else if (sound == RUMBLE) {
 				y = 0.4 * exp(-9 * t) * sin(2 * PI * 50 * t);
@@ -1284,6 +1288,32 @@ TEST(VO46_a_bed_made_of_an_intro_s_hats)
 	ear(4200, BLOCKS, &is, &mix);
 	printf("from a break of a bar: %+.1f dB, held %.2f\n", dB(is) - dB(own), held[BLOCKS - 1]);
 	ASSERT_TRUE(held[BLOCKS - 1] > 0.95 && fabs(dB(is) - dB(own)) < 4);
+}
+
+TEST(VO47_nothing_gets_into_a_room_that_stays)
+{
+	/* its loop loses a tenth of a decibel in a minute: whatever of a pattern came into it would add up, where it meets one of the
+	 * room's lines, for as long as the bed stays. A stab of another pitch from the block after the change on, and then silence: the
+	 * room is the same but for its level. Open, it is not */
+	static int16_t was[BLOCKS * N];
+	for (int c = 0; c < 2; c++) {
+		double rest = 0, all = 0;
+		PLAY(was, BEAT, 0, { -6000, VOID, 64 }, { c ? -6000 : 1000, KIT, 1 }, { 4000, MIX, 0 });
+		PLAY(out, BEAT, 0, { -6000, VOID, 64 }, { c ? -6000 : 1000, KIT, 1 }, { 1001, STAB, 517 }, { 4000, MIX, 0 });
+		for (int k = 4200; k < BLOCKS; k += 20) {	/* the leveller goes its own way in each: a gain for every 29 ms */
+			double ab = 0, bb = 0, aa = 0;
+			for (int i = k * N; i < (k + 20) * N; i++) {
+				aa += (double)out[i] * out[i];
+				ab += (double)out[i] * was[i];
+				bb += (double)was[i] * was[i];
+			}
+			all += aa;
+			rest += aa - ab * ab / (bb + 1e-3);
+		}
+		const double other = 10 * log10(rest / all + 1e-9);
+		printf("%s, another stab for two bars: what is not the same in the room is %.0f dB under it\n", c ? "a room that is open" : "a room that stays", -other);
+		ASSERT_TRUE(c ? other > -20 : other < -45);
+	}
 }
 
 TEST(VO25_narrow_at_the_bottom_and_wide_on_top)
