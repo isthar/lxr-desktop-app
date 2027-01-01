@@ -51,7 +51,8 @@ static struct
 	volatile uint8_t fresh;		/* and another pattern began there */
 	uint8_t bars;			/* v0.13: the bars to the line that the display shows, 0: none */
 	uint8_t start[KNOBS], last[KNOBS];
-	uint8_t kept[KNOBS];		/* v0.14: the setting to come back to. From power-up a quiet bed, so that the key always has one */
+	uint8_t kept[KNOBS];		/* v0.14: the setting to come back to, its filter always open: one that was shut for a break would
+					 * take the hats out of the groove. From power-up a quiet bed, so that the key always has one */
 	uint8_t goal[KNOBS];		/* where each knob goes now */
 	volatile uint16_t hand;		/* a bit per knob the hand has taken over, */
 	uint8_t morphHand;		/* and the way into the other kit */
@@ -86,8 +87,7 @@ static void ph_set(uint8_t k, uint8_t v, uint8_t always)
  * takes such a knob, or the way back, lets them be heard again; so do START and another pattern (sequencer.c) */
 static uint8_t ph_stepsOf(uint8_t k)
 {
-	const uint8_t id = playTarget_id(ph_knob[k].par);
-	return id ? (PLAY_TARGET_BIT(id) & PLAY_TARGETS_HEARD) : 0;
+	return playTarget_heard(playTarget_id(ph_knob[k].par));
 }
 
 static void ph_touched(uint8_t k)
@@ -137,7 +137,7 @@ static uint32_t ph_barTime(void)
 
 static void ph_keep(void)
 {
-	for(uint8_t k = 0; k < KNOBS; k++)
+	for(uint8_t k = 0; k < FILTER; k++)
 		ph.kept[k] = *ph_pot(k);
 }
 
@@ -149,8 +149,7 @@ static void ph_keepBed(void)
 			ph.kept[k] = *ph_pot(k);
 }
 
-/* what makes a setting: the bed, the echo, the dirt. The filter alone, or the freeze, is none: its way back would shut
- * the mix instead of bringing the bed */
+/* what makes a setting: the bed, the echo, the dirt; the filter and the freeze do not */
 static uint8_t ph_up(void)
 {
 	return *buttonHandler_pot(PAR_FX_VOID) || *buttonHandler_pot(PAR_BED_SOUND) || *buttonHandler_pot(PAR_FX_DUB)

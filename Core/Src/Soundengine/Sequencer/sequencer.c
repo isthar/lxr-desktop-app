@@ -476,7 +476,7 @@ static void seq_parseAutomationNodes(uint8_t track, const Step* stepData)
 	{
 		if(!playTarget_onMix(nr[k]))
 			continue;
-		const uint8_t target = (nr[k] >= PLAY_TARGET_FIRST) ? (PLAY_TARGET_BIT(nr[k]) & PLAY_TARGETS_HEARD) : 0;
+		const uint8_t target = playTarget_heard(nr[k]);
 		if(val[k])
 			own |= target;
 		if(target & seq_mix.silent)
@@ -808,7 +808,9 @@ void seq_setPendingPatternActive()
 		seq_copyPatternToBackupBuffer(seq_pendingPattern);
 
 		if(seq_activePattern != seq_pendingPattern)
-		{	//LICHOMAT v0.14: as at START, the one that comes plays as it is written
+		{	//LICHOMAT v0.14: as at START, the one that comes plays as it is written; what was silent of the last is not heard
+			for(uint8_t t = 0; t < NUM_TRACKS; t++)
+				seq_mix.ofs[t] &= (uint8_t)~seq_mix.silent;
 			seq_mix.silent = 0;
 			seq_mix.fresh = 1;
 		}

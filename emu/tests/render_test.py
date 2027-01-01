@@ -1968,9 +1968,9 @@ def V13_shift(t):
 def V14_bar(t):
     # v0.14: BAR< takes the PLAY pots home at once and, once more, back; BAR> glides there and counts the bars
     # to the line. BAR< is lit while anything is up, BAR> blinks on the way; a pot turned meanwhile stays;
-    # from power-up there is a quiet bed to come back to
+    # the filter goes home with them and stays open; from power-up there is a quiet bed to come back to
     script = ('0ms press mode2\n300ms mark play\n400ms press bar-\n600ms mark first\n700ms press bar-\n900ms mark gone\n'
-              '1000ms press start\n1100ms knob 2 +180\n1300ms knob 4 -40\n1500ms press mode2\n1600ms knob 1 +90\n1900ms mark set\n'
+              '1000ms press start\n1100ms knob 2 +180\n1300ms knob 4 -40\n1350ms knob 1 -60\n1400ms mark shut1\n1500ms press mode2\n1600ms knob 1 +90\n1900ms mark set\n'
               '4500ms press bar-\n4700ms mark home\n4800ms press mode2\n5000ms mark dry\n5100ms press bar-\n5300ms mark back\n'
               '7100ms press bar+\n7200ms mark four\n')			# 120 BPM, bars of 2 s: the line is at 17 s
     script += ''.join('%dms mark g%d\n' % (7300 + 60 * n, n) for n in range(20))
@@ -1980,7 +1980,7 @@ def V14_bar(t):
     first, second = 'DJF dub voi col%s', 'MOV gat snd drt%s'
     for name, rows, leds in (
             ('play', [first % '>', ' 64   0   0  64 '], '--'), ('first', [first % '>', ' 64   0  64  64 '], 'o-'),
-            ('gone', [first % '>', ' 64   0   0  64 '], '--'), ('set', [second % '<', ' 45   0   0   0 '], 'o-'),
+            ('gone', [first % '>', ' 64   0   0  64 '], '--'), ('shut1', [first % '>', ' 34  90   0  44 '], 'o-'), ('set', [second % '<', ' 45   0   0   0 '], 'o-'),
             ('home', [second % '<', '  0   0   0   0 '], '--'), ('dry', [first % '>', ' 64   0   0  64 '], '--'),
             ('back', [first % '>', ' 64  90   0  44 '], 'o-'), ('four', [first % '5', None], None), ('three', [first % '4', None], None),
             ('one', [first % '1', None], None), ('landed', [first % '>', None], 'o-'), ('shut', [first % '>', ' 64   0   0  64 '], '--'),
@@ -2101,6 +2101,11 @@ def V14_targets(t):
     x = hear(step % (229, 100), '3900ms press mode2\n4100ms press bar-\n5000ms press bar-\n')[1]
     check(part(dry, .55, 1.45) != part(x, .55, 1.45) and part(dry, 3, 3.65) == part(x, 3, 3.65) and part(dry, 3.9, 4.4) != part(x, 3.9, 4.4),
           'BAR< and a step\'s own voi')
+    # what a hand sets in a step is to be heard: its voi again, but not when the value is another parameter's (the pan)
+    x = hear(step % (229, 100), '3900ms press mode2\n4100ms press bar-\n4300ms param active_step=0\n4320ms param p2_dest=33\n4340ms param p2_val=64\n'
+             + '6200ms param active_step=4\n6220ms param p1_val=101\n')[1]
+    check(part(dry, 3, 5.4) == part(x, 3, 5.4), 'a value of a step\'s pan brings back what BAR< has silenced')
+    check(part(dry, 6.55, 7.4) != part(x, 6.55, 7.4), 'a step\'s own voi, set after BAR<, is not heard')
     # REC: pot 3 is voi; voice 6 has a hit on every other step
     keep = t.path('K')
     script = (base + '+50ms press voice6\n1000ms press mode2\n1100ms press rec\n1300ms press start\n'

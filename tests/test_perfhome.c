@@ -399,12 +399,12 @@ TEST(PH11_whether_anything_is_up)
 	ASSERT_EQ(perfHome_away(), 0);
 }
 
-/** a setting of its own on every knob, and whether it is there */
+/** a setting of its own on every knob, and whether it is there again: all but the filter, which stays open */
 static void put(int n) { for(size_t k = 0; k < KNOBS; k++) activeParameters[knob[k].par] = (uint8_t)(n + 3 * k); }
 static int is(int n)
 {
 	for(size_t k = 0; k < KNOBS; k++)
-		if(activeParameters[knob[k].par] != n + 3 * k)
+		if(activeParameters[knob[k].par] != ((knob[k].par == PAR_DJ_FILTER) ? 64 : n + 3 * k))
 			return 0;
 	return 1;
 }
@@ -425,7 +425,7 @@ TEST(PH12_back_at_once)
 		for(size_t k = 0; k < KNOBS; k++)
 			if(knob[k].par != PAR_DJ_FILTER)
 				ASSERT_EQ(told[knob[k].par], 20 + 3 * k);
-		ASSERT_NEAR(filter, 20.f / 127.f, 1e-6);
+		ASSERT_NEAR(filter, 64.f / 127.f, 1e-6);	/* shut for a break it would take the hats out of the groove */
 		ASSERT_EQ(drops, i + 1);
 	}
 	/* a freeze is thawed on the way home and stays so */
@@ -447,13 +447,14 @@ TEST(PH13_back_as_a_glide)
 	setUp(6);
 	for(size_t k = 0; k < KNOBS; k++)
 		activeParameters[knob[k].par] = knob[k].home;
-	filter = -1.f;
+	filter = 64.f / 127.f;
 	perfHome_glide();
 	ASSERT_EQ(perfHome_bars(), 4);
 	int voidUp = 0, dubUp = 0;
 	while(now < 62) {
 		step(&most);
 		ASSERT_TRUE(!is(20));
+		ASSERT_NEAR(filter, 64.f / 127.f, 1e-6);
 		voidUp += activeParameters[PAR_FX_VOID] > 0;
 		dubUp += activeParameters[PAR_FX_DUB] > 0;
 		ASSERT_TRUE(!(dubUp > voidUp));		/* the bed first */
@@ -465,8 +466,7 @@ TEST(PH13_back_as_a_glide)
 	ASSERT_TRUE(most <= 2);
 	ASSERT_EQ(drops, 0);
 	ASSERT_EQ(perfHome_moving(), 0);
-	/* at the line the filter is not opened: that is for the way home */
-	ASSERT_NEAR(filter, 20.f / 127.f, 1e-6);
+	ASSERT_NEAR(filter, 64.f / 127.f, 1e-6);
 	/* half-way there BAR< takes all of it home, and the setting is still the whole one */
 	bars(1);
 	perfHome_now();

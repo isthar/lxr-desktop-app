@@ -875,6 +875,46 @@ TEST(sequencer_steps_on_the_mix_are_heard_in_another_pattern)
 	seq_clearPattern(1);
 }
 
+// LICHOMAT v0.14: and one that has no such steps has nothing that BAR< could take home: what was silent of the pattern before
+// is not heard in it, whatever else the step does (its djf stays for the turn, as ever); what was not silent is
+TEST(sequencer_steps_on_the_mix_of_the_pattern_before)
+{
+	enum { SILENT, SILENT_AND_DJF, GOES_ON, WAYS };
+	for (int way = 0; way < WAYS; way++)
+	{
+		const int after = (way == GOES_ON) ? 110 : KNOB, filter = (way == SILENT_AND_DJF) ? 20 : KNOB;
+		reset();
+		memset(inSound, KNOB, sizeof inSound);
+		seq_clearPattern(0);
+		seq_clearPattern(1);
+		lockStep(3, 12, VOI, 110, (way == SILENT_AND_DJF) ? PAR_DJ_FILTER : 255, 20);
+		seq_copyPatternToBackupBuffer(0);
+		seq_setRunning(1);
+		run(12 * 125 + 60);
+		ASSERT_EQ(inSound[VOI], 110);
+		ASSERT_EQ(seq_mixSteps(), 1);
+		if (way != GOES_ON)
+			seq_silenceMixSteps(0x0f, 1);
+		run(1);
+		ASSERT_EQ(inSound[VOI], after);
+		seq_setNextPattern(1);
+		run(4 * 125);
+		ASSERT_EQ(seq_activePattern, 1);
+		ASSERT_EQ(inSound[VOI], after);
+		ASSERT_EQ(seq_mixSteps(), after != KNOB);
+		ASSERT_EQ(inSound[PAR_DJ_FILTER], filter);
+		run(16 * 125);
+		ASSERT_EQ(inSound[VOI], KNOB);
+		ASSERT_EQ(inSound[PAR_DJ_FILTER], KNOB);
+		ASSERT_EQ(seq_mixSteps(), 0);
+		seq_setRunning(0);
+		run(1);
+		seq_setNextPattern(0);
+		seq_clearPattern(0);
+		seq_clearPattern(1);
+	}
+}
+
 // LICHOMAT v0.14: for how many blocks a hit's velocity counts on the mix: until its track comes round again
 TEST(sequencer_the_turn_of_a_voice)
 {

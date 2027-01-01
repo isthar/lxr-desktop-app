@@ -29,6 +29,11 @@ static inline uint8_t playTarget_onMix(uint16_t id)
 {
 	return (id == PAR_DJ_FILTER) || ((id >= PLAY_TARGET_FIRST) && (id < PLAY_TARGET_FIRST + PLAY_TARGETS));
 }
+/* voi, snd or dub: its bit, 0 for any other */
+static inline uint8_t playTarget_heard(uint8_t id)
+{
+	return (playTarget_onMix(id) && (id != PAR_DJ_FILTER)) ? (PLAY_TARGET_BIT(id) & PLAY_TARGETS_HEARD) : 0;
+}
 uint8_t playTarget_id(uint16_t par);		/* 247-250 for one of the four knobs, 0 for any other parameter */
 uint16_t playTarget_par(uint16_t id);		/* and back; any other id is the parameter itself */
 float playTarget_mod(uint16_t id, float value);	/* what an LFO or the velocity may make of a knob that is up */
