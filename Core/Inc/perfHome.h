@@ -35,7 +35,8 @@ uint8_t perfHome_moving(void);
 uint8_t perfHome_bars(void);
 /** something is heard of them, or the freeze is on: BAR< has something to take home */
 uint8_t perfHome_away(void);
-/** at each master boundary, from the sequencer: its 16th. fresh: another pattern begins with it, whose steps are heard */
-void perfHome_boundary(uint32_t absStep, uint8_t fresh);
+/** at each master boundary, from the sequencer: its 16th. fresh: another pattern begins with it, whose steps are heard.
+ * 1: the knobs arrive at home with it: what the steps of the pattern before still have in the sound goes now */
+uint8_t perfHome_boundary(uint32_t absStep, uint8_t fresh);
 
 #endif /* PERFHOME_H_ */

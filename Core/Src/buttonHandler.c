@@ -780,8 +780,16 @@ static void buttonHandler_handleSelectButton(uint8_t buttonNr) {
 			buttonHandler_handleSelectButton(buttonNr);
 			break;
 
-		case SELECT_MODE_SAVE:
 		case SELECT_MODE_PAT_GEN:
+			//LICHOMAT v0.15: from a voice's rhythm to a page of its sound: the first screen of it, as from PLAY
+			buttonHandler_handleModeButtons(SELECT_MODE_VOICE);
+			menu_switchSubPage(buttonNr, 0);
+			menu_firstScreen();
+			led_setActiveSelectButton(buttonNr);
+			menu_repaintAll();
+			break;
+
+		case SELECT_MODE_SAVE:
 
 		case SELECT_MODE_MENU:
 		case SELECT_MODE_PATTERN:

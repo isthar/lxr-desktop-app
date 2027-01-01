@@ -100,6 +100,9 @@ void soundengine_process()
 	//record (review of plan v0.5 Task 7, S17)
 	const uint8_t tim2Unmasked = (htim2.Instance->DIER & TIM_IT_UPDATE) != 0u;
 	__HAL_TIM_DISABLE_IT(&htim2, TIM_IT_UPDATE);
+	//LICHOMAT v0.15: before seq_tick(), where fw 1.7 has it after the render: a block that is asked for meanwhile sets the
+	//counter itself and keeps it. With a card operation next, which only TIM2 renders in, that block played twice
+	__HAL_TIM_SetCounter(&htim2, 1950);
 	//HAL_TIM_Base_Stop_IT(&htim2);
 	soundengine_cpuBegin();
 	//LICHOMAT v0.5: the block pending before seq_tick() is rendered after it; one that comes
@@ -108,7 +111,6 @@ void soundengine_process()
 	const uint8_t pending = soundengine_blockPending();
 	seq_tick();
 	soundengine_cpuEnd(pending ? soundengine_calcNextSampleBlock() : 0);
-	__HAL_TIM_SetCounter(&htim2, 1950);
 	//HAL_TIM_Base_Start_IT(&htim2);
 	if(tim2Unmasked)
 		__HAL_TIM_ENABLE_IT(&htim2, TIM_IT_UPDATE);

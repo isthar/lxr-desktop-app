@@ -54,7 +54,12 @@
 #include "Soundengine/vsched.h"
 #include "seq_random_test.h"
 static uint32_t freshAt, freshes;	/* the last 16th in which another pattern began, and how many did */
-void perfHome_boundary(uint32_t absStep, uint8_t fresh) { if (fresh) { freshAt = absStep; freshes++; } }	/* LICHOMAT v0.11, test_perfhome.c */
+static uint8_t homeThere;		/* the knobs arrive at home with it */
+uint8_t perfHome_boundary(uint32_t absStep, uint8_t fresh)	/* LICHOMAT v0.11, test_perfhome.c */
+{
+	if (fresh) { freshAt = absStep; freshes++; }
+	return fresh && homeThere;
+}
 #undef patternGen_generate	/* the seam is sequencer.c's; here the generator itself (LICHOMAT v0.8) */
 #include "Soundengine/Sequencer/PatternGen.h"
 
@@ -875,38 +880,50 @@ TEST(sequencer_steps_on_the_mix_are_heard_in_another_pattern)
 	seq_clearPattern(1);
 }
 
-// LICHOMAT v0.14: and one that has no such steps has nothing that BAR< could take home: what was silent of the pattern before
-// is not heard in it, whatever else the step does (its djf stays for the turn, as ever); what was not silent is
+// LICHOMAT v0.15: another pattern that has no such steps: what BAR< has silenced in the one before is not heard in it, so
+// the key has nothing to take home there, whatever else the step does (its djf stays for the turn, as ever). What was not
+// silent is heard for the turn. Where the knobs arrive at home with that pattern it goes there and then, but not what the
+// new pattern's own first step has brought, also when that came early
 TEST(sequencer_steps_on_the_mix_of_the_pattern_before)
 {
-	enum { SILENT, SILENT_AND_DJF, GOES_ON, WAYS };
+	enum { SILENT, SILENT_AND_DJF, GOES_ON, HOME, HOME_EARLY, HOME_EARLY_NONE, WAYS };
 	for (int way = 0; way < WAYS; way++)
 	{
-		const int after = (way == GOES_ON) ? 110 : KNOB, filter = (way == SILENT_AND_DJF) ? 20 : KNOB;
+		const int silent = way <= SILENT_AND_DJF;
+		const int after = (way == GOES_ON) ? 110 : (way == HOME_EARLY) ? 90 : KNOB;
 		reset();
 		memset(inSound, KNOB, sizeof inSound);
 		seq_clearPattern(0);
 		seq_clearPattern(1);
+		if (way >= HOME_EARLY)
+		{	/* the new one's step 1, 30 ticks early, with a value of its own or without */
+			lockStep(3, 0, (way == HOME_EARLY) ? VOI : 255, 90, 255, 0);
+			seq_setStepMicro(0, 3, 0, 84 - 30);
+			seq_copyPattern(0, 1);
+			seq_clearPattern(0);
+		}
 		lockStep(3, 12, VOI, 110, (way == SILENT_AND_DJF) ? PAR_DJ_FILTER : 255, 20);
 		seq_copyPatternToBackupBuffer(0);
+		homeThere = way >= HOME;
 		seq_setRunning(1);
 		run(12 * 125 + 60);
 		ASSERT_EQ(inSound[VOI], 110);
 		ASSERT_EQ(seq_mixSteps(), 1);
-		if (way != GOES_ON)
+		if (silent)
 			seq_silenceMixSteps(0x0f, 1);
 		run(1);
-		ASSERT_EQ(inSound[VOI], after);
+		ASSERT_EQ(inSound[VOI], silent ? KNOB : 110);
 		seq_setNextPattern(1);
 		run(4 * 125);
 		ASSERT_EQ(seq_activePattern, 1);
 		ASSERT_EQ(inSound[VOI], after);
 		ASSERT_EQ(seq_mixSteps(), after != KNOB);
-		ASSERT_EQ(inSound[PAR_DJ_FILTER], filter);
+		ASSERT_EQ(inSound[PAR_DJ_FILTER], (way == SILENT_AND_DJF) ? 20 : KNOB);
 		run(16 * 125);
-		ASSERT_EQ(inSound[VOI], KNOB);
+		ASSERT_EQ(inSound[VOI], (way == HOME_EARLY) ? 90 : KNOB);
 		ASSERT_EQ(inSound[PAR_DJ_FILTER], KNOB);
-		ASSERT_EQ(seq_mixSteps(), 0);
+		ASSERT_EQ(seq_mixSteps(), way == HOME_EARLY);
+		homeThere = 0;
 		seq_setRunning(0);
 		run(1);
 		seq_setNextPattern(0);

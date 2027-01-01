@@ -785,11 +785,39 @@ TEST(PH21_it_arrives_as_another_pattern_begins)
 		step(NULL);
 	now++;
 	systick_ticks = (systick_ticks + STEP_MS - 1u) / STEP_MS * STEP_MS;
-	perfHome_boundary(now, 1);
+	ASSERT_EQ(perfHome_boundary(now, 1), 1);		/* the sequencer takes back what the pattern before has in the sound */
 	perfHome_now();
 	ASSERT_TRUE(home());
 	ASSERT_EQ(silent, VOI | SND | DUB);
 	newAt = UINT32_MAX;
+}
+
+TEST(PH21b_what_the_pattern_before_has_in_the_sound_goes_home_with_the_knobs)
+{
+	/* only on the way home, only at its line, only with another pattern */
+	for(int back = 0; back < 2; back++)
+		for(int fresh = 0; fresh < 2; fresh++) {
+			setUp(5);
+			put(20);
+			bars(2);
+			if(back)
+				perfHome_now();
+			ASSERT_EQ(perfHome_boundary(now, 1), 0);	/* nothing is on its way */
+			perfHome_glide();
+			const uint32_t line = seq_nextLine(64, 32);
+			while(now + 1 < line) {
+				step(NULL);
+				ASSERT_EQ(perfHome_boundary(now, 1), 0);
+			}
+			now++;
+			systick_ticks = (systick_ticks + STEP_MS - 1u) / STEP_MS * STEP_MS;
+			ASSERT_EQ(perfHome_boundary(now, (uint8_t)fresh), fresh && !back);
+			perfHome_tick();
+			ASSERT_EQ(perfHome_moving(), 0);
+			ASSERT_EQ(home(), !back);
+			if(!home())
+				perfHome_now();
+		}
 }
 
 TEST(PH22_the_way_into_the_other_kit_in_the_hand)

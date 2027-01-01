@@ -237,16 +237,17 @@ static void ph_countBars(void)
 		ph.bars = (uint8_t)bars;
 }
 
-void perfHome_boundary(uint32_t absStep, uint8_t fresh)
+uint8_t perfHome_boundary(uint32_t absStep, uint8_t fresh)
 {
 	ph.stepAt = systick_ticks;
 	ph.step = absStep;
 	if(!ph.moving || (ph.to == 0) || (absStep != ph.to))
-		return;
+		return 0;
 	if((ph.moving == HOMEWARD) && !(ph.hand & (1u << FILTER)))
 		atmo_setParam(PAR_DJ_FILTER, FLAT / 127.f);	/* here and now, so the one has its bass; the knobs follow in the main loop */
 	ph.fresh = fresh;
 	ph.arrived = 1;
+	return fresh && (ph.moving == HOMEWARD);
 }
 
 /* without a clock from outside the pattern stands, as after STOP */

@@ -2437,13 +2437,20 @@ def V13_first(t):
                     '1600ms press voice1\n1700ms press select1\n1800ms mark half2\n' + key(1900, 'shift')
                     + key(2100, 'two') + key(2300, 'three') + key(2500, 'four')
                     + '2700ms press mode2\n2800ms press mode2\n2900ms mark play2\n' + key(3000, 'fromplay')
-                    + '3200ms encoder +1\n3300ms mark next\n3400ms encoder +3\n4000ms mark fifth\n4100ms encoder -1\n4300ms mark back\n', 5)
+                    + '3200ms encoder +1\n3300ms mark next\n3400ms encoder +3\n4000ms mark fifth\n4100ms encoder -1\n4300ms mark back\n'
+                    # v0.15: a select button goes from the rhythm to that page of the voice's sound, its first screen; the voice's goes back
+                    + '4400ms press select6\n4500ms mark filter\n4600ms press voice1\n4700ms mark again\n4800ms press select7\n4900ms mark lfo\n'
+                    + '5000ms press select7\n5100ms mark lfo2\n5200ms press voice1\n5300ms press select7\n5400ms mark lfo3\n', 6)
     first = 'clv len dst swg>'
     for name, top in (('half', 'slt            <'), ('voice', first), ('half2', 'slt            <'), ('shift', first), ('two', 'hmt hmv dly rot*'), ('three', 'tpl amt tmp    *'),
                       ('four', 'vtp vdp sav    *'), ('play2', 'mov gat snd drt<'), ('fromplay', first), ('next', first), ('fifth', 'hmt hmv dly rot*'),
-                      ('back', first)):
+                      ('back', first), ('again', first)):
         print('%-8s |%s|' % (name, s[name][0][0]))
         check(s[name][0][0].lower() == top, '%s: %r' % (name, s[name][0][0]))
+    for name in ('filter', 'lfo', 'lfo2', 'lfo3'):
+        print('%-8s |%s|' % (name, s[name][0][0]))
+    check(s['filter'][0][0].lower() == 'frq res typ drv ' and s['lfo'][0][0].lower() == 'frq snc mod wav>', 'from the rhythm: %r, %r' % (s['filter'], s['lfo']))
+    check(s['lfo'][0] == s['lfo3'][0] and s['lfo'][0] != s['lfo2'][0], 'not the first screen: %r, %r, %r' % (s['lfo'], s['lfo2'], s['lfo3']))
 
 @case
 def V11_rhythm(t):

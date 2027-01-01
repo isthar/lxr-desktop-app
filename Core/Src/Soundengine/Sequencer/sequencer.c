@@ -463,6 +463,7 @@ static INDTCMZ struct
 	uint8_t ofs[NUM_TRACKS];	/**< which of them, for a turn: PLAY_TARGET_BIT() */
 	uint8_t on;			/**< a bit for each track: a value of its is in the sound */
 	uint8_t fresh;			/**< another pattern begins with the next 16th */
+	uint8_t early;			/**< a bit for each track: its first step has played already, before it */
 	volatile uint8_t silent;	/**< the targets whose steps are silent, */
 	volatile uint8_t silence;	/**< since now */
 } seq_mix;
@@ -2275,6 +2276,9 @@ static void seq_cbTrigger(void *ctx, const seqc_event_t *ev)
 	(void)ctx;
 	const uint8_t voiceNr = ev->track;
 
+	if(ev->pattern != seq_activePattern)
+		seq_mix.early |= (uint8_t)(1u << voiceNr);	//LICHOMAT v0.15: of the pattern to come
+
 	// if a note is on for that voice send note-off first
 	voiceControl_noteOff(voiceNr);
 
@@ -2372,7 +2376,17 @@ static void seq_cbStepBoundary(void *ctx, uint32_t absStep)
 	//---------- now check if the master track is at a full beat position to flash the start/stop button --------
 	const uint8_t masterStepPos = seqc_barStep();   //LICHOMAT v0.2: the master bar
 	seq_mixBoundary(absStep);	//LICHOMAT v0.14
-	perfHome_boundary(absStep, seq_mix.fresh);	//LICHOMAT v0.11: the knobs arrive at home at its very step
+	if(perfHome_boundary(absStep, seq_mix.fresh))	//LICHOMAT v0.11: the knobs arrive at home at its very step,
+		for(uint8_t t = 0; t < NUM_TRACKS; t++)	//v0.15: and what the pattern before still has in the sound
+		{
+			const uint8_t on = seq_mix.on & (uint8_t)(1u << t);
+			if(on & seq_mix.early)
+				continue;	//it is the new one's first step that has it
+			if(on)
+				seq_mixBack(t, PLAY_TARGETS_HEARD);
+			seq_mix.ofs[t] = 0;
+		}
+	seq_mix.early = 0;
 	seq_mix.fresh = 0;
 	seq_muteSceneBoundary(masterStepPos);   //LICHOMAT v0.3: a recalled mute scene (plan D18)
 	if((masterStepPos&3) == 0)
