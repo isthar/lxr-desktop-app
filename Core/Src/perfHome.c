@@ -61,7 +61,7 @@ static struct
 	uint32_t startAt, paintAt;
 	uint32_t upAt, stillAt;		/* v0.14: since when something is up, and no knob has moved */
 	volatile uint32_t step, stepAt;	/* the 16th that plays and its start, from the sequencer */
-} ph = { .kept = { 0, 0, 40, 0, 40, 64, BED_COLOUR_HOME, FLAT } };
+} ph = { .kept = { 0, 0, 40, 0, 28, 64, BED_COLOUR_HOME, FLAT } };
 
 /* a knob's own value; the display may show a held step's instead */
 static uint8_t *ph_pot(uint8_t k) { return buttonHandler_pot(ph_knob[k].par); }

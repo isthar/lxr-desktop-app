@@ -396,8 +396,8 @@ TEST(VO4_a_cut_is_no_click)
 
 TEST(VO5_its_level_is_the_knobs)
 {
-	/* steady state: from a trace it is there after its first steps, then 0.15 and 0.1 dB a step, to a space that is still
-	 * behind the mix */
+	/* steady state: from a trace it is there after its first steps, then 0.2 dB a step, to a space that is still behind the
+	 * mix */
 	static const uint8_t v[] = { 64, 1, 8, 16, 32, 48, 80, 96, 112, 127 };
 	double home = 0;
 	PLAY(plain, BEAT, 0, { 0, MIX, 1 });
@@ -409,7 +409,7 @@ TEST(VO5_its_level_is_the_knobs)
 		printf("void %3d: %.1f dB against the mix without its bass\n", v[k], is);
 		if (k == 0)
 			home = is;
-		const double at = v[k] / 127., law = 2.26 * fmin(at, 0.5) + 1.37 * fmax(at - 0.5, 0) - 1.13 + log(fmin(8 * at, 1));
+		const double at = v[k] / 127., law = 3 * (at - 64 / 127.) + log(fmin(8 * at, 1));
 		ASSERT_TRUE(fabs(is - home - 8.686 * law) < 2.5);
 		ASSERT_TRUE(is < 0);
 	}
@@ -550,7 +550,7 @@ TEST(VO10_it_hears_the_bus_too)
 			w = sqrt(w / 1e6);
 			printf("kit reverb %d, void %3d: the room %.1f, the kit's own %.1f\n", level, v[k], e, w);
 			ASSERT_TRUE(e > 0.9 * w && e > 0.75 * last);
-			ASSERT_TRUE(v[k] != 64 || e > 1.04 * w);
+			ASSERT_TRUE(v[k] != 96 || e > 1.04 * w);
 			last = e;
 		}
 		if (level == 0)

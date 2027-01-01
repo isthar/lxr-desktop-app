@@ -413,12 +413,12 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 	/* up in about 15 ms, down from the top in 100: an LFO on the knob can gate the room */
 	const float to = pfx_knob[PERFFX_VOID] / 127.f;
 	v.k = (to < v.k) ? fmaxf(to, v.k - 1.f / BLOCKS(100.f)) : glide(v.k, to);
-	/* In from nothing over its first steps, then 0.15 dB a step to the middle and 0.1 from there: the background of
-	 * records of this kind is about in the middle, that of their breaks near the end. Closed at once, by a key or a step,
+	/* LICHOMAT v0.15: in from nothing over its first steps, then 0.2 dB a step all the way: in the middle it is where it was
+	 * played on the LXR, at 0.14's 20 to 30, and the last quarter is for a break or a finale. Closed at once, by a key or a step,
 	 * the knob leaves the level where it was: nothing new goes in, and what is in there goes in its own time, but no
 	 * slower than 30 dB a second */
 	if(to > 0.f)
-		v.level = clamp01(8.f * v.k) * expf(-1.815f + 2.26f * fminf(v.k, 0.5f) + 1.37f * fmaxf(v.k - 0.5f, 0.f));
+		v.level = clamp01(8.f * v.k) * expf(3.f * (v.k - 1.f));
 	const float in01 = clamp01(127.f * v.k);
 	v.tail = (v.k > 0.f) ? 1.f : (v.tail > 0.0005f) ? 0.995f * v.tail : 0.f;
 	/* the kit's own reverb is as loud as it was: its bus goes in as it does without the void. The send, the
