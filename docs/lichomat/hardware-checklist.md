@@ -2417,7 +2417,7 @@ Update files under test (filled in when the files were built):
 | `LXR_V2_LICHOMAT_0.12.img` | `94fda7e164387b5de464fbb4c65f8f56b5e41516d864f437b390a40759479187` | `8c329ba`, the code of the tag `v0.12`, built on a Mac; this is the file the owner installed on 31 December 2026 | the GitHub release `v0.12`; the checksum is in its notes |
 | `LXR_V2_LICHOMAT_0.13.img` | a trial, not released | ebe7f26 | the owner's trial folder |
 | `LXR_V2_LICHOMAT_0.14.img` | `20aa12450073c1315dc1faa65a8265a9757e1c86997d448e53ac591967d2c1d3` | `403065b`, the tag `v0.14`, built on a Mac | the GitHub release `v0.14` |
-| `LXR_V2_LICHOMAT_0.15.img` | filled in when the file is built | branch `v0.15-bed` | the owner's trial folder |
+| `LXR_V2_LICHOMAT_0.15.img` | `b3b98c9164dd7e10b41187fae66a686ce7be4207102c6e7a364f6b26f343caa4` | `7585d88`, branch `v0.15-bed`, built on a Mac | the owner's trial folder |
 
 The LICHOMAT file is the one CI builds, the file the release attaches (spec §14). Download it with
 `gh run download 40435442579 --repo isthar/lxr-desktop-app -n lichomat-firmware-3527cbc935eac5d629f08c1970336a45e4a5606f`
