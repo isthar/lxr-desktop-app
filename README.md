@@ -7,7 +7,7 @@ dirt. Your pattern plays exactly as you wrote it. Go to another pattern, kit or 
 background stays. Mute the kick and the room opens. Gone too far? One button takes it all home, pressed again it brings
 it all back.
 
-![LICHOMAT Emu on the PLAY screen: voi, col and dub are turned up, then mov, gat and snd on the second page; BAR < takes it all home and brings it back](docs/lichomat/img/emu-play.gif)
+![LICHOMAT Emu on the PERF screen: voi, col and dub are turned up, then mov, gat and snd on the second page; BAR < takes it all home and brings it back](docs/lichomat/img/emu-play.gif)
 
 LICHOMAT turns the drum machine into a groovebox for minimal groove techno. It is built on the source Erica
 Synths published under the GPL, and not made, approved or supported by them. The same firmware also runs on
@@ -41,8 +41,9 @@ then [Praca z LICHOMAT](docs/lichomat/praca-z-lichomat.md), a groove in five min
 - **Kits**: twelve kits in slots 52–63, most of them for groove techno, with demos
   ([kits](kits/README.md), in Polish).
 
-Kits, patterns, projects and songs from firmware 1.7 load unchanged, and 1.7 still loads what
-LICHOMAT saves, without the new settings. Every change, version by version: [changes](docs/lichomat/changes.md).
+Kits, patterns, projects and songs from the official firmware 1.7 and 1.8 load unchanged, and both still load what
+LICHOMAT saves, without the new settings. LICHOMAT is built on 1.7; what 1.8 repairs and LICHOMAT does not yet, and
+every change, version by version: [changes](docs/lichomat/changes.md#the-official-firmware-18).
 
 ## On a Mac
 
@@ -69,12 +70,16 @@ The ready-made update file, `LXR_V2_LICHOMAT_0.15.img`, is in the
 Back up the SD card first. Copy the file to its top folder and delete any other `LXR*.img` there. Hold
 the encoder while switching the LXR on, until "LXR Updater" appears; after "Update OK!" it starts
 LICHOMAT, and the start-up screen shows `LICHOMAT` and `v0.15 unofficial`. The official update file,
-`LXR_V2_V1.7.img`, goes back on the same way.
+[`LXR_V2_V1.8.img`](https://github.com/erica-synths/lxr-desktop-app/releases/tag/v1.8), goes back on the same way.
 
-For a first try, switch the LXR on, start a pattern, press the second mode button until the display shows
-`djf dub voi col`, and press BAR <: a ready-made background comes in, with knob 3 (`voi`, how much of it) in the middle.
-Turn that one to taste, up to the end for a break or a finale, and knob 4 (`col`, its colour) from end to end. A few bars
-later go to another pattern: SHIFT and step 16, then the pattern's step. The drums change, the background stays.
+For a first try, switch the LXR on, start a pattern, press PERF, the second mode button, until the display shows
+`DJF dub voi col`, and press BAR <: a quiet ready-made background comes in, with knob 3 (`voi`, how much of it) in the
+middle. Turn that one up to taste, to the end for a break or a finale, and knob 4 (`col`, its colour) from end to end.
+A few bars later go to another pattern: SHIFT and step 16, then the pattern's step. The drums change, the background
+stays.
+
+Before you save a project, save your kit to its own slot: saving a project also writes the sound that plays into the kit
+slot last shown under LOAD or SAVE, even if you only looked at it. 1.7 does the same, 1.8 no longer.
 
 To build the file yourself on a Mac, run `tools/setup-toolchain.sh` once, then `tools/check.sh`. Everything about
 building, installing, going back and troubleshooting: [building and installing](docs/building.md).

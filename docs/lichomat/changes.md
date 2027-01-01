@@ -352,7 +352,8 @@ has been played on one LXR-02; the full checks on the device are still open.
 - **The bed stays.** A bed that has been up for two bars stays when the pattern, the kit or the project changes while
   the sequencer runs: the same chord in the same key at about the same level, over as many changes as you make. The new
   kick ducks it, and `voi col mov gat snd` go on working on it, `snd` a little less. Nothing of the new groove goes into
-  it; only a bed that was made of an intro's hats alone is filled anew, in its old key, when the whole groove comes in.
+  it; only a bed of something more than 10 dB softer, like an intro's hats, is filled anew, in its old key, by the whole
+  groove.
   A new bed, made of what plays now, comes with BAR < twice (at once), with BAR > and, when the knobs have arrived, BAR >
   again (as a glide), or with `voi` to 0 and up again; on the page where the pattern is chosen these keys change the
   bank, so PERF first. STOP lets it ring out. A kit with a reverb of its own (`lvl` above 0) has the room to itself: of
@@ -368,9 +369,9 @@ has been played on one LXR-02; the full checks on the device are still open.
 - **`mov`** goes deeper, and its tide comes down over six bars instead of two; only when the kick is back it still takes two.
 - **`col`** reaches further at both ends: more weight and less else in the cellar, more air at the top.
 - **`dub`** is louder from a third of the knob on, and wider the further it goes.
-- **An LFO or the velocity on a knob of PLAY** goes as far as the knob has room: up to `mod` 64 it turns round at the end of
-  the knob at the latest, above that it stands there longer and longer. In 0.14 it stood there as soon as the knob was off
-  its middle.
+- **An LFO or the velocity on `voi col snd dub`** goes as far as the knob has room: up to `mod` 64 it turns round at the
+  end of the knob at the latest, above that it stands there longer and longer. In 0.14 it stood there the sooner, the
+  further the knob was from its middle, and on `djf` it still does.
 - **The sounds of `snd`** are at their level from the start. In 0.14 they took the loudness of the groove from the one block
   they began in, and after BAR <, which lies on the beat, they were up to 11 dB too loud for eight bars.
 - The bed that BAR < brings in after power-up is `voi` 64, `snd` 28, `mov` 40, `col` in the middle.
@@ -412,7 +413,23 @@ screen shows `LICHOMAT` and `v0.15 unofficial`. The main changes of 0.1 are list
 [0.8](release-notes-v0.8.md), [0.9](release-notes-v0.9.md), [0.12](release-notes-v0.12.md),
 [0.14](release-notes-v0.14.md) and [0.15](release-notes-v0.15.md).
 
+## The official firmware 1.8
+
+LICHOMAT is built on the official firmware 1.7. Erica Synths released 1.8 on 14 December 2026. Most of what it repairs
+was repaired here already, see the next section. Not in LICHOMAT 0.15:
+
+- **Saving a project can overwrite another kit.** It writes the sound that plays into the kit slot last shown under LOAD
+  or SAVE, even if that kit was only looked at, and the kit in the slot is lost. Save your kit to its own slot first.
+- **A new project** shows 120 BPM, but the tempo of the old one goes on until `bpm` is turned.
+- **After switching on,** the old pattern can come back with the kit of the new one, when a pattern was chosen less than
+  two seconds before START.
+- **The steadier knobs of 1.8:** a longer reading of each, and single wrong readings left out.
+
+1.8 changes no file format: its source loads and saves the files as 1.7 does.
+
 ## Fixed bugs of firmware 1.7
+
+In 0.15: an autosave that began just as an audio block was asked for played the block before twice.
 
 In 0.14:
 
@@ -473,8 +490,8 @@ In 0.1 and 0.2:
 
 ## Files in older firmware
 
-What older firmware does with files saved by 0.7. All of it loads them without errors. 0.8, 0.9 and 0.12 to 0.14 change no
-file format, so the table holds for them too.
+What older firmware does with files saved by 0.7. All of it loads them without errors. 0.8, 0.9 and 0.12 to 0.15 change
+no file format, so the table holds for them too.
 
 | File of 0.7 | 1.7 and 0.1 | 0.2–0.5 | 0.6 |
 |---|---|---|---|

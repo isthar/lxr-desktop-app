@@ -3,7 +3,7 @@
 LICHOMAT to nieoficjalny firmware dla Erica Synths LXR-02, zbudowany na fw 1.7. Erica Synths go nie robi, nie zatwierdza
 i nie wspiera.
 
-- Instalacja i droga z powrotem: [Instalacja i powrót do 1.7](#instalacja-i-powrót-do-17).
+- Instalacja i droga z powrotem: [Instalacja i powrót](#instalacja-i-powrót).
 - Pierwszy groove krok po kroku: [praca z LICHOMAT](praca-z-lichomat.md).
 - **Stan:** 0.15 grał na jednym LXR-02; pełna [lista sprawdzeń](hardware-checklist.md) jest jeszcze otwarta.
 
@@ -30,8 +30,8 @@ PERF przechodzi na drugą stronę i z powrotem. Na drugiej dioda PERF mruga.
 - **Nowe tło, z tego, co gra teraz:** PERF, potem BAR < dwa razy. Na stronie wyboru wzorca BAR < i BAR > zmieniają bank.
 - `djf` i `col` nic nie zmieniają na 64, reszta na 0. `col`, `mov` i `gat` działają na tło z `voi` i `snd`: bez niego ich
   nie słychać. `col` rozjaśnia też echo `dub`.
-- **Wycisz stopę** (dla tła to zawsze głos 1): tło samo się otwiera, prawie całe już w pierwszym takcie. Stopa wraca i w
-  dwa takty je chowa.
+- **Wycisz stopę** (dla tła to zawsze głos 1): tło samo się otwiera, prawie całe już w pierwszym takcie. Na kicie z
+  głośnym własnym pogłosem może przycichnąć. Stopa wraca i w dwa takty je chowa.
 
 ### Do domu i z powrotem: BAR < i BAR >
 
@@ -72,8 +72,8 @@ Głosy: 1–3 bębny (`drum`), 4 werbel, 5 clap i talerz, 6 hi-hat zamknięty, 7
 
 ### Rytm kanału w skrócie
 
-- Z PLAY wyjdź przyciskiem VOICE (pierwszy przycisk trybu). Kliknij głos, a gdy jest już wybrany, kliknij go jeszcze
-  raz. Następne kliknięcie wraca do dźwięku.
+- Z PLAY wyjdź przyciskiem VOICE (pierwszy przycisk trybu). Klikaj głos, aż LCD pokaże `clv`. Następne kliknięcie wraca
+  do dźwięku.
 - `clv` (clave): gotowy rytm, 20 sztuk. `---` przywraca Twój własny, ale **tylko dopóki nie klikniesz kroku**. Potem
   własny wraca już tylko z zapisu: SHIFT + krok 8 na PLAY.
 - `len`: długość 1–64. `dst`: ile uderzeń, rozłożonych równo. `swg`: swing 0–100.
@@ -83,7 +83,7 @@ Głosy: 1–3 bębny (`drum`), 4 werbel, 5 clap i talerz, 6 hi-hat zamknięty, 7
 
 - [Granie na żywo: ściąga](#ściąga-granie-na-żywo), [BAR < i BAR >](#do-domu-i-z-powrotem-bar--i-bar-),
   [rytm w skrócie](#rytm-kanału-w-skrócie)
-- [Instalacja i powrót do 1.7](#instalacja-i-powrót-do-17)
+- [Instalacja i powrót](#instalacja-i-powrót)
 - [Gdzie co jest](#gdzie-co-jest)
 - [Granie na żywo](#granie-na-żywo): tło, echo, brud, modulacja gałek, rolki, fill, sceny, bezpiecznik
 - [Rytm kanału](#rytm-kanału): gotowe rytmy, tempo ścieżki, szablony, [generator](#generator-wzorców)
@@ -92,7 +92,7 @@ Głosy: 1–3 bębny (`drum`), 4 werbel, 5 clap i talerz, 6 hi-hat zamknięty, 7
 - [MIDI i zegar](#midi-i-zegar): [zegar z zewnątrz](#zegar-z-zewnątrz); [ustawienia i CPU](#ustawienia-i-cpu)
 - [Pliki](#pliki): zapis kitu, co się gdzie zapisuje, [zgodność z 1.7](#zgodność-z-17); [linki](#linki)
 
-## Instalacja i powrót do 1.7
+## Instalacja i powrót
 
 **Najpierw skopiuj całą kartę SD na komputer.**
 
@@ -103,12 +103,13 @@ Głosy: 1–3 bębny (`drum`), 4 werbel, 5 clap i talerz, 6 hi-hat zamknięty, 7
 3. Wyłącz LXR i włóż kartę. Trzymaj przycisk enkodera i włącz LXR. Puść, gdy pojawi się `LXR Updater`.
 4. Poczekaj na `Update OK!`. LXR uruchomi się sam i pokaże `LICHOMAT` i `v0.15 unofficial`.
 
-**Ekran został ciemny?** Usuń z karty plik 0.15, skopiuj na nią poprzedni albo `LXR_V2_V1.7.img` i zainstaluj tak samo.
+**Ekran został ciemny?** Usuń z karty plik 0.15, skopiuj na nią poprzedni albo oficjalny i zainstaluj tak samo.
 Komunikaty błędów updatera (np. karta w exFAT) wyjaśnia po angielsku [building.md](../building.md#troubleshooting).
 
-**Powrót do 1.7:** usuń z karty `LXR_V2_LICHOMAT_0.15.img`, skopiuj na nią oficjalny `LXR_V2_V1.7.img` od Erica Synths i
-zainstaluj go tak samo. Updater się nie zmienia. Kity, wzorce, projekty i piosenki zostają na karcie, a 1.7 wczytuje je
-bez nowych ustawień: [zgodność z 1.7](#zgodność-z-17). Po angielsku:
+**Powrót do oficjalnego firmware'u:** usuń z karty `LXR_V2_LICHOMAT_0.15.img`, skopiuj na nią `LXR_V2_V1.8.img` z
+[wydań Erica Synths](https://github.com/erica-synths/lxr-desktop-app/releases) albo swój 1.7 i zainstaluj go tak samo.
+Updater się nie zmienia. Kity, wzorce, projekty i piosenki zostają na karcie, a 1.8 i 1.7 wczytują je bez nowych
+ustawień: [zgodność z 1.7 i 1.8](#zgodność-z-17). Po angielsku:
 [building.md](../building.md#going-back-to-the-official-firmware).
 
 ## Gdzie co jest
@@ -198,7 +199,7 @@ jest tylko reszta.
   stopy. Miks zostaje cały z przodu. Stopa chowa tło, a między stopami podnosi się ono z powrotem. Gałka idzie równo,
   1 dB na pięć kroków: w środku jest tyle tła, ile w 0.14 na 25, a 127 to bardzo dużo, zapas na break albo finał.
 - `col` zmienia barwę, a głośność prawie nie. W lewo zostaje piwnica z samym dołem, w środku ciemny pokój, w prawo jasne
-  powietrze, na samym końcu o 3–5 dB głośniejsze. Od barwy zależy też, jakie dźwięki siedzą w `snd`: ciemno to niski
+  powietrze, na jasnym kicie do 5 dB głośniejsze. Od barwy zależy też, jakie dźwięki siedzą w `snd`: ciemno to niski
   pomruk, jaśniej dalekie tony, na końcu stal.
 - `mov`: tło powoli jaśnieje do ostatnich taktów szesnastki i schodzi przez sześć pierwszych następnej, za każdym razem
   inaczej wysoko. Lewa i prawa strona idą osobno. Szesnastka liczy się od START, a po breaku od taktu, w którym wraca
@@ -217,14 +218,14 @@ jest tylko reszta.
 - **Zmiana wzorca, kitu albo projektu:** tło, które gra od co najmniej dwóch taktów, zostaje takie, jakie jest: ten sam
   akord, ta sama tonacja, podobna głośność, także przez wiele zmian z rzędu. Nowa stopa dalej je chowa, a wszystkie
   gałki tła działają, `snd` trochę słabiej. Nowy bit już do niego nie wchodzi, więc to, co wyciszysz, nie zostaje w nim
-  jako ogon. Wyjątek: tło z intra na samych hi-hatach jest za ciche dla całego bitu, więc gdy on wchodzi, napełnia się
-  nim od nowa, w tej samej tonacji.
+  jako ogon. Wyjątek: tło z czegoś o ponad 10 dB cichszego, na przykład z intra na samych hi-hatach, napełnia się od
+  nowa, gdy wchodzi cały bit, w tej samej tonacji.
   - **Nowe, z tego, co gra teraz:** PERF, potem BAR < dwa razy. Płynnie: BAR >, a gdy gałki dojadą, jeszcze raz BAR >.
     Ręką: `voi` do 0 i z powrotem.
   - Dźwięki `snd`, które już w nim brzmią, zostają, także po skręceniu `snd` do zera. Znikają dopiero z nowym tłem.
   - STOP pozwala mu wybrzmieć, a po START powstaje nowe.
-  - Kit z własnym pogłosem (`lvl` powyżej 0) bierze przestrzeń dla siebie: ze starego tła zostaje wtedy akord i układ
-    dźwięków `snd`.
+  - Kit z własnym pogłosem (`lvl` powyżej 0, tak ma dziewięć z dwunastu kitów LICHOMAT) bierze przestrzeń dla siebie: ze
+    starego tła zostaje wtedy tonacja akordu i układ dźwięków `snd`, a głośność może skoczyć.
 - `voi` gra pogłosem kitu, także przy `lvl` 0. `siz pre mod ton` kitu kształtują więc i to tło, a `dec` jest wtedy nie
   krótszy niż ok. 2 s przy małym `voi`, 4 s w środku i 8 s na końcu.
 
@@ -259,8 +260,8 @@ Biorą cały miks z obu wyjść stereo, więc nie potrzebują `out` `FX` ani slo
 - **Nagrywanie:** w trakcie grania włącz REC i kręć jedną z tych pięciu gałek: ruch zapisuje się w uderzeniach wybranego
   głosu. `mov gat drt` się nie nagrywają.
 - **MIDI:** [NRPN 119–122](#nrpn-i-cc).
-- LFO i velocity chodzą w obie strony od miejsca, w którym stoi gałka, tak daleko, jak jest miejsca: przy `mod` do 64
-  fala dochodzi najwyżej do końca gałki i zawraca, powyżej coraz dłużej na nim stoi. **Gałka na 0 milczy**, cokolwiek ją
+- LFO i velocity chodzą w obie strony od miejsca, w którym stoi gałka. Przy `mod` do 64 fala zawraca najdalej na końcu
+  gałki, powyżej coraz dłużej na nim stoi; `djf` poza środkiem stoi tam wcześniej. **Gałka na 0 milczy**, cokolwiek ją
   moduluje, a podniesionej modulacja nigdy nie zamknie do końca. Gdy LFO i krok mają ten sam cel, wygrywa LFO.
 - `djf` stoi w domu w środku, a nie na 0, więc jego LFO, velocity i kroki działają dalej także po BAR <.
 - **Krok gra swoje także przy gałce na 0:** tak dasz jednemu uderzeniu własne `voi`, `snd` albo `dub`. BAR < ucisza i
@@ -589,11 +590,16 @@ Z powrotem: `bpm` na 2 albo więcej. Drobiazgi:
 ### Zapis kitu i projektu
 
 1. Trzymaj SAVE, naciśnij krok 8 (kit) albo 11 (projekt), puść SAVE.
-2. Wybierz slot enkoderem. Pierwszy pokazany to zwykle ten, który gra: żeby go nie nadpisać, wybierz pusty.
+2. Wybierz slot enkoderem. Pierwszy pokazany to zwykle ten, który gra, a po oglądaniu kitów na LOAD ostatnio oglądany.
+   Żeby żadnego nie nadpisać, wybierz pusty.
 3. Naciśnij enkoder:
    - **Zajęty slot** pyta `Edit Name? [y/N]`. Naciśnij jeszcze raz: nowy zapis zastępuje stary, nazwa zostaje.
    - **Pusty slot** pokazuje nazwę. Przekręć w prawo do `>ok` i naciśnij.
 4. Po zapisie kitu LCD pokazuje `success!`.
+
+**Najpierw kit we własnym slocie, potem projekt.** Zapis projektu wkłada też dźwięk, który gra, do slotu kitu pokazanego
+ostatnio na LOAD albo SAVE. Jeśli ten kit był tylko oglądany, przepada. Tak samo robi 1.7; w 1.8 to poprawiono, tu
+jeszcze nie.
 
 ### Co się gdzie zapisuje
 
@@ -609,7 +615,9 @@ Z powrotem: `bpm` na 2 albo więcej. Drobiazgi:
 
 ### Zgodność z 1.7
 
-Pliki chodzą w obie strony bez błędów, ale zapis w 1.7 traci to, czego 1.7 nie zna.
+Pliki chodzą w obie strony bez błędów, ale zapis w 1.7 traci to, czego 1.7 nie zna. Oficjalne 1.8 z grudnia 2026 czyta
+i zapisuje pliki tak samo (porównany kod, bez próby na LXR). Czego z 1.8 tu jeszcze nie ma, po angielsku:
+[changes.md](changes.md#the-official-firmware-18).
 
 - **Pliki z 1.7 w LICHOMAT** grają jak w 1.7: humanize i `dly` 0, `mic` równe `shf`, szablony `off`, pogłos wyłączony.
 - **Pliki z LICHOMAT w 1.7:** kroki z warunkiem grają w każdej pętli, jak `prb` 100, także te z generatora. Nie ma
@@ -625,7 +633,8 @@ Pliki chodzą w obie strony bez błędów, ale zapis w 1.7 traci to, czego 1.7 n
 - Notatki do wydania: [0.1](release-notes-v0.1.md) (po angielsku), [0.2](release-notes-v0.2.md),
   [0.3](release-notes-v0.3.md), [0.4](release-notes-v0.4.md), [0.5](release-notes-v0.5.md),
   [0.6](release-notes-v0.6.md), [0.7](release-notes-v0.7.md), [0.8](release-notes-v0.8.md),
-  [0.9](release-notes-v0.9.md), [0.12](release-notes-v0.12.md), [0.14](release-notes-v0.14.md). Wersji 0.10, 0.11 i 0.13
-  nie wydano. Po angielsku, wersja po wersji: [changes.md](changes.md).
+  [0.9](release-notes-v0.9.md), [0.12](release-notes-v0.12.md), [0.14](release-notes-v0.14.md),
+  [0.15](release-notes-v0.15.md). Wersji 0.10, 0.11 i 0.13 nie wydano. Po angielsku, wersja po wersji:
+  [changes.md](changes.md).
 - Przepisy: [groove](groove-recipes-v0.6.md), [kity z pogłosem](kit-recipes-v0.4.md), [klik](kit-recipes-v0.5.md).
-- Sprawdzenia na urządzeniu: [lista](hardware-checklist.md) (0.14: U62–U67), [plan sesji](test-session-v0.6.md).
+- Sprawdzenia na urządzeniu: [lista](hardware-checklist.md) (0.15: U68–U70), [plan sesji](test-session-v0.6.md).

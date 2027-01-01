@@ -16,7 +16,7 @@ Przed instalacją skopiuj całą kartę SD na komputer.
 
 SHA-256 pliku: `b3b98c9164dd7e10b41187fae66a686ce7be4207102c6e7a364f6b26f343caa4`.
 
-Powrót: usuń `LXR_V2_LICHOMAT_0.15.img` i zainstaluj tak samo 0.14 albo oficjalny `LXR_V2_V1.7.img` od Erica Synths. Updater się nie zmienia, a kity, wzorce, projekty i piosenki zostają na karcie. Komunikaty błędów updatera wyjaśnia [building.md](../building.md#troubleshooting) (po angielsku).
+Powrót: usuń `LXR_V2_LICHOMAT_0.15.img` i zainstaluj tak samo 0.14 albo oficjalny firmware: `LXR_V2_V1.8.img` z [wydań Erica Synths](https://github.com/erica-synths/lxr-desktop-app/releases) lub swój 1.7. Updater się nie zmienia, a kity, wzorce, projekty i piosenki zostają na karcie. Komunikaty błędów updatera wyjaśnia [building.md](../building.md#troubleshooting) (po angielsku).
 
 ## Tło zostaje
 
@@ -24,12 +24,12 @@ Powrót: usuń `LXR_V2_LICHOMAT_0.15.img` i zainstaluj tak samo 0.14 albo oficja
 - Nowa stopa dalej je chowa, a `voi col mov gat snd` dalej na nie działają.
 - **Nowe tło, z tego, co gra teraz:** PERF, potem BAR < dwa razy. Płynnie: BAR >, a gdy gałki dojadą, jeszcze raz BAR >.
 - STOP pozwala mu wybrzmieć.
-- Tło z intra na samych hi-hatach napełnia się od nowa, gdy wchodzi cały bit, w tej samej tonacji.
-- Kit z własnym pogłosem (`lvl` powyżej 0) bierze przestrzeń dla siebie. Ze starego tła zostaje wtedy tonacja akordu i układ dźwięków `snd`.
+- Tło z czegoś o ponad 10 dB cichszego, na przykład z intra na samych hi-hatach, napełnia się od nowa, gdy wchodzi cały bit, w tej samej tonacji.
+- Kit z własnym pogłosem (`lvl` powyżej 0, tak ma dziewięć z dwunastu kitów LICHOMAT) bierze przestrzeń dla siebie. Ze starego tła zostaje wtedy tonacja akordu i układ dźwięków `snd`, a głośność może skoczyć.
 
 ## Gałki na PLAY
 
-- **`voi` idzie równo.** W środku jest tyle tła, ile w 0.14 na 25, a koniec jest tak głośny jak był: na finał.
+- **`voi` idzie równo.** W środku jest tyle tła, ile w 0.14 na 25, a koniec jest głośny jak dotąd: na finał.
 
   | `voi` w 0.14 | 20 | 25 | 30 | 40 | 50 | 64 | 80 | 100 | 127 |
   |---|---|---|---|---|---|---|---|---|---|
@@ -38,7 +38,7 @@ Powrót: usuń `LXR_V2_LICHOMAT_0.15.img` i zainstaluj tak samo 0.14 albo oficja
 - **`mov`** sięga głębiej i schodzi dłużej, przez sześć taktów. Gdy wraca stopa, schodzi w dwa.
 - **`col`** ma więcej na obu końcach: cięższa piwnica, jaśniejsze powietrze.
 - **`dub`** jest głośniejszy od jednej trzeciej gałki, a dalej w prawo także szerszy.
-- **LFO i velocity** na tych gałkach idą tak daleko, jak jest miejsca: przy `mod` do 64 fala dochodzi do końca gałki i zawraca.
+- **LFO i velocity** na `voi col snd dub` przy `mod` do 64 zawracają najdalej na końcu gałki, zamiast na nim stać.
 - Zaraz po włączeniu BAR < wpuszcza gotowe tło: `voi` 64, `snd` 28, `mov` 40, `col` w środku. To dobre miejsce na start.
 
 Cała ściąga: [instrukcja](instrukcja.md#ściąga-granie-na-żywo).
@@ -52,14 +52,16 @@ Cała ściąga: [instrukcja](instrukcja.md#ściąga-granie-na-żywo).
 
 ## Zgodność
 
-- Żaden format pliku się nie zmienia. Kity, wzorce, projekty i piosenki z 1.7 i z 0.12–0.14 wczytują się jak dotąd.
-- Kroki z własnym `voi` zapisane na 0.14 zagrają ciszej: dawną ilość daje wartość z tabeli wyżej.
+- Żaden format pliku się nie zmienia. Kity, wzorce, projekty i piosenki z 1.7, 1.8 i 0.12–0.14 wczytują się jak dotąd.
+- Kroki z własnym `voi` zapisane na 0.14 zagrają ciszej: dawną ilość daje wartość z tabeli wyżej. LFO na gałkach PLAY chodzi inaczej niż w 0.14.
 - Ze wszystkimi gałkami PLAY w domu 0.15 gra jak 0.14, próbka w próbkę.
 
 ## Znane ograniczenia
 
+- **Przed zapisem projektu zapisz kit we własnym slocie.** Zapis projektu wkłada też dźwięk, który gra, do slotu kitu pokazanego ostatnio na LOAD albo SAVE. Jeśli ten kit był tylko oglądany, przepada. Tak samo robi 1.7; w 1.8 to poprawiono, tu jeszcze nie.
 - Zapis projektu w trakcie grania może na końcu krótko zabrzęczeć, jak w oryginalnym firmware.
-- Pozostałe ograniczenia 0.14 zostają.
+- Z poprawek oficjalnego 1.8 brakuje jeszcze spokojniejszych potencjometrów i trzech poprawek zapisu: [lista](changes.md#the-official-firmware-18) (po angielsku).
+- Pozostałe ograniczenia 0.12 zostają.
 
 ## Licencja
 

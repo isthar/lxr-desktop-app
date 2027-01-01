@@ -30,10 +30,11 @@ card: the updater installs the first one it finds. After the update the start-up
 
 The updater itself is never changed, so you can always go back:
 
-1. Get the official update file `LXR_V2_V1.7.img`, either from Erica Synths or by building the
-   upstream source code. The upstream folder has no `tools/env.sh`: on a Mac set up with
-   `tools/setup-toolchain.sh`, first run `source tools/env.sh` in the repository's root folder, then `cd ..`, so that
-   the build tools are on `PATH` and the clone goes next to that folder, not into it:
+1. Get the official update file: `LXR_V2_V1.8.img` from the
+   [releases of Erica Synths](https://github.com/erica-synths/lxr-desktop-app/releases), or 1.7, on which LICHOMAT is
+   built, from your own copy or by building the upstream source code. The upstream folder has no `tools/env.sh`: on a
+   Mac set up with `tools/setup-toolchain.sh`, first run `source tools/env.sh` in the repository's root folder, then
+   `cd ..`, so that the build tools are on `PATH` and the clone goes next to that folder, not into it:
 
    ```sh
    source tools/env.sh                 # in the root folder, on a Mac set up with tools/setup-toolchain.sh
@@ -45,10 +46,11 @@ The updater itself is never changed, so you can always go back:
    cmake --build --preset release      # writes build/release/LXR_V2_V1.7.img
    ```
 
-2. Delete `LXR_V2_LICHOMAT_*.img` from the SD card, copy `LXR_V2_V1.7.img` to its top folder and
-   install it the same way. The start-up screen then shows `Sonic Potions` and `LXR2 Drums V 1.7`.
+2. Delete `LXR_V2_LICHOMAT_*.img` from the SD card, copy the official file to its top folder and
+   install it the same way. The start-up screen then shows `Sonic Potions` and `LXR2 Drums V` with the version.
 
-Your kits, patterns, projects and songs stay on the card, and 1.7 loads them as before. LICHOMAT adds
+Your kits, patterns, projects and songs stay on the card, and 1.7 loads them as before. So does 1.8: its source reads
+the files as 1.7 does (compared, not tried on the device), and what follows holds for both. LICHOMAT adds
 the track settings at the end of each pattern file and the mute scenes after the name in each
 project's `prj.nfo`, after the data 1.7 reads. So 1.7 plays such a pattern with every track at ×1,
 without humanize or delay, a step with a trig condition always plays, and a slide step plays without

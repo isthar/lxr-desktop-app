@@ -107,16 +107,18 @@ Na scenie: PERF otwiera PLAY, PERF jeszcze raz przechodzi na drugą stronę. Ca�
 6. **Echo.** `dub` na chwilę do 50–60 i z powrotem. Od ok. 105 trzyma się samo.
 7. **Porządek.** BAR < i jest sucho. Jeszcze raz BAR < i gałki stoją jak przedtem, z otwartym filtrem, a tło powstaje z
    tego, co gra teraz. To drop jednym palcem.
-8. **Zmiana wzorca, kitu albo projektu.** Tło zostaje, zmieniają się tylko bębny, więc całość się klei. Gdy chcesz nowe,
-   z tego, co gra teraz: PERF, potem BAR < dwa razy.
+8. **Zmiana wzorca, kitu albo projektu.** Tło zostaje, zmieniają się tylko bębny, więc całość się klei. Kit z własnym
+   pogłosem (`lvl` powyżej 0, jak ECHO) zostawia z niego tylko tonację. Nowe tło, z tego, co gra teraz: PERF, potem
+   BAR < dwa razy.
 9. **Finał.** W breaku `voi` do końca, a za nim `mov` i `col`. Skręć `voi`, zanim wróci stopa: wtedy uderzy najmocniej.
 
 - Reszta jak dotąd: rolki (trzymaj krok 1–7), fill (krok 8), sceny (krok 9–16), wyciszanie przyciskami głosów. Tempo:
   enkoder o jedno kliknięcie w lewo od `djf`.
 - **Tło, które gra samo:** daj LFO głosu cel `COL` albo `VOI` (na końcu listy `dst`), `snc` `16B` i `mod` ok. 40: przy 0
-  nic się nie dzieje. Zapisz to samo LFO w każdym kicie, między którymi przechodzisz: fala liczy się od START i idzie
+  nic się nie dzieje. Zapisz to samo LFO w każdym kicie, którego używasz: fala liczy się od START i idzie
   dalej przez zmianę. Kit bez LFO oddaje tło gałce, czasem ze skokiem o 5–7 dB.
-- **Nie zapisuj projektu w trakcie grania:** na końcu zapisu może krótko zabrzęczeć, jak w oryginalnym firmware.
+- **Nie zapisuj projektu w trakcie grania:** na końcu zapisu może krótko zabrzęczeć, jak w oryginalnym firmware. I
+  zawsze [najpierw kit, potem projekt](instrukcja.md#zapis-kitu-i-projektu).
 
 ## Generator w szczegółach
 
