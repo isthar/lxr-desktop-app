@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2027-01-01 01:46",
-    "phase": "Etap 5: 0.12 wydane; 0.14 po Twoim werdykcie z 31.12: tło na gałkach, po dwóch kontrolach, przed próbą na LXR",
-    "focus": "0.14: tło na gałkach. Poprawki po drugiej kontroli w kodzie, trwa krótka kontrola samych poprawek",
+    "updated": "2027-01-01 04:43",
+    "phase": "Etap 5: 0.12 wydane; 0.14 (tło na gałkach) gotowe do próby na Twoim LXR",
+    "focus": "0.14 czeka na Twoją próbę na LXR: plik i ściągi w build/images/0.14-proba, nagrania w build/images/odsluch-0.14",
     "branch": "main",
-    "head": "c6d4576",
-    "next": "Ty: nic na teraz. Po tej kontroli dostaniesz obraz 0.14 na próbę, krótką ściągę i nagrania starego i nowego voi",
-    "updated_at": "2027-01-01T01:46:00+01:00",
-    "now": "Krótka, niezależna kontrola samych poprawek 0.14: silnik, panel i kity, brzmienie na 28 kitach, obraz na urządzenie"
+    "head": "4d309c8",
+    "next": "Ty: wgraj 0.14 i przejdź dziesięć punktów z CO-SPRAWDZIC.txt (ok. 10 minut). Publicznie dalej jest 0.12; 0.14 wyjdzie, gdy powiesz, że jest dobre",
+    "updated_at": "2027-01-01T04:43:00+01:00",
+    "now": "Nic w tle: 0.14 czeka na Twoją próbę"
   },
   "epics": [
     {
@@ -1521,8 +1521,8 @@
       "id": "E8.27",
       "epic": "E8",
       "status": "do zrobienia",
-      "title": "Ty: 0.14 na LXR, gdy będzie gotowe: tło na gałkach, wyświetlacz, hi-haty",
-      "updated": "2026-12-31"
+      "title": "Ty: 0.14 na LXR, ok. 10 minut: plik i dziesięć punktów do sprawdzenia w build/images/0.14-proba, nagrania w build/images/odsluch-0.14",
+      "updated": "2027-01-01"
     },
     {
       "id": "E10.30",
@@ -1569,8 +1569,15 @@
     {
       "id": "E10.36",
       "epic": "E10",
-      "status": "w toku",
-      "title": "0.14: nowa strona PLAY: djf dub voi col i mov gat snd drt, BAR < i BAR > do domu i z powrotem, nic pod SHIFT poza undo; poprawki po dwóch kontrolach w kodzie, trwa krótka kontrola samych poprawek",
+      "status": "zrobione",
+      "title": "0.14: nowa strona PLAY: djf dub voi col i mov gat snd drt, BAR < i BAR > do domu i z powrotem, nic pod SHIFT poza undo; po trzech niezależnych kontrolach, gotowe do próby na LXR",
+      "updated": "2027-01-01"
+    },
+    {
+      "id": "E10.37",
+      "epic": "E10",
+      "status": "do zrobienia",
+      "title": "Następny obraz, drobiazgi znalezione przy kontroli 0.14: autozapis potrafi podwoić jeden blok dźwięku (1,5 ms, tak jak w 0.13); drive filtra stopy ustawiony ręcznie ginie przy wczytaniu kitu (tak jak na 1.7); BAR > lądujący dokładnie ze zmianą wzorca zostawia echo starego wzorca do jednego okrążenia; ze strony rytmu LFO i FILTER nie wychodzą na swoje strony, trzeba przez PERF",
       "updated": "2027-01-01"
     }
   ],
@@ -5657,6 +5664,11 @@
       "n": 722,
       "at": "2027-01-01 01:46",
       "text": "E10.36: druga kontrola 0.14 nie znalazła niczego, co blokuje granie, dała szesnaście poprawek i wszystkie są w kodzie. Akord tła trafia w tonację stopy od pierwszego taktu, także w intro bez stopy; echo schodzi z faderami od razu i nie znika pod zamkniętym djf; BAR < ma jedną zasadę: słychać coś, to do domu, nie słychać nic, to wraca całe ostatnie ustawienie; stopa kilku kitów, którą zmieniła wcześniejsza poprawka MIDI, brzmi znów jak na 1.7. Testy: 272 na komputerze i 384 w emulatorze przechodzą."
+    },
+    {
+      "n": 723,
+      "at": "2027-01-01 04:43",
+      "text": "E10.36, E8.27, E10.37: 0.14 gotowe do próby na Twoim LXR. Trzecia kontrola i krótkie spojrzenie świeżym okiem na gotowy folder dały ostatnie poprawki: mov rusza tło już od pierwszego START po włączeniu (wcześniej dopiero od 17. taktu), kit, którego drive zostawia w miksie stałe napięcie, nie dusi już echa, a echo nie opada samo w przerwie dłuższej niż półtorej minuty. Testy: 275 na komputerze, 384 w emulatorze i 156 we wtyczce przechodzą. Na LXR 0.14 jeszcze nie grało."
     }
   ]
 }
