@@ -232,4 +232,33 @@ TEST(DJ4_side_jump_stays_under_the_step_bound)
 	}
 }
 
+TEST(DJ5_an_LFO_does_not_click)
+{
+	/* LICHOMAT v0.14: the filter on its way, there and back twice a second: where a block begins the output bends no more
+	 * than anywhere else in it */
+	static const int way[2][2] = { { 8, 56 }, { 72, 120 } };
+	for(int side = 0; side < 2; side++)
+	{
+		float bend[DJ_FRAMES] = { 0 }, y1[2] = { 0 }, y2[2] = { 0 }, most = 0.f;
+		djStart(0);
+		for(int b = 0; b < 2760; b++)
+		{
+			const float at = 0.5f + 0.5f * sinf(6.2831853f * 2.f * (float)(b * DJ_FRAMES) / FS);
+			djBlock((uint8_t)lrintf((float)way[side][0] + at * (float)(way[side][1] - way[side][0])));
+			for(int i = 0; i < DJ_FRAMES; i++)
+				for(int c = 0; c < 2; c++)
+				{
+					const float y = (float)djOut1[2 * i + c], d = fabsf(y - 2.f * y1[c] + y2[c]);
+					if((b > 8) && (d > bend[i])) bend[i] = d;
+					y2[c] = y1[c];
+					y1[c] = y;
+				}
+		}
+		for(int i = 4; i < DJ_FRAMES; i++)
+			if(bend[i] > most) most = bend[i];
+		printf("side %d: where a block begins it bends by %.0f and %.0f, elsewhere by %.0f\n", side, bend[0], bend[1], most);
+		ASSERT_TRUE(bend[0] < 1.3f * most && bend[1] < 1.3f * most);
+	}
+}
+
 TEST_MAIN()

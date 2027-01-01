@@ -14,6 +14,7 @@
 #include "Soundengine/DSPAudio/FX/djfilter.h"
 #include "Soundengine/config.h"	/* REAL_FS */
 #include "stm32f7xx_hal.h"	/* __SSAT */
+#include <stddef.h>
 
 #define DJF_IN_SCALE (1.f / 32768.f)
 #define DJF_OUT_SCALE 32768.f
@@ -52,8 +53,10 @@ static inline int16_t djf_out(float y)
 }
 
 /* the filter over one block; fade 0: filtered only, 1: from dry to filtered, 2: from
- * filtered to dry, with the weight (i + 1)/frames */
-static void djf_run(int16_t *out1, int16_t *out2, uint32_t frames, const DjSvfCoef *c, uint8_t fade)
+ * filtered to dry, with the weight (i + 1)/frames; LICHOMAT v0.14: 3: from old's coefficients to
+ * c's: an LFO goes a long way in a block, and clicked. No set of them lets the state grow, so none
+ * on the straight line between two does */
+static void djf_run(int16_t *out1, int16_t *out2, uint32_t frames, const DjSvfCoef *c, uint8_t fade, const DjSvfCoef *old)
 {
 	int16_t *const ch[4] = { &out1[0], &out1[1], &out2[0], &out2[1] };
 	const float step = 1.f / (float)frames;
@@ -74,7 +77,19 @@ static void djf_run(int16_t *out1, int16_t *out2, uint32_t frames, const DjSvfCo
 				continue;
 			}
 		}
-		if(fade == 0)
+		if(fade == 3)
+		{
+			DjSvfCoef m = *old;
+			float g = (0.8f + 0.4f * m.drive) / m.drive;
+			const float d1 = (c->a1 - m.a1) * step, d2 = (c->a2 - m.a2) * step, d3 = (c->a3 - m.a3) * step;
+			const float dk = (c->k - m.k) * step, dd = (drive - m.drive) * step, dg = (back - g) * step;
+			for(uint32_t i = 0; i < frames; i++)
+			{
+				m.a1 += d1; m.a2 += d2; m.a3 += d3; m.k += dk; m.drive += dd; g += dg;
+				p[2 * i] = djf_out(djf_tick(s, &m, djf_push((float)p[2 * i] * DJF_IN_SCALE, m.drive, g)));
+			}
+		}
+		else if(fade == 0)
 		{
 			for(uint32_t i = 0; i < frames; i++)
 			{
@@ -93,6 +108,8 @@ static void djf_run(int16_t *out1, int16_t *out2, uint32_t frames, const DjSvfCo
 		}
 	}
 }
+
+uint8_t djFilter_on(void) { return djf_c.mode != DJF_FLAT; }
 
 void djFilter_process(int16_t *out1, int16_t *out2, uint32_t frames)
 {
@@ -116,12 +133,12 @@ void djFilter_process(int16_t *out1, int16_t *out2, uint32_t frames)
 		/* entering the filter: from its rest state, crossfaded in from the dry signal */
 		for(uint8_t k = 0; k < 4; k++)
 			djf_s[k].ic1 = djf_s[k].ic2 = 0.f;
-		djf_run(out1, out2, frames, &djf_c, 1);
+		djf_run(out1, out2, frames, &djf_c, 1, NULL);
 	}
 	else if(djf_c.mode == DJF_FLAT)
 	{
 		/* leaving it: the last coefficients, crossfaded out to the dry signal */
-		djf_run(out1, out2, frames, &old, 2);
+		djf_run(out1, out2, frames, &old, 2, NULL);
 	}
 	else if(djf_c.mode != old.mode)
 	{
@@ -131,12 +148,12 @@ void djFilter_process(int16_t *out1, int16_t *out2, uint32_t frames)
 		 * the next block, from its rest state. Two blocks of one filter each, as entering and
 		 * leaving cost, not two filters in one block. djf_coefPos 64 makes the next block
 		 * compute the new side again, unless the knob is flat by then. */
-		djf_run(out1, out2, frames, &old, 2);
+		djf_run(out1, out2, frames, &old, 2, NULL);
 		djf_c.mode = DJF_FLAT;
 		djf_coefPos = 64.f;
 	}
 	else
 	{
-		djf_run(out1, out2, frames, &djf_c, 0);
+		djf_run(out1, out2, frames, &djf_c, (djf_c.a1 != old.a1) ? 3 : 0, &old);
 	}
 }

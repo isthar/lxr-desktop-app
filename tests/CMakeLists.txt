@@ -391,7 +391,7 @@ if(TARGET test_verbblock)
 endif()
 # LICHOMAT v0.4 (plan A5, A6): the synced delay's arithmetic (fxsync.h) and the DJ filter's
 # math (djfilter.h), both headers
-seqc_add_test(test_fxsync    IDS DY1 DJ1 DJ2 DJ3 DJ4 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/DjFilter.c)  # v0.4 A5 synced delay, A6 DJ filter
+seqc_add_test(test_fxsync    IDS DY1 DJ1 DJ2 DJ3 DJ4 DJ5 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/DjFilter.c)  # v0.4 A5 synced delay, A6 DJ filter
 if(TARGET test_fxsync)
     # DJ3, DJ4: DjFilter.c with the stand-in HAL (__SSAT)
     target_include_directories(test_fxsync BEFORE PRIVATE stubs)

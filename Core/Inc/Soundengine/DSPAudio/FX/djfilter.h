@@ -82,5 +82,7 @@ void djFilter_set(uint8_t pos, uint8_t reso);
 /** filters output 1 and output 2, each an interleaved stereo buffer of frames frames,
  * in place (mixer_calcNextSampleBlock(), after FxBus_process()) */
 void djFilter_process(int16_t *out1, int16_t *out2, uint32_t frames);
+/** LICHOMAT v0.14: whether it takes some of the mix away */
+uint8_t djFilter_on(void);
 
 #endif /* DJFILTER_H_ */
