@@ -548,6 +548,50 @@ static void mixer_lfoOnMix(Lfo *l)
 		modNode_updateValue(&l->modTarget, l->modTarget.lastVal);
 }
 //-----------------------------------------------------------------------
+//LICHOMAT v0.14: the kick's pitch, which the bed under the groove is tuned to: what voice 1 has played since START, with
+//this kit; before that, as in an intro where it is muted, what the pattern has for it
+static float mixer_kickPitch(uint8_t struck, uint8_t running, uint8_t kit)
+{
+	static INDTCMZ uint8_t played, was;
+	played = running && (struck || (played && (kit == was)));
+	was = kit;
+	return played ? voiceArray[0].osc.freq : osc_noteFreq(&voiceArray[0].osc, seq_firstNote(0));
+}
+//-----------------------------------------------------------------------
+//LICHOMAT v0.14: the loudest fader of the voices that play, and of the kick only if it plays alone, for the echo hears next
+//to nothing of it; less than 0 if none does. A hit counts for eight seconds, four bars at 120 BPM
+static float mixer_loudestFader(uint8_t struck)
+{
+	static INDTCMZ uint16_t left[VOICES_COUNT];
+	float most = -1.f;
+	for(uint8_t v = VOICES_COUNT; v-- > 0;)
+	{
+		if(struck & (1u << v))
+			left[v] = 5500;
+		else if(left[v] > 0)
+			left[v]--;
+		if((left[v] > 0) && ((v > 0) || (most < 0.f)))
+			most = fmaxf(most, adc_getFaderVolume(v));
+	}
+	return most;
+}
+//-----------------------------------------------------------------------
+//LICHOMAT v0.4, v0.10, v0.14: the effects on the whole mix. Out of the ITCM, which has no room for them
+static void __attribute__((noinline)) mixer_effects(int16_t *output, int16_t *output2, int16_t *fxBusData)
+{
+	//LICHOMAT v0.14: what the bed under the groove is tuned to, and whether voice 1, the kick, was struck to be heard
+	const uint8_t struck = vsched_struck(), off = seq_isTrackMuted(0) || (adc_getFaderVolume(0) <= 0.01f);
+	const uint8_t running = (seqc_state() == SEQC_RUNNING) && !seqc_clockLost(), kit = menu_loadedPresetNr[CURRENT_KIT];
+	perfFx_groove(mixer_kickPitch(struck & 1u, running, kit), off ? PERFFX_KICK_OFF : (struck & 1u) ? PERFFX_STRUCK : 0,
+			running, seqc_position(), kit);
+	FxBus_process(fxBusData, &output[0], &output[1], &output2[0], &output2[1], OUTPUT_DMA_SIZE);
+	djFilter_process(output, output2, OUTPUT_DMA_SIZE);	//LICHOMAT v0.4: the DJ filter on both stereo outputs (plan D39)
+	//LICHOMAT v0.11: after the filter, so the echo and the space ring on while the mix goes under, and the
+	//filter's resonance feeds them; the last stage rounds the peaks
+	perfFx_mix(mixer_loudestFader(struck), djFilter_on());
+	perfFx_process(output, output2, OUTPUT_DMA_SIZE);	//LICHOMAT v0.10: dub, void, dirt on the whole mix
+}
+//-----------------------------------------------------------------------
 IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 {
 
@@ -607,13 +651,5 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	mixer_lfoOnMix(&cymbalVoice.lfo);
 	mixer_lfoOnMix(&hatVoice.lfo);
 
-	//LICHOMAT v0.14: what the bed under the groove is tuned to, and whether voice 1, the kick, was struck to be heard
-	const uint8_t struck = vsched_struck(), off = seq_isTrackMuted(0) || (adc_getFaderVolume(0) <= 0.01f);
-	perfFx_groove(voiceArray[0].osc.freq, off ? PERFFX_KICK_OFF : (struck & 1u) ? PERFFX_STRUCK : 0,
-			(seqc_state() == SEQC_RUNNING) && !seqc_clockLost(), seqc_position(), menu_loadedPresetNr[CURRENT_KIT]);
-	FxBus_process(fxBusData,  &output[pos],&output[pos+1],&output2[pos],&output2[pos+1], OUTPUT_DMA_SIZE);
-	djFilter_process(&output[pos], &output2[pos], OUTPUT_DMA_SIZE);	//LICHOMAT v0.4: the DJ filter on both stereo outputs (plan D39)
-	//LICHOMAT v0.11: after the filter, so the echo and the space ring on while the mix goes under, and the
-	//filter's resonance feeds them; the last stage rounds the peaks
-	perfFx_process(&output[pos], &output2[pos], OUTPUT_DMA_SIZE);	//LICHOMAT v0.10: dub, void, dirt, warp on the whole mix
+	mixer_effects(&output[pos], &output2[pos], fxBusData);
 }

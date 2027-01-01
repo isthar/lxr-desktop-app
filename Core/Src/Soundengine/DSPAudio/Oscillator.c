@@ -874,14 +874,19 @@ void osc_calcUserSampleFreq(OscInfo* osc)
  //-----------------------------------------------------------
  /*IN_ITCM_RAM*/ void osc_recalcFreq(OscInfo* osc)
  {
+	 osc->freq = osc_noteFreq(osc, osc->baseNote);
+ }
+ //-----------------------------------------------------------
+ float osc_noteFreq(const OscInfo* osc, uint8_t playedNote)
+ {
 	 //get fine tune
 	 const float cent = midiParser_calcDetune(osc->midiFreq&0xff);
 	 //calc coarse tune
-	 int16_t note =  (osc->midiFreq>>8) + (osc->baseNote-SEQ_DEFAULT_NOTE);
+	 int16_t note =  (osc->midiFreq>>8) + (playedNote-SEQ_DEFAULT_NOTE);
 
 	 if(note>127)note=127;
  	 if(note<0)note=0;
 
-	 osc->freq = MidiNoteFrequencies[note]*cent;
+	 return MidiNoteFrequencies[note]*cent;
  }
  //-----------------------------------------------------------

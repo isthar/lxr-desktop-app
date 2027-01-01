@@ -221,12 +221,15 @@ uint8_t seq_undoAll(void);
 /** LICHOMAT v0.11: seqc_nextLine() for the main loop */
 uint32_t seq_nextLine(uint8_t unit, uint8_t least);
 /** LICHOMAT v0.14: the steps' own voi, snd and dub, which are heard with the knob at 0 too: from now on those of targets
- * (PLAY_TARGET_BIT(), playTarget.h) are silent, or heard again; START lets all of them be heard. For the main loop */
+ * (PLAY_TARGET_BIT(), playTarget.h) are silent, or heard again; START and another pattern let all of them be heard. For
+ * the main loop */
 void seq_silenceMixSteps(uint8_t targets, uint8_t silent);
-/** 0: no step with one of its own played in the last turn of its track, 1: one is heard, 2: they are there, but silent */
+/** 1: one is heard: a step with one of its own played in the last turn of its track, and they are not silent */
 uint8_t seq_mixSteps(void);
 /** for how many blocks a hit of a voice counts for what its velocity does to the whole mix */
 uint32_t seq_voiceTurn(uint8_t voice);
+/** the note of the first hit that the playing pattern has for a track, or, if there is none, of its first step */
+uint8_t seq_firstNote(uint8_t track);
 //LICHOMAT v0.3: the step page's slide flag and probability, each keeping the other (plan D23, D26)
 void seq_setStepSlide(uint8_t pattern, uint8_t track, uint8_t step, uint8_t on);
 void seq_setStepProbKeepSlide(uint8_t pattern, uint8_t track, uint8_t step, uint8_t prob);

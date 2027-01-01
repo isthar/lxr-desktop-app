@@ -74,6 +74,7 @@ static float atmo_low, atmo_lp[4];
 /* LICHOMAT v0.14: the size and the tone turn what is in the room into something else at once. A hand does that step by
  * step; a new kit under a void that is up would click, so the room keeps the old one's until the void has left it */
 static volatile uint8_t atmo_sizeLater, atmo_toneLater;
+static INDTCMZ float atmo_sizeIn, atmo_toneIn;	/* what the room has now: how far a step goes counts from there */
 #define ATMO_JUMP (8.f / 127.f)
 
 /* LICHOMAT v0.14: the ring of input allpass i, and where it writes next */
@@ -131,12 +132,12 @@ static void atmo_setLater(void)
 	if(atmo_sizeLater)
 	{
 		atmo_sizeLater = 0;
-		atmo_room(Reverb_setSize, atmo_par[ATMO_BLOCK]);
+		atmo_room(Reverb_setSize, atmo_sizeIn = atmo_par[ATMO_BLOCK]);
 	}
 	if(atmo_toneLater)
 	{
 		atmo_toneLater = 0;
-		atmo_setReverb(Reverb_setTone, atmo_par[ATMO_BLOCK + (PAR_REV_TONE - PAR_REV_SIZE)]);
+		atmo_setReverb(Reverb_setTone, atmo_toneIn = atmo_par[ATMO_BLOCK + (PAR_REV_TONE - PAR_REV_SIZE)]);
 	}
 }
 
@@ -313,7 +314,8 @@ void atmo_setParam(uint16_t paramNr, float v)
 	case PAR_FX_DELAY_SYNC:
 	{
 		float *const par = &atmo_par[ATMO_BLOCK + (paramNr - PAR_REV_SIZE)];
-		const uint8_t later = (fabsf(v - *par) > ATMO_JUMP) && perfFx_voidActive();
+		const float in = (paramNr == PAR_REV_SIZE) ? atmo_sizeIn : atmo_toneIn;
+		const uint8_t later = (fabsf(v - in) > ATMO_JUMP) && perfFx_voidActive();
 		*par = v;
 		if(paramNr == PAR_REV_DUCK_SRC)
 		{	/* plan D40: off dr1 dr2 dr3 snr cym hat; off resets the follower */
@@ -329,13 +331,13 @@ void atmo_setParam(uint16_t paramNr, float v)
 		{
 			atmo_sizeLater = later;
 			if(!later)
-				atmo_room(Reverb_setSize, v);
+				atmo_room(Reverb_setSize, atmo_sizeIn = v);
 		}
 		else if(paramNr == PAR_REV_TONE)
 		{
 			atmo_toneLater = later;
 			if(!later)
-				atmo_setReverb(Reverb_setTone, v);	/* tracker Q31: 64 is fw 1.7's composition 64/127 */
+				atmo_setReverb(Reverb_setTone, atmo_toneIn = v);	/* tracker Q31: 64 is fw 1.7's composition 64/127 */
 		}
 		else if(paramNr == PAR_REV_PREDELAY)
 			atmo_setReverb(Reverb_setDelayTime, v);

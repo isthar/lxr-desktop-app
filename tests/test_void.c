@@ -21,9 +21,12 @@
  * VO24 the room of the old kit stays three bars under a new one; VO25 it is in the middle at the bottom and wide from
  * 1 kHz on, whatever its colour; VO26 the chord: it rings in the key of the kick, a kick with a tune does not move it,
  * and another kit's does; VO27 it is made of the groove alone, and bounded; VO28 a change of kit makes the room no
- * louder, and one with voi at 0 is no matter later; VO29 a kick on every second bar is no break, a hand that takes it
+ * louder, one with a reverb of its own neither, and one with voi at 0 is no matter later; VO29 a kick on every second bar is no break, a hand that takes it
  * away is one at once; VO30 an intro without a kick opens too, and a break of minutes stays open; VO31 the first step of
- * the sounds leaves the kit's own reverb as it is; VO32 another size and tone of the room do not click in it.
+ * the sounds leaves the kit's own reverb as it is; VO32 another size and tone of the room do not click in it; VO34 a clock
+ * that slows down ends no break, and what a hand has muted is no gap of the pattern's; VO35 the phrases count from the
+ * sequencer's start, also from one that the closed room has not seen; VO36 the chord comes out with the sounds' knob in
+ * its first half only.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -1092,6 +1095,8 @@ static double steady(int b) { (void)b; return 50; }
 static double other(int b) { return b < 1380 ? 50 : 56; }
 static double tune(int b) { return (b / 4760) & 1 ? 56 : 50; }
 static double newKit(int b) { return b < 3450 ? 50 : b < 4830 ? 0 : 56; }
+/* and with the sequencer stopped until 12 s: another kick at 2 s */
+static double before(int b) { return b < 1380 ? -50 : b < 8280 ? -56 : 56; }
 
 /** noise of the same level all over through the chord alone, at half the rate: the mean spectrum of a side of what comes
  * out from the block from on */
@@ -1148,6 +1153,7 @@ TEST(VO26_the_chord_is_in_the_key_of_the_kick)
 	static const struct { const char *name; double (*kick)(int); int from, to; double root; } run[] = {
 		{ "steady", steady, 1380, 11000, 800 }, { "another key", other, 16500, 27000, 896 },
 		{ "a kick with a tune", tune, 16500, 27000, 800 }, { "another kit", newKit, 4830 + 2760, 18000, 896 },
+		{ "from the start", before, 8280, 8280 + 3450, 896 },
 	};
 	static double p[NF / 2 + 1];
 	bed_set(BED_COLOUR, BED_COLOUR_HOME);
@@ -1161,6 +1167,24 @@ TEST(VO26_the_chord_is_in_the_key_of_the_kick)
 				right ? "right" : "left", root, fifth, no);
 			ASSERT_TRUE(root > 4 && fifth > 7 && no < 1.5);
 		}
+}
+
+TEST(VO36_the_sounds_knob_and_the_chord)
+{
+	/* the chord comes out with the sounds' knob in its first half; any further and one line alone would ring */
+	static double p[NF / 2 + 1];
+	double out[3];
+	bed_set(BED_COLOUR, BED_COLOUR_HOME);
+	for (int k = 0; k < 3; k++) {
+		bed_set(BED_SOUND, (uint8_t)((k * 127 + 1) / 2));
+		for (int i = 0; i < 200; i++)
+			bed_look(0.01f, 0, 0, 0, 1);
+		chorded(steady, 0, 1380, 11000, p);
+		out[k] = line(p, 1200);
+	}
+	bed_set(BED_SOUND, 0);
+	printf("the fifth stands out by %.1f dB, with the sounds in the middle by %.1f, at their end by %.1f\n", out[0], out[1], out[2]);
+	ASSERT_TRUE(out[1] > out[0] + 1.5 && fabs(out[2] - out[1]) < 0.5);
 }
 
 TEST(VO27_it_is_made_of_the_groove)
@@ -1213,6 +1237,27 @@ TEST(VO28_a_new_kit_is_no_louder)
 	}
 	printf(" dB\n");
 	ASSERT_TRUE(most < 3.2);
+	/* a stab in the reverb of the kit itself: that goes in less, too, and no less than it has to */
+	watch = MIDDLE;
+	PLAY(plain, BUS, 0, { 0, MIX, 1 });
+	for (int v = 64; v <= 127; v += 63)
+		for (int own = 40; own <= 110; own += 35) {
+			double least = 99;
+			most = -99;
+			PLAY(out, BUS, own, { 10, VOID, v });
+			swell(690, BLOCKS, 690, a);
+			PLAY(out, BUS, own, { 10, VOID, v }, { 690, KIT, 1 });
+			swell(690, BLOCKS, 690, b);
+			printf("voi %d, its own reverb at %d:", v, own);
+			for (int k = 0; k < n; k++) {
+				printf(" %+.1f", b[k] - a[k]);
+				most = fmax(most, b[k] - a[k]);
+				least = fmin(least, b[k] - a[k]);
+			}
+			printf(" dB\n");
+			ASSERT_TRUE(most < 3.2 && least > -2.0);
+		}
+	watch = LEFT;
 	/* one made with voi at 0 is over: a room that is opened later is a new one */
 	PLAY(was, BEAT, 0, { 1500, VOID, 64 });
 	PLAY(out, BEAT, 0, { 1000, KIT, 1 }, { 1500, VOID, 64 });
@@ -1241,6 +1286,59 @@ TEST(VO29_a_kick_that_comes_seldom_is_no_break)
 	}
 	printf("open: %.2f while it plays, %.2f a bar after the hand took it, %.2f 2.25 bars after its last and %.2f after 3.5\n", most, off, soon, late);
 	ASSERT_TRUE(most == 0 && off > 0.7 && soon == 0 && late > 0.7);
+}
+
+TEST(VO34_what_is_no_kick_and_no_gap)
+{
+	/* a break of six bars, in the middle of which the clock goes down by a tenth, and so do the bars that it has lasted */
+	double least = 9;
+	bed_forget();
+	for (int i = 0; i < 8 * 24; i++) {
+		const double bar = i / 8., without = (bar > 10 && bar < 16) ? (bar - 10) * (bar > 13 ? 0.9 : 1) : fmod(bar, 0.25);
+		const bed_way_t *const w = bed_look(0.125f, (float)without, 0, (float)bar, 1);
+		if (bar > 12.5 && bar < 16)
+			least = fmin(least, w->open);
+	}
+	printf("open in the break, the clock slower: %.2f at least\n", least);
+	ASSERT_TRUE(least > 0.8);
+	/* a hand mutes the kick for two bars and gives it back a little before its next hit; four bars later the pattern has a
+	 * break, and that opens as soon as ever */
+	double soon = 0;
+	bed_forget();
+	for (int i = 0; i < 8 * 40; i++) {
+		const double bar = i / 8., gone = bar - ((bar > 20 && bar < 22.25) ? 20 : 26);
+		const double without = ((bar > 20 && bar < 22.25) || (bar > 26 && bar < 30)) ? gone : fmod(bar, 0.25);
+		const bed_way_t *const w = bed_look(0.125f, (float)without, bar > 20 && bar < 22, (float)bar, 1);
+		if (bar == 27.25)
+			soon = w->open;
+	}
+	printf("1.25 bars into the next break: %.2f\n", soon);
+	ASSERT_TRUE(soon > 0.7);
+}
+
+TEST(VO35_the_phrase_begins_with_the_sequencer)
+{
+	/* a break has set the phrase to bar 13. The room is closed; STOP and START; it opens again at bar 100: the phrase is
+	 * high before bar 112, and lets go after it */
+	double before = 0, after = 0;
+	bed_set(BED_COLOUR, BED_COLOUR_HOME);
+	bed_set(BED_MOVE, 127);
+	for (int i = 0; i < 8 * 60; i++) {
+		const double bar = i / 8.;
+		bed_look(0.125f, (float)((bar > 8 && bar < 13) ? bar - 8 : fmod(bar, 0.25)), 0, (float)bar, 1);
+	}
+	bed_forget();
+	bed_started();
+	for (int i = 8 * 100; i < 8 * 118; i++) {
+		const double bar = i / 8., t = dB(bed_look(0.125f, 0, 0, (float)bar, 1)->top);
+		if (bar == 111.5)
+			before = t;
+		if (bar == 114.5)
+			after = t;
+	}
+	printf("the top at bar 111.5 %.1f dB, at 114.5 %.1f\n", before, after);
+	ASSERT_TRUE(before > after + 3);
+	bed_set(BED_MOVE, 0);
 }
 
 TEST(VO30_an_intro_opens_too)
@@ -1282,6 +1380,9 @@ TEST(VO32_another_size_and_tone)
 	static int16_t was[BLOCKS * N];
 	PLAY(was, BEAT, 0, { 10, VOID, 110 });
 	PLAY(out, BEAT, 0, { 10, VOID, 110 }, { 2000, SIZE, 20 }, { 2000, TONE, 110 });
+	ASSERT_TRUE(memcmp(was, out, sizeof was) == 0);
+	/* nor does the kit after that one, which is near it but not near what sounds */
+	PLAY(out, BEAT, 0, { 10, VOID, 110 }, { 2000, SIZE, 20 }, { 2000, TONE, 110 }, { 3000, SIZE, 24 }, { 3000, TONE, 106 });
 	ASSERT_TRUE(memcmp(was, out, sizeof was) == 0);
 	PLAY(was, BEAT, 0, { 10, VOID, 110 }, { 3000, CUT, 0 }, { 3700, VOID, 110 });
 	PLAY(out, BEAT, 0, { 10, VOID, 110 }, { 2000, SIZE, 20 }, { 2000, TONE, 110 }, { 3000, CUT, 0 }, { 3700, VOID, 110 });

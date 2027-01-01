@@ -138,7 +138,7 @@ TEST(PF3_everything_full_stays_in_bounds)
 }
 
 /** a loop of a beat at 120 BPM: a kick of 50 Hz and a click of noise off the beat, 0.5 of full scale */
-static double kick = 0.5, click = 0.15;
+static double kick = 0.5, click = 0.15, fader = 1;
 static void beat(int k)
 {
 	for(int i = 0; i < N; i++) {
@@ -147,7 +147,7 @@ static void beat(int k)
 		double x = kick * exp(-t * 9.0) * sin(2 * 3.14159265358979 * 50.0 * t);
 		if(off >= 0)
 			x += click * exp(-off * 60.0) * ((double)(rnd >> 16) / 32768.0 - 1.0);
-		a[2 * i] = a[2 * i + 1] = (int16_t)(32767.0 * x);
+		a[2 * i] = a[2 * i + 1] = (int16_t)(32767.0 * fader * x);
 		b[2 * i] = b[2 * i + 1] = 0;
 	}
 	memcpy(a0, a, sizeof a);
@@ -327,41 +327,109 @@ static double thrown(void)
 	return e;
 }
 
+/** the mix as the mixer has it: its faders, and the DJ filter, which leaves so much of what the echo hears; what the echo
+ * adds a second */
+static double level(double faders, double open, double seconds)
+{
+	const double was = click;
+	fader = faders;
+	click *= open;
+	perfFx_mix((float)faders, open < 1);
+	listen(seconds);
+	click = was;
+	return addMs / seconds;
+}
+
 TEST(PF11_the_echo_goes_down_with_the_faders)
 {
 	/* LICHOMAT v0.14: levelled at its send, it stayed as loud as it was and stood over the groove */
+	static const double hats[4] = { 0.9, 0.6, 0.12, 0.03 }, down[4] = { 0.85, 0.5, 0.2, 0.03 };
 	double e[4];
-	static const double hats[4] = { 0.9, 0.6, 0.12, 0.03 };
 	kick = 0.05;
 	for(int i = 0; i < 4; i++) {
 		perfFx_drop();
 		perfFx_set(PERFFX_DUB, 40);
 		click = hats[i];
-		listen(12.0);
-		e[i] = addMs;
+		e[i] = level(1, 1, 12);
 	}
 	printf("0.9 against 0.6: %.1f dB, 0.12 against 0.03: %.1f dB\n", dB(e[0], e[1]), dB(e[2], e[3]));
 	ASSERT_TRUE(fabs(dB(e[0], e[1])) < 1.0);		/* one kit's as loud as another's */
 	ASSERT_NEAR(dB(e[2], e[3]), 12.0, 1.5);			/* and under that it goes with what it hears */
-	/* while it plays, in some seconds */
-	perfFx_drop();
-	perfFx_set(PERFFX_DUB, 40);
-	click = 0.6;
-	listen(12.0);
-	const double up = addMs;
-	click = 0.06;
-	listen(16.0);
-	printf("20 dB down: the echo %.1f dB\n", dB(up, addMs));
-	ASSERT_TRUE(dB(up, addMs) > 13.0);
+	/* a loud kit's and a soft one's go down as their faders do, but for the last part of the way up, whether they were there
+	 * when it began or go there while it plays */
+	for(int soft = 0; soft < 2; soft++) {
+		click = soft ? 0.15 : 0.9;
+		for(int k = 0; k < 4; k++) {
+			/* a soft kit that is nearly down is less than the send's leveller lifts */
+			const double want = 20 * log10(fmin(down[k] / 0.72, 1)), under = !soft ? 1.5 : (k < 3) ? 2.0 : 9.0;
+			perfFx_drop();
+			perfFx_set(PERFFX_DUB, 40);
+			const double there = level(down[k], 1, 12);
+			perfFx_drop();
+			perfFx_set(PERFFX_DUB, 40);
+			const double full = level(1, 1, 12), soon = level(down[k], 1, 5), later = level(down[k], 1, 12);
+			printf("hats %.2f, faders at %.2f: %.1f dB, in the play %.1f after 4 s, %.1f after 12\n", click, down[k], dB(there, full),
+				dB(soon, full), dB(later, full));
+			ASSERT_TRUE(dB(there, full) < want + 1.5 && dB(there, full) > want - under);
+			ASSERT_TRUE(dB(soon, full) < want + 3.0 && dB(soon, full) > want - under);
+			ASSERT_TRUE(dB(later, full) < want + 1.5 && dB(later, full) > want - under);
+			ASSERT_NEAR(dB(level(1, 1, 5), full), 0.0, 1.0);	/* and it is back at once */
+		}
+	}
+	/* all of them down: it plays on alone, as with everything muted; and it is as loud as before when they come back */
+	click = 0.9;
+	double alone[2];
+	for(int muted = 0; muted < 2; muted++) {
+		perfFx_drop();
+		perfFx_set(PERFFX_DUB, 100);
+		const double full = level(1, 1, 12);
+		fader = 0;
+		perfFx_mix(muted ? 1.f : 0.f, 0);
+		listen(6);
+		alone[muted] = addMs;
+		ASSERT_NEAR(dB(level(1, 1, 5), full), 0.0, 2.0);
+	}
+	printf("the echo alone, the faders down against all muted: %.1f dB\n", dB(alone[0], alone[1]));
+	ASSERT_NEAR(dB(alone[0], alone[1]), 0.0, 0.5);
 	/* a knob opened for one hit finds it there: the first is as loud as one after many */
+	double first = 0, later = 0;
+	fader = 1;
+	perfFx_mix(1, 0);
 	click = 0.45;
-	perfFx_drop();
-	const double first = thrown();
-	perfFx_set(PERFFX_DUB, 1);
-	listen(12.0);
-	const double later = thrown();
+	for(int k = 0; k < 6; k++) {
+		perfFx_drop();
+		first += thrown();
+		perfFx_set(PERFFX_DUB, 1);
+		listen(6.0);
+		later += thrown();
+	}
 	printf("the first throw against a later one: %.1f dB\n", dB(first, later));
-	ASSERT_NEAR(dB(first, later), 0.0, 2.5);
+	ASSERT_NEAR(dB(first, later), 0.0, 1.5);
+	kick = 0.5;
+	click = 0.15;
+}
+
+TEST(PF12_the_echo_goes_on_under_the_filter)
+{
+	/* the filter leaves less and less of what the echo hears: it is not to go with it, as with a fader; a kit that is soft by
+	 * itself stays so; and one that begins there is as loud as most */
+	kick = 0.2;
+	for(int soft = 0; soft < 2; soft++) {
+		click = soft ? 0.1 : 0.6;
+		perfFx_drop();
+		perfFx_set(PERFFX_DUB, 64);
+		const double open = level(1, 1, 12), shut = level(1, 0.15, 20), again = level(1, 1, 12);
+		printf("hats %.1f: with 0.15 of them left %+.1f dB, all of them again %+.1f\n", click, dB(shut, open), dB(again, open));
+		ASSERT_TRUE(dB(shut, open) > (soft ? -6.0 : -4.0) && dB(shut, open) < 1.5);	/* 0.13 had as much of it */
+		ASSERT_NEAR(dB(again, open), 0.0, 1.0);
+	}
+	click = 0.6;
+	perfFx_drop();
+	perfFx_set(PERFFX_DUB, 64);
+	const double begun = level(1, 0.15, 12), open = level(1, 1, 12);
+	printf("begun under the filter %+.1f dB\n", dB(begun, open));
+	ASSERT_TRUE(dB(begun, open) > -4.0 && dB(begun, open) < 1.5);
+	perfFx_mix(1, 0);
 	kick = 0.5;
 	click = 0.15;
 }

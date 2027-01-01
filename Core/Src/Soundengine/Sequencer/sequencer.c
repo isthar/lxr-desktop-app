@@ -603,6 +603,21 @@ uint32_t seq_voiceTurn(uint8_t voice)
 	return steps * 10346u / seq_tempo;	//a 16th is 15 / tempo seconds, a block 64 / 44140
 }
 //------------------------------------------------------------------------------
+uint8_t seq_firstNote(uint8_t track)
+{
+	uint8_t step = 0;
+	for(uint8_t bar=0;bar<NUM_BARS;bar++)
+	{
+		const uint16_t hits = seq_patternSet.seq_mainSteps[bar][seq_activePattern][track];
+		if(hits)
+		{
+			step = (uint8_t)(16u*bar + (uint8_t)__builtin_ctz(hits));
+			break;
+		}
+	}
+	return seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].note;
+}
+//------------------------------------------------------------------------------
 /** LICHOMAT v0.5: a record's own p-locks, applied by vsched.c at the record's sample (S8) */
 void seq_applyPlocks(uint8_t track, uint8_t p1Nr, uint8_t p1Val, uint8_t p2Nr, uint8_t p2Val)
 {

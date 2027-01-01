@@ -120,5 +120,7 @@ void osc_setBaseNote(OscInfo* osc, uint8_t baseNote);
 //-----------------------------------------------------------
 /** recalculate the frequency if either the base note or the offset note value changed*/
 void osc_recalcFreq(OscInfo* osc);
+/** LICHOMAT v0.14: the frequency that a midi note would have */
+float osc_noteFreq(const OscInfo* osc, uint8_t note);
 
 #endif /* OSCILLATOR_H_ */

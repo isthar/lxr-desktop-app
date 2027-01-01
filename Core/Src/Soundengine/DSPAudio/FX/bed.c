@@ -92,12 +92,16 @@ static struct
 	float at, in;			/* the bar the sequencer is in, and which of the phrase's that is */
 	int16_t n;			/* the phrases since the line */
 	uint16_t count;			/* and since the start: no line sets that back */
+	uint8_t anew;			/* the sequencer has started since the last look */
 } phrase;
+
+void bed_started(void) { phrase.anew = 1; }
 
 /* returns 1 when a new one begins */
 static uint8_t bed_phrase(float at, uint8_t back)
 {
-	const uint8_t again = at < phrase.at;
+	const uint8_t again = phrase.anew || (at < phrase.at);
+	phrase.anew = 0;
 	if(again)
 	{
 		phrase.line = 0.f;
@@ -675,13 +679,14 @@ const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, floa
 
 	/* A kick that a hand has taken away, or that is away for longer than its pattern has it, and the bed comes up: most
 	 * of the way in the first bar, the rest by the fourth. The kick is back and takes half of that at once, and the rest
-	 * over two. One on every second bar is a pattern too: that is no break. After four bars a phrase begins with it; after
-	 * a fill the one goes on that plays */
-	const uint8_t came = without < look.last, bars4 = look.last > 3.5f;
+	 * over two. One on every second bar is a pattern too: that is no break; but a gap that a hand has made is not the
+	 * pattern's. After four bars a phrase begins with it; after a fill the one goes on that plays. A clock that slows down
+	 * makes the bars without it a little fewer, a kick hardly any */
+	const uint8_t came = without < 0.5f * look.last, bars4 = look.last > 3.5f;
 	if(came && !look.off && (look.last < GAP_MOST))
 		look.gap = fmaxf(look.last, 0.96f * look.gap);
 	look.last = without;
-	look.off = off;
+	look.off = off || (look.off && !came);
 	const uint8_t away = without > (off ? 0.3f : fmaxf(1.2f * look.gap, 0.3f)), back = came && (look.open > 0.5f);
 	look.open = clamp01(fminf(look.open, back ? 0.5f : 1.f) + (away ? ((look.open < 0.75f) ? 1.3f : 0.08f) : -0.25f) * bars);
 	const float open = look.open;
@@ -691,11 +696,12 @@ const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, floa
 	const float hz = logf(shade[i].hz) + u * logf(shade[i + 1].hz / shade[i].hz);
 	const float t = tide(at, back && bars4), l = walk(&look.left, 0.1f * bars), r = walk(&look.right, 0.146f * bars);
 	/* the chord stands out more when the kick is gone, in the bright, and with the sounds, whose knob it answers at once;
-	 * but it is made of the groove: a sound of the bed's own that meets one of its lines is not to howl. The bed is not
-	 * to be louder for it by more than an ear takes for the chord */
+	 * but it is made of the groove: a sound of the bed's own that meets one of its lines is not to howl. By that knob it
+	 * comes up in the first half of its way: any further and one line alone rings. The bed is not to be louder for it by
+	 * more than an ear takes for the chord */
 	look.sound += 0.2f * (bed_knob[BED_SOUND] * (1.f / 127.f) - look.sound);
 	look.groove += 0.1f * (groove - look.groove);
-	const float lift = look.lift = 2.5f * open + 2.f * fmaxf(c - 1.f, 0.f) + look.groove * (CHORD_LIFT + 6.f * look.sound);
+	const float lift = look.lift = 2.5f * open + 2.f * fmaxf(c - 1.f, 0.f) + look.groove * (CHORD_LIFT + 6.f * fminf(look.sound, 0.5f));
 	const float up = 3.f * open + 14.f * m * (t - 0.3f) * (1.f - 0.35f * open) - 0.25f * lift;
 	look.way.open = open;
 	look.way.floor = decibels(shade[i].floor + u * (shade[i + 1].floor - shade[i].floor));
@@ -873,11 +879,21 @@ static void chord_ring2(Reso *q, const float *in, float *x, uint32_t n)
 void bed_chord(float *l, float *r, float note, float part, uint32_t n)
 {
 	if(!chord.on)
-		chord_start(note);
+		chord_start(fabsf(note));
 	/* Another kick, another key, and one line after the other goes there; one that has a tune of its own leaves the chord
 	 * where it is */
 	if(!(note > 1.f))
+	{
 		chord.age = 0;
+		if(note < 0.f)
+			chord.root = chord_root(-note);	/* so the lines are there when the sequencer starts */
+	}
+	else if(chord.age == 0)
+	{
+		chord.heard = note;
+		chord.root = chord_root(note);
+		chord.stood = 0;
+	}
 	else if(fabsf(note - chord.heard) > 0.01f * chord.heard)
 	{
 		chord.heard = note;

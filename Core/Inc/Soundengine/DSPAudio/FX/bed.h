@@ -54,6 +54,8 @@ float bed_soundKnob(void);
 
 /** the room is closed: when it opens again, the kick was never away */
 void bed_forget(void);
+/** the sequencer begins anew, and the phrases count from there, though the room may be closed */
+void bed_started(void);
 
 /** a block of the strings, n samples at half the rate, into out at the level they are to have in the mix.
  * send: the groove above the bass, which strikes them and sets how loud they are; note: the kick's pitch in Hz;
@@ -76,8 +78,9 @@ typedef struct
 const bed_way_t *bed_look(float bars, float without, uint8_t off, float at, float groove);
 
 /** the chord: n samples of the room at half the rate, every other one of l and of r, and in them, in place, what rings in
- * the key of the kick, whose pitch is note in Hz (0: the key stays); the level of each of its lines and of each part of
- * the room goes its own way. part: how much of the room is the bed's, 0..1: the kit's own reverb has no chord */
+ * the key of the kick, whose pitch is note in Hz; the level of each of its lines and of each part of the room goes its own
+ * way. While the note is 0 the key stays, and the first one after that is the key at once; under 0 it is the pitch that
+ * is to come, and the chord goes there. part: how much of the room is the bed's, 0..1: the kit's own reverb has no chord */
 void bed_chord(float *l, float *r, float note, float part, uint32_t n);
 /** and it begins anew */
 void bed_chordClear(void);

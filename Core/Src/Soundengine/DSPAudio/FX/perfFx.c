@@ -53,7 +53,9 @@ static struct
 	/* what the echo hears */
 	uint8_t hearOn;
 	float hp1, hp2, hp3, hp4;
-	float env, sendEnv, sendRef, sendGain;	/* the mix's peak; the echo's send, now and over seconds, and its leveller */
+	float env, sendEnv, sendGain;		/* the mix's peak; the echo's send, and its leveller */
+	float fade, kit, loud, level;		/* the faders, as slow as the send; how loud the kit is without them, the kick
+						 * aside; what they make of the echo, and all that together */
 	float kick, kickMax, ref;		/* the bottom's peak, its loudest of the last seconds; the mix's mean square */
 
 	uint8_t echoOn, clear;			/* the parts of a cut line that still hold it */
@@ -356,6 +358,8 @@ void perfFx_groove(float kick, uint8_t struck, uint8_t running, double at, uint8
 	if(kit != pfx_kit)
 		pfx_late = (running && v.on) ? VOID_LATE : 0.f;	/* only a room that is there stays */
 	pfx_kit = kit;
+	if(at < pfx_at)
+		bed_started();
 	pfx_at = at;
 	pfx_note = kick;
 	pfx_running = running;
@@ -393,12 +397,12 @@ static void pfx_voidOff(void)
 }
 
 /* the old room that stays over a change of kit gathers more of the new groove than one that rings out: so it gets less
- * of it until the old one has gone, or both together would be louder than either */
+ * of it until the old one has gone, or both together would be louder than either. It is held as far as it is the void's */
 static float pfx_stay(void)
 {
 	if(pfx_late <= 0.f)
 		return 1.f;
-	const float loop = v.fb + VOID_KEEP * clamp01(pfx_late) * (1.f - v.fb);
+	const float loop = v.fb + VOID_KEEP * clamp01(pfx_late) * v.part * (1.f - v.fb);
 	const float a2 = v.fb * v.fb, a4 = a2 * a2, b2 = loop * loop, b4 = b2 * b2;
 	return sqrtf((1.f - b4 * b4) / fmaxf(1.f - a4 * a4, 0.01f));
 }
@@ -445,8 +449,8 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 	v.groove = knob * in01 / fmaxf(v.room, 1e-6f);
 	const float part = fmaxf(v.groove, VOID_THIN / VOID_ROOM * bed_soundKnob() * v.sounds);
 	const uint8_t own = kit > 0.f;
-	const float toRoom = own ? mine / fmaxf(mine, kit) : 1.f, toMix = toRoom * part * pfx_stay();
-	const int32_t toKit = own ? 65536 : 0, share = (own && (mine > kit)) ? (int32_t)(65536.f * kit / mine) : 65536;
+	const float toRoom = own ? mine / fmaxf(mine, kit) : 1.f, stay = pfx_stay(), toMix = toRoom * part * stay;
+	const int32_t toKit = own ? (int32_t)(65536.f * stay) : 0, share = (own && (mine > kit)) ? (int32_t)(65536.f * kit / mine) : 65536;
 	if(!v.on)
 	{	/* its first block: the reverb had the kit's bus, or nothing */
 		v.on = 1;
@@ -624,8 +628,8 @@ float perfFx_voidReturn(float *wetL, float *wetR, uint32_t frames, float kit)
 	float h0 = v.hp[0], h1 = v.hp[1], h2 = v.hp[2], h3 = v.hp[3], h4 = v.hp[4], h5 = v.hp[5];
 	float deep[N_MAX], rest[N_MAX], y[N_MAX];
 	/* the reverb runs at half the rate: its odd samples are the real ones. Over a change of kit the chord stays with the
-	 * room of the old one */
-	bed_chord(wetL + 1, wetR + 1, (pfx_late > 2.f) ? 0.f : pfx_note, v.part, frames / 2);
+	 * room of the old one, and while the sequencer stands it waits for what will play */
+	bed_chord(wetL + 1, wetR + 1, (pfx_late > 2.f) ? 0.f : pfx_running ? pfx_note : -pfx_note, v.part, frames / 2);
 	/* in three runs over the block, left and right side by side: in one the processor would wait for each filter in turn.
 	 * The middle, and the sides wider and without a bottom; from there on each ear by itself, its floor first */
 	for(uint32_t i = 0; i + 1 < frames; i += 2)
@@ -769,6 +773,15 @@ static void pfx_dirt(Chan *c, const int16_t *o, float *x, uint32_t n, float k0, 
 
 /* ---- the echo ------------------------------------------------------------------------------------- */
 
+static float pfx_fader = 1.f;			/* the loudest of what plays, the kick aside */
+static uint8_t pfx_filtered;			/* the DJ filter has some of the mix */
+
+void perfFx_mix(float fader, uint8_t filtered)
+{
+	pfx_fader = fader;
+	pfx_filtered = filtered;
+}
+
 /* what it hears: the mix in the middle, already in mid, without the kick's body, so a kick does not fill the
  * tape. Returns the kick's hit, 0..1 */
 static float pfx_hear(const float *mid, float *src, uint32_t n)
@@ -792,8 +805,23 @@ static float pfx_hear(const float *mid, float *src, uint32_t n)
 	/* levelled: a quiet hat reaches the echo as loud as a stab, whatever the kit; silence is not raised */
 	s.sendEnv = fmaxf(srcPeak, s.sendEnv * 0.994f);
 	s.env = fmaxf(peak, s.env * 0.985f);
-	/* how loud what it hears is, the kick aside. As s.ref below, it holds when all of it is taken away */
-	s.sendRef += ((s.sendEnv > s.sendRef) ? 0.05f : (s.sendEnv > 0.1f * s.sendRef) ? 0.0006f : 0.00003f) * (s.sendEnv - s.sendRef);
+	/* v0.14: and how loud the echo is to be: as the kit, and down with the faders, or it stands over the groove. The mix does
+	 * not tell that: under the DJ filter there is less and less of it, and then above all the echo is to go on. So the kit's
+	 * loudness counts without the faders, and only while the filter is open; and what those do is their own way, from
+	 * 85 % of it up all there. With every one of them down both hold, and the echo plays on alone */
+	if(pfx_fader > 0.01f)
+	{
+		const float loud = fminf(pfx_fader * (1.f / 0.72f), 1.f);
+		s.fade = fmaxf(pfx_fader, s.fade * 0.994f);
+		s.loud += ((loud > s.loud) ? 0.05f : 0.002f) * (loud - s.loud);
+		const float kit = fminf(s.sendEnv / s.fade, 1.f);
+		if(!pfx_filtered)
+			s.kit += ((kit > s.kit) ? 0.05f : (kit > 0.1f * s.kit) ? 0.0006f : 0.00003f) * (kit - s.kit);
+		else if(s.kit <= 0.f)
+			s.kit = 0.4f;		/* it begins under the filter: a kit like most */
+	}
+	/* the same number as in the send's leveller, so that it follows a soft kit, and the faders, one to one */
+	s.level = (fminf(s.kit, 0.4f) * s.loud + 0.03f) * (1.f / 0.43f);
 	/* the kick, from the bottom alone and against its own loudest: hats do not hold the loop down */
 	s.kick = fmaxf(low, s.kick * 0.96f);
 	s.kickMax = fmaxf(fmaxf(low, s.kickMax * 0.9998f), 0.02f);
@@ -825,7 +853,7 @@ static void pfx_echoOff(void)
 
 /* the echo: n / 2 steps of the half-rate loop, two at a time. in is the send's source; its return goes to
  * wet, L and R in turn */
-static void pfx_echo(const float *in, float *wet, uint32_t n, float hit)
+static void __attribute__((noinline)) IN_ITCM_RAM pfx_echo(const float *in, float *wet, uint32_t n, float hit)
 {
 	const float k = s.dub;
 	const float bpm = seqc_currentBpm();
@@ -915,10 +943,7 @@ static void pfx_echo(const float *in, float *wet, uint32_t n, float hit)
 
 	/* the repeats step back while the mix hits and swell up between the hits; the loop may grow by itself, but
 	 * it stays under the mix's loud moments (s.ref) */
-	/* v0.14: and it goes down with the faders. Levelled as its send is, it stayed where it was and brought the hats up
-	 * between the hits; the same number as in the send's leveller, so that a soft kit's echo follows it one to one */
-	const float level = fminf(1.f, (s.sendRef + 0.03f) * (1.f / 0.43f));
-	const float step1 = 1.5f * level * (1.f - 0.5f * clamp01(1.2f * s.env / level));
+	const float step1 = 1.5f * s.level * (1.f - 0.5f * clamp01(1.2f * s.env / s.level));
 	e2 *= 0.5f * n1 * step1 * step1;
 	s.echoMs += ((e2 > s.echoMs) ? 0.02f : 0.004f) * (e2 - s.echoMs);
 	const float most = 0.4f * s.ref + 1e-6f;
@@ -1138,7 +1163,8 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 			if(!s.hearOn)
 			{
 				s.hearOn = 1;
-				s.hp1 = s.hp2 = s.hp3 = s.hp4 = s.env = s.sendEnv = s.sendRef = s.kick = s.kickMax = s.ref = 0.f;
+				s.hp1 = s.hp2 = s.hp3 = s.hp4 = s.env = s.sendEnv = s.kick = s.kickMax = s.ref = 0.f;
+				s.fade = s.kit = s.loud = 0.f;
 				s.sendGain = 1.f;
 			}
 			const float hit = pfx_hear(mid, src, frames);
