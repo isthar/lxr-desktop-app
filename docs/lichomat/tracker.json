@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2027-01-01 22:21",
+    "updated": "2027-01-01 23:25",
     "phase": "Etap 5: 0.15 wydane",
-    "focus": "Nagrania na trzech nowych kitach do Twojego odsłuchu; poprawki z oficjalnego 1.8 do następnej wersji",
-    "branch": "main",
-    "head": "d5d6000",
-    "next": "Ty: przed zapisem projektu zapisz kit w jego slocie. Ja: nagrania do odsłuchu, potem poprawki z 1.8",
-    "updated_at": "2027-01-01T22:21:00+01:00",
-    "now": "W tle: trzech agentów naprawia braki względem 1.8, jeden poprawia trzy nowe kity do nagrań"
+    "focus": "Nagrania z 0.15 czekają na Twój odsłuch; następna wersja złożona i w przeglądzie",
+    "branch": "v0.16-repairs",
+    "head": "02abc14",
+    "next": "Ty: posłuchać nagrań i powiedzieć, czy idą na stronę 0.15. Ja: poprawki po przeglądzie, dokumenty, obraz próbny następnej wersji",
+    "updated_at": "2027-01-01T23:25:00+01:00",
+    "now": "W tle: czterech agentów próbuje zepsuć następną wersję, piąty naprawi to, co się potwierdzi, szósty sprawdzi naprawy"
   },
   "epics": [
     {
@@ -1619,14 +1619,14 @@
       "id": "E10.39",
       "epic": "E10",
       "status": "w toku",
-      "title": "Nagrania na właściwym składzie: kick, sub kick, sub bass, soczysty clap, perkusjonalia zamiast crasha, przygaszone CHH i OHH; bez cowbelli i kong. Trzy nowe kity, na nich odsłuch 0.15",
+      "title": "Nagrania na właściwym składzie: kick, sub kick, sub bass, soczysty clap, perkusjonalia zamiast crasha, przygaszone CHH i OHH; bez cowbelli i kong. Trzy nowe kity i dziesięć nagrań z 0.15 gotowe, czekają na Twój odsłuch; potem siedem z nich na stronę wydania",
       "updated": "2027-01-01"
     },
     {
       "id": "E10.40",
       "epic": "E10",
       "status": "w toku",
-      "title": "Poprawki z oficjalnego 1.8 (14.12.2026), których jeszcze nie mamy: zapis projektu nie nadpisuje oglądanego kitu; kit wczytany z wzorcem gra z własnym drv stopy; nowy projekt ma własne tempo i MIDI; po włączeniu wzorzec wraca ze swoim kitem; spokojniejsze potencjometry",
+      "title": "Poprawki z oficjalnego 1.8 (14.12.2026), których jeszcze nie mamy: zapis projektu nie nadpisuje oglądanego kitu; kit wczytany z wzorcem gra z własnym drv stopy; nowy projekt ma własne tempo i MIDI; po włączeniu wzorzec wraca ze swoim kitem; spokojniejsze potencjometry. Do tego własna: tło nie robi się głośniejsze po zmianie kitu w przerwie. Złożone w jednej gałęzi, trwa przegląd",
       "updated": "2027-01-01"
     }
   ],
@@ -5760,6 +5760,11 @@
       "n": 729,
       "at": "2027-01-01 22:21",
       "text": "E8.31: nowy opis LICHOMAT-a wysłany do Modwerka jako PR #3323, po Twoim „tak”. Mówi o 0.15 zamiast o 0.12 ze scatterem, którego już nie ma. Ich kontrola opisu przeszła, pozostałe testy u nich jeszcze trwają. E10.40: trzech agentów naprawia to, czego w porównaniu z oficjalnym 1.8 jeszcze brakuje, każdy błąd najpierw z testem, który go pokazuje. Zapis projektu do właściwego kitu, drv stopy i długość ścieżki zapisana jako 0 są już w gałęziach; trwa autozapis i potencjometry."
+    },
+    {
+      "n": 730,
+      "at": "2027-01-01 23:25",
+      "text": "E10.39: dziesięć nagrań z 0.15 na trzech nowych kitach czeka na Twój odsłuch w build/images/odsluch-0.15 razem z listą, czego słuchać. To render emulatora, nie nagranie z LXR. Tekst na stronę wydania z siedmioma z nich jest gotowy, wejdzie po Twoim „tak”. E10.40: poprawki trzech agentów złożone w jednej gałęzi, cała bramka testów przeszła. Przy nagraniach wyszło, że w 0.15 tło robi się o 3-5 dB głośniejsze, gdy kit zmienia się w przerwie bez kicku: naprawione, z testem. Czterech agentów próbuje teraz tę wersję zepsuć."
     }
   ]
 }
