@@ -54,6 +54,7 @@ static struct
 	uint8_t hearOn;
 	float hp1, hp2, hp3, hp4;
 	float env, sendEnv, sendTo, sendGain;	/* the mix's peak; the echo's send, and its leveller, where it goes and is */
+	float dc;				/* what a kit's drive leaves standing in the mix: nobody hears it, it is no hit and no kick */
 	float fade, kit, level;			/* the faders; how loud the kit is without them, 0 not known yet, and what
 						 * that makes of the echo */
 	float kick, kickMax, ref;		/* the bottom's peak, its loudest of the last seconds; the mix's mean square */
@@ -792,14 +793,15 @@ static float pfx_hear(const float *mid, float *src, uint32_t n)
 {
 	const float bM = 1.f - onePole(150.f, REAL_FS), bS = 1.f - onePole(240.f, REAL_FS);
 	float hp1 = s.hp1, hp2 = s.hp2;
-	float hp3 = s.hp3, hp4 = s.hp4, peak = 0.f, srcPeak = 0.f, ms = 0.f, low = 0.f;
+	float hp3 = s.hp3, hp4 = s.hp4, peak = 0.f, srcPeak = 0.f, ms = 0.f, low = 0.f, sum = 0.f;
 	for(uint32_t i = 0; i < n; i++)
 	{
-		const float m = mid[i];
-		peak = fmaxf(peak, fabsf(m));
-		ms += m * m;
+		const float m = mid[i], heard = m - s.dc;
+		sum += m;
+		peak = fmaxf(peak, fabsf(heard));
+		ms += heard * heard;
 		const float h = lowCut(&hp1, bM, m);
-		low = fmaxf(low, fabsf(hp1));
+		low = fmaxf(low, fabsf(hp1 - s.dc));
 		const float c = lowCut(&hp2, bM, h);
 		const float u = lowCut(&hp4, bS, lowCut(&hp3, bS, c));
 		srcPeak = fmaxf(srcPeak, fabsf(u));
@@ -808,6 +810,7 @@ static float pfx_hear(const float *mid, float *src, uint32_t n)
 	s.hp1 = hp1; s.hp2 = hp2; s.hp3 = hp3; s.hp4 = hp4;
 	s.sendEnv = fmaxf(srcPeak, s.sendEnv * 0.994f);
 	s.env = fmaxf(peak, s.env * 0.985f);
+	s.dc += 0.01f * (sum / (float)n - s.dc);
 	/* v0.14: the faders are before the echo, as with a send of the desk's: what goes in goes down with them, or it would stand
 	 * over the groove, and what rings in it stays. They count a second late on the way down: a hand that takes the groove away
 	 * leaves the echo at its loudest */
@@ -1163,7 +1166,7 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 			if(!s.hearOn)
 			{
 				s.hearOn = 1;
-				s.hp1 = s.hp2 = s.hp3 = s.hp4 = s.env = s.sendEnv = s.kick = s.kickMax = s.ref = 0.f;
+				s.hp1 = s.hp2 = s.hp3 = s.hp4 = s.env = s.sendEnv = s.kick = s.kickMax = s.ref = s.dc = 0.f;
 				s.kit = 0.f;
 				s.fade = 0.01f;
 				s.sendGain = s.level = 1.f;

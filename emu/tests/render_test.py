@@ -2361,7 +2361,9 @@ def V14_echo(t):
     cases = {
         'open': '', 'faders': faders(5000, 0.3), 'filter': '5000ms param dj_filter=14\n', 'down': faders(5000, 0, others),
         'muted': ''.join('5000ms press voice%d\n' % n for n in others), 'kick out': faders(1200, 0.4, others) + '4000ms press voice1\n',
-        'again': '4000ms press start\n5300ms param dj_filter=14\n5600ms press start\n'}
+        'again': '4000ms press start\n5300ms param dj_filter=14\n5600ms press start\n',
+        'started': faders(1200, 0.4, others) + '4000ms press start\n4200ms press voice1\n4500ms press start\n',
+        'without': '1050ms press voice1\n' + faders(1200, 0.4, others) + '4000ms press start\n4500ms press start\n'}
     def one(case):
         name, more = case
         up = 5000 if name == 'again' else 1100
@@ -2389,6 +2391,7 @@ def V14_echo(t):
         check(echo['open'][k] - 3 < echo['filter'][k] < echo['open'][k] + 9, 'under the filter the echo goes: %r' % echo['filter'])
     check(max(echo['kick out'][4:]) < echo['kick out'][3] + 2, 'the echo swells by itself after a mute: %r' % echo['kick out'])
     check(abs(echo['again'][2] - echo['filter'][2]) < 3, 'begun under the filter after STOP: %r' % echo['again'])
+    check(abs(echo['started'][2] - echo['without'][2]) < 2.5, 'a voice that played before START still counts: %r, %r' % (echo['started'], echo['without']))
 
 @case
 def V13_first(t):

@@ -139,19 +139,20 @@ TEST(PF3_everything_full_stays_in_bounds)
 }
 
 /** a loop of a beat at 120 BPM: a kick of 50 Hz with a tick of noise on it, and a click of noise off the beat, 0.5 of full
- * scale; their faders; and the DJ filter, which leaves so much of what the echo hears. What the mixer tells of them goes with
- * it: the loudest fader of what plays, and whether something was struck; at 0 a voice is muted */
-static double kick = 0.5, tick = 0, click = 0.15, fader = 1, kickFader = 1, open = 1;
+ * scale; their faders; the DJ filter, which leaves so much of what the echo hears; and what stands still in the mix. What the
+ * mixer tells of them goes with it: the loudest fader of what has played since the first beat, and whether something was
+ * struck; at 0 a voice is muted */
+static double kick = 0.5, tick = 0, click = 0.15, fader = 1, kickFader = 1, open = 1, still = 0;
 static void beat(int k)
 {
-	static int left[2];
+	static int played[2];
 	int struck[2] = { 0, 0 };
 	double most = -1;
 	for(int i = 0; i < N; i++) {
 		const double t = fmod((double)k * N + i, 22070.0) / FS, off = t - 0.25;
 		rnd = rnd * 1664525u + 1013904223u;
 		const double hiss = (double)(rnd >> 16) / 32768.0 - 1.0;
-		double x = kickFader * (kick * exp(-t * 9.0) * sin(2 * 3.14159265358979 * 50.0 * t) + open * tick * exp(-t * 60.0) * hiss);
+		double x = still + kickFader * (kick * exp(-t * 9.0) * sin(2 * 3.14159265358979 * 50.0 * t) + open * tick * exp(-t * 60.0) * hiss);
 		if(off >= 0)
 			x += fader * open * click * exp(-off * 60.0) * hiss;
 		struck[0] |= (kick > 0) && (t < 0.5 / FS);
@@ -160,8 +161,8 @@ static void beat(int k)
 		b[2 * i] = b[2 * i + 1] = 0;
 	}
 	for(int v = 0; v < 2; v++) {
-		left[v] = struck[v] ? UINT16_MAX : left[v] - (left[v] > 0);
-		if(left[v] > 0)
+		played[v] = struck[v] || (k && played[v]);
+		if(played[v])
 			most = fmax(most, v ? fader : kickFader);
 	}
 	perfFx_mix((float)most, struck[0] || struck[1], open < 1);
@@ -521,6 +522,29 @@ TEST(PF13_what_rings_in_it_stays_when_the_faders_go_down)
 	printf("the kick alone, the rest down against muted: %.1f dB, against the mix %.1f\n", dB(down, addMs), dB(addMs, dryMs));
 	ASSERT_NEAR(dB(down, addMs), 0.0, 1.0);
 	ASSERT_TRUE(dB(addMs, dryMs) > -25.0);
+}
+
+TEST(PF14_what_stands_still_in_the_mix_is_no_hit)
+{
+	/* LICHOMAT v0.14: the drive of some kits leaves a constant in it, up to a third of full scale, also with the faders down.
+	 * Nobody hears it, but the echo stepped back for it as for a mix, and a kick, that never stop */
+	double plays[2], rings[2];
+	kick = 0.5;
+	click = 0.4;
+	for(int k = 0; k < 2; k++) {
+		still = k ? 0.3 : 0;
+		perfFx_drop();
+		perfFx_set(PERFFX_DUB, 110);
+		plays[k] = level(1, 1, 12);
+		fader = kickFader = 0;
+		listen(4.0);
+		rings[k] = addMs;
+	}
+	still = 0;
+	fader = kickFader = 1;
+	printf("with a constant of 0.3: %.1f dB in the play, %.1f with the faders down\n", dB(plays[1], plays[0]), dB(rings[1], rings[0]));
+	ASSERT_NEAR(dB(plays[1], plays[0]), 0.0, 1.0);
+	ASSERT_NEAR(dB(rings[1], rings[0]), 0.0, 1.0);
 }
 
 TEST(PF9_the_echo_stays_on_its_output)
