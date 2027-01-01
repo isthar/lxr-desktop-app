@@ -121,6 +121,7 @@ void frontPanel_ccHandler()
 	{
 		if(frontParser_midiMsg.data2 >= NUM_KIT_SLOTS) return; //no kit past the 64 slots
 		menu_selectedPresetNr[0] = frontParser_midiMsg.data2;
+		menu_loadedPresetNr[CURRENT_KIT] = frontParser_midiMsg.data2;	//LICHOMAT v0.15: the bed stays over this change too (mixer.c)
 		//preset_loadDrumset(frontParser_midiMsg.data2, 0);
 		preset_loadDrumsetRam(frontParser_midiMsg.data2,0, 0);
 		preset_touchTimer(PRESET_KIT_TIMER);

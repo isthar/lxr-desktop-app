@@ -729,9 +729,11 @@ TEST(presets_bank_select_past_the_64_kits_is_ignored)
 		reset();
 		preset_kitDirty = 0;
 		menu_selectedPresetNr[SAVE_TYPE_KIT] = 5;
+		menu_loadedPresetNr[CURRENT_KIT] = 5;
 		memset(activeParameters, 0x3C, KIT_SIZE);
 		bankSelect((uint8_t)v);
 		ASSERT_EQ(menu_selectedPresetNr[SAVE_TYPE_KIT], 5);
+		ASSERT_EQ(menu_loadedPresetNr[CURRENT_KIT], 5);
 		ASSERT_EQ(activeDiffers(0x3C), 0);
 		ASSERT_EQ(preset_kitDirty, 0);	/* no autosave of tmp.snd */
 	}
@@ -744,6 +746,7 @@ TEST(presets_bank_select_loads_a_kit)
 		preset_kitDirty = 0;
 		bankSelect((uint8_t)v);
 		ASSERT_EQ(menu_selectedPresetNr[SAVE_TYPE_KIT], v);
+		ASSERT_EQ(menu_loadedPresetNr[CURRENT_KIT], v);	/* LICHOMAT v0.15: by it the bed sees that the kit changed */
 		ASSERT_EQ(activeParameters[0], v);
 		ASSERT_EQ(preset_kitDirty, 1);
 	}
