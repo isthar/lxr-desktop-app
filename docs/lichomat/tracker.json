@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2027-01-01 11:58",
-    "phase": "Etap 5: 0.14 wydane (tło na gałkach); 0.15 w pomiarach",
-    "focus": "0.14 wydane. Teraz 0.15: tło, które zostaje przy zmianie kitu i wzorca, spokojniejsza gałka voi, więcej z modulacji, dub i barwy",
+    "updated": "2027-01-01 14:56",
+    "phase": "Etap 5: 0.14 wydane; 0.15 zbudowane i w kontroli",
+    "focus": "0.15: tło zostaje, gdy zmieniasz wzorzec, kit albo projekt; spokojniejsza gałka voi, więcej z mov, col, dub i LFO",
     "branch": "main",
-    "head": "403065b",
-    "next": "0.15: wynik pomiarów i trzech niezależnych projektów, potem budowa i testy. Ty, gdy chcesz: posty o 0.14 z filmem (build/images/promo-0.14)",
-    "updated_at": "2027-01-01T11:58:00+01:00",
-    "now": "W tle: pomiary i projekt 0.15 (tło przez zmianę kitu i wzorca, prawo gałki voi, zakres modulacji, dub i col)"
+    "head": "e4de867",
+    "next": "0.15: poprawki po kontroli, obraz do próby i nagrania do odsłuchu. Ty, gdy chcesz: posty o 0.14 z filmem (build/images/promo-0.14)",
+    "updated_at": "2027-01-01T14:56:00+01:00",
+    "now": "W tle: niezależna kontrola 0.15 (kod silnika, panel, granie według ściągi, brzmienie przy zmianach, gałki, obciążenie procesora)"
   },
   "epics": [
     {
@@ -1583,15 +1583,15 @@
     {
       "id": "E10.37",
       "epic": "E10",
-      "status": "do zrobienia",
-      "title": "Następny obraz, drobiazgi znalezione przy kontroli 0.14: autozapis potrafi podwoić jeden blok dźwięku (1,5 ms, tak jak w 0.13); drive filtra stopy ustawiony ręcznie ginie przy wczytaniu kitu (tak jak na 1.7); BAR > lądujący dokładnie ze zmianą wzorca zostawia echo starego wzorca do jednego okrążenia; ze strony rytmu LFO i FILTER nie wychodzą na swoje strony, trzeba przez PERF",
+      "status": "zrobione",
+      "title": "Drobiazgi znalezione przy kontroli 0.14, poprawione w 0.15: autozapis nie podwaja już bloku dźwięku; BAR > lądujący ze zmianą wzorca zabiera też echo starego wzorca; ze strony rytmu przyciski wyboru otwierają strony brzmienia. Zostaje jak na 1.7: drive filtra stopy ustawiony ręcznie ginie przy wczytaniu kitu",
       "updated": "2027-01-01"
     },
     {
       "id": "E10.38",
       "epic": "E10",
       "status": "w toku",
-      "title": "0.15: tło zostaje przy zmianie kitu i wzorca; voi z Twoim 20–30 w środku gałki, a głośna góra na finał; modulacje, dub i barwa dają więcej. Teraz pomiary na Twoich kitach i trzy niezależne projekty",
+      "title": "0.15: tło zostaje przy zmianie wzorca, kitu i projektu; voi z dawnym 25 w środku gałki, a głośna góra na finał; mov, col, dub i LFO dają więcej. Zbudowane, w niezależnej kontroli",
       "updated": "2027-01-01"
     }
   ],
@@ -5694,6 +5694,11 @@
       "n": 724,
       "at": "2027-01-01 11:58",
       "text": "E8.27, E8.28, E8.26, E10.38: 0.14 jest publiczne. Po Twoim werdykcie z LXR („ogólnie jest dobrze”, wydawać) plik z main zbudował się co do bajta taki sam jak ten, na którym grasz; czysta kopia przeszła 275 testów na komputerze i 385 w emulatorze (1 pominięty). Na stronie wydania są plik na kartę, siedem nagrań, film 62 s, licencje i sumy; opis przeszły dwie niezależne kontrole. Modwerk scalił wpis o 0.12 (PR #3310). Zaczęte 0.15: pomiary, co dzieje się z tłem przy zmianie kitu i wzorca, skąd głośność voi powyżej 30 i ile dają modulacje, dub i col."
+    },
+    {
+      "n": 725,
+      "at": "2027-01-01 14:56",
+      "text": "E10.38, E10.37: 0.15 jest zbudowane i przeszło wszystkie testy (281 na komputerze, 386 w emulatorze, 1 pominięty). Tło, które gra od dwóch taktów, zostaje przy zmianie wzorca, kitu i całego projektu: ten sam akord, ta sama tonacja, głośność w granicach ok. 2,5 dB. Nowe daje BAR < dwa razy. Gałka voi idzie równo, dawne 25 jest w środku, a koniec tak głośny jak był. mov, col, dub i LFO sięgają dalej. Poprawione też trzy drobiazgi z kontroli 0.14. Teraz sprawdza je sześć niezależnych osób testujących, potem trzy próbują obalić ich uwagi. Na LXR 0.15 jeszcze nie grało."
     }
   ]
 }
