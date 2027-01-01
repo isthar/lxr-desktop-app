@@ -558,19 +558,19 @@ static float mixer_kickPitch(uint8_t struck, uint8_t running, uint8_t kit)
 	return played ? voiceArray[0].osc.freq : osc_noteFreq(&voiceArray[0].osc, seq_firstNote(0));
 }
 //-----------------------------------------------------------------------
-//LICHOMAT v0.14: the loudest fader of the voices that play, and of the kick only if it plays alone, for the echo hears next
-//to nothing of it; less than 0 if none does. A hit counts for eight seconds, four bars at 120 BPM
+//LICHOMAT v0.14: the loudest fader of the voices that play, for the echo; less than 0 if none does. A hit counts for a minute
+//and a half: a voice that is muted for a break is still one of them, or the echo would swell in the middle of it
 static float mixer_loudestFader(uint8_t struck)
 {
 	static INDTCMZ uint16_t left[VOICES_COUNT];
 	float most = -1.f;
-	for(uint8_t v = VOICES_COUNT; v-- > 0;)
+	for(uint8_t v = 0; v < VOICES_COUNT; v++)
 	{
 		if(struck & (1u << v))
-			left[v] = 5500;
+			left[v] = UINT16_MAX;
 		else if(left[v] > 0)
 			left[v]--;
-		if((left[v] > 0) && ((v > 0) || (most < 0.f)))
+		if(left[v] > 0)
 			most = fmaxf(most, adc_getFaderVolume(v));
 	}
 	return most;
@@ -588,7 +588,7 @@ static void __attribute__((noinline)) mixer_effects(int16_t *output, int16_t *ou
 	djFilter_process(output, output2, OUTPUT_DMA_SIZE);	//LICHOMAT v0.4: the DJ filter on both stereo outputs (plan D39)
 	//LICHOMAT v0.11: after the filter, so the echo and the space ring on while the mix goes under, and the
 	//filter's resonance feeds them; the last stage rounds the peaks
-	perfFx_mix(mixer_loudestFader(struck), djFilter_on());
+	perfFx_mix(mixer_loudestFader(struck), struck != 0, djFilter_on());
 	perfFx_process(output, output2, OUTPUT_DMA_SIZE);	//LICHOMAT v0.10: dub, void, dirt on the whole mix
 }
 //-----------------------------------------------------------------------

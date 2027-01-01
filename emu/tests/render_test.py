@@ -2343,27 +2343,47 @@ def V14_key(t):
 
 @case
 def V14_echo(t):
-    # v0.14: the echo goes down with the faders and does not stand over what is played for long; under the DJ filter, which
-    # takes as much away from what it hears, it goes on, as in v0.13
+    # v0.14: the faders are before the echo, as with a desk's send: what goes in goes down with them and what rings stays. The
+    # kick alone has as much of it with the rest down as with the rest muted, and nothing moves by itself seconds after a mute.
+    # Under the DJ filter it goes on, as in v0.13, also when the knob was turned up while the last of what played rang out
     seed = t.seed()
     base = ('0ms press voice1\n' + ''.join('+50ms press step%d\n' % n for n in (1, 5, 9, 13))
             + '+50ms press voice6\n' + ''.join('+30ms press step%d\n' % n for n in range(1, 17, 2))
             + '+90ms press voice4\n+50ms press step5\n+50ms press step13\n1000ms press mode2\n1100ms press start\n')
+    others = range(2, 7)
+    def faders(ms, to, which=range(1, 7)):
+        return ''.join('%dms fader %d %s\n' % (ms, n, to) for n in which)
+    cases = {
+        'open': '', 'faders': faders(5000, 0.3), 'filter': '5000ms param dj_filter=14\n', 'down': faders(5000, 0, others),
+        'muted': ''.join('5000ms press voice%d\n' % n for n in others), 'kick out': faders(1200, 0.4, others) + '4000ms press voice1\n',
+        'again': '4000ms press start\n5300ms param dj_filter=14\n5600ms press start\n'}
+    def one(case):
+        name, more = case
+        up = 5000 if name == 'again' else 1100
+        seconds = 17 if name == 'kick out' else 13
+        x = []
+        for dub in ('', '%dms param fx_dub=64\n' % up):
+            lines = sorted((base + dub + more).split('\n')[:-1], key=lambda l: 0 if l[0] in '0+' else int(l.split('ms')[0]))
+            x.append(samples(t.render(seed, ['--no-start', '--seconds', str(seconds), '--events', t.script('\n'.join(lines) + '\n')])[1]))
+        (ch, dry), (_, wet) = x
+        def level(a, b, echo):
+            p = range(int(a * 44140.625) * ch, int(b * 44140.625) * ch)
+            e = sum((wet[i] - dry[i]) ** 2 if echo else dry[i] ** 2 for i in p)
+            return 20 * math.log10(max(math.sqrt(e / len(p)), 1e-3) / 32768)
+        return [(level(a, b, 1), level(a, b, 0)) for a, b in ((3, 5), (6, 8), (9, 13)) + (((9.5, 11.5), (12, 14), (14, 17)) if seconds > 13 else ())]
     got = {}
-    for name, more in (('open', ''), ('faders', ''.join('5000ms fader %d 0.3\n' % n for n in range(1, 7))), ('filter', '5000ms param dj_filter=14\n')):
-        dry, wet = (samples(t.render(seed, ['--no-start', '--seconds', '13', '--events', t.script(base + dub + more)])[1]) for dub in ('', '1100ms param fx_dub=64\n'))
-        def level(x, a, b, less=None):
-            p = x[1][int(a * 44140.625) * x[0]:int(b * 44140.625) * x[0]]
-            if less:
-                p = [u - v for u, v in zip(p, less[1][int(a * 44140.625) * x[0]:int(b * 44140.625) * x[0]])]
-            return 20 * math.log10(max(math.sqrt(sum(v * v for v in p) / len(p)), 1e-3) / 32768)
-        got[name] = [(level(wet, a, b, dry), level(dry, a, b)) for a, b in ((3, 5), (6, 8), (9, 13))]
-        print('%-7s the echo and the mix, dBFS: %s' % (name, ', '.join('%.1f and %.1f' % v for v in got[name])))
-    was = got['open'][0][0] - got['open'][0][1]
-    for k, over in ((1, 10), (2, 6)):		# what rang before goes first
-        echo, mix = got['faders'][k]
-        check(was - 3 < echo - mix < was + over, 'faders down: the echo is %.1f dB over the mix, with them up %.1f' % (echo - mix, was))
-        check(got['open'][k][0] - 3 < got['filter'][k][0] < got['open'][k][0] + 9, 'under the filter the echo goes: %r' % got['filter'])
+    for name, more in cases.items():
+        got[name] = one((name, more))
+        print('%-8s the echo and the mix, dBFS: %s' % (name, ', '.join('%.1f and %.1f' % v for v in got[name])))
+    echo = {name: [v[0] for v in got[name]] for name in got}
+    full = echo['open'][0]
+    check(full - 9 < echo['faders'][1] < full + 1, 'faders down: what rang does not stay: %r' % echo['faders'])
+    check(full - 24 < echo['faders'][2] < full - 9, 'faders down: the echo does not go down with them: %r' % echo['faders'])
+    for k in (1, 2):
+        check(abs(echo['down'][k] - echo['muted'][k]) < 3, 'the kick alone: %r by the faders, %r by mutes' % (echo['down'], echo['muted']))
+        check(echo['open'][k] - 3 < echo['filter'][k] < echo['open'][k] + 9, 'under the filter the echo goes: %r' % echo['filter'])
+    check(max(echo['kick out'][4:]) < echo['kick out'][3] + 2, 'the echo swells by itself after a mute: %r' % echo['kick out'])
+    check(abs(echo['again'][2] - echo['filter'][2]) < 3, 'begun under the filter after STOP: %r' % echo['again'])
 
 @case
 def V13_first(t):

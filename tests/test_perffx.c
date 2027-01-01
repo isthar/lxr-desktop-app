@@ -49,6 +49,7 @@ static void noise(int amp)
 	}
 	memcpy(a0, a, sizeof a);
 	memcpy(b0, b, sizeof b);
+	perfFx_mix(1, 0, 0);
 }
 
 static void sine(double hz)
@@ -137,19 +138,33 @@ TEST(PF3_everything_full_stays_in_bounds)
 	ASSERT_TRUE(same());
 }
 
-/** a loop of a beat at 120 BPM: a kick of 50 Hz and a click of noise off the beat, 0.5 of full scale */
-static double kick = 0.5, click = 0.15, fader = 1;
+/** a loop of a beat at 120 BPM: a kick of 50 Hz with a tick of noise on it, and a click of noise off the beat, 0.5 of full
+ * scale; their faders; and the DJ filter, which leaves so much of what the echo hears. What the mixer tells of them goes with
+ * it: the loudest fader of what plays, and whether something was struck; at 0 a voice is muted */
+static double kick = 0.5, tick = 0, click = 0.15, fader = 1, kickFader = 1, open = 1;
 static void beat(int k)
 {
+	static int left[2];
+	int struck[2] = { 0, 0 };
+	double most = -1;
 	for(int i = 0; i < N; i++) {
 		const double t = fmod((double)k * N + i, 22070.0) / FS, off = t - 0.25;
 		rnd = rnd * 1664525u + 1013904223u;
-		double x = kick * exp(-t * 9.0) * sin(2 * 3.14159265358979 * 50.0 * t);
+		const double hiss = (double)(rnd >> 16) / 32768.0 - 1.0;
+		double x = kickFader * (kick * exp(-t * 9.0) * sin(2 * 3.14159265358979 * 50.0 * t) + open * tick * exp(-t * 60.0) * hiss);
 		if(off >= 0)
-			x += click * exp(-off * 60.0) * ((double)(rnd >> 16) / 32768.0 - 1.0);
-		a[2 * i] = a[2 * i + 1] = (int16_t)(32767.0 * fader * x);
+			x += fader * open * click * exp(-off * 60.0) * hiss;
+		struck[0] |= (kick > 0) && (t < 0.5 / FS);
+		struck[1] |= (click > 0) && (off >= 0) && (off < 1.0 / FS);
+		a[2 * i] = a[2 * i + 1] = (int16_t)(32767.0 * x);
 		b[2 * i] = b[2 * i + 1] = 0;
 	}
+	for(int v = 0; v < 2; v++) {
+		left[v] = struck[v] ? UINT16_MAX : left[v] - (left[v] > 0);
+		if(left[v] > 0)
+			most = fmax(most, v ? fader : kickFader);
+	}
+	perfFx_mix((float)most, struck[0] || struck[1], open < 1);
 	memcpy(a0, a, sizeof a);
 	memcpy(b0, b, sizeof b);
 }
@@ -327,22 +342,18 @@ static double thrown(void)
 	return e;
 }
 
-/** the mix as the mixer has it: its faders, and the DJ filter, which leaves so much of what the echo hears; what the echo
- * adds a second */
-static double level(double faders, double open, double seconds)
+/** what the echo adds a second, with all the faders there and the DJ filter so far open */
+static double level(double faders, double left, double seconds)
 {
-	const double was = click;
-	fader = faders;
-	click *= open;
-	perfFx_mix((float)faders, open < 1);
+	fader = kickFader = faders;
+	open = left;
 	listen(seconds);
-	click = was;
 	return addMs / seconds;
 }
 
 TEST(PF11_the_echo_goes_down_with_the_faders)
 {
-	/* LICHOMAT v0.14: levelled at its send, it stayed as loud as it was and stood over the groove */
+	/* LICHOMAT v0.14: the send's leveller made good what they took away, and the echo stood over the groove */
 	static const double hats[4] = { 0.9, 0.6, 0.12, 0.03 }, down[4] = { 0.85, 0.5, 0.2, 0.03 };
 	double e[4];
 	kick = 0.05;
@@ -361,42 +372,44 @@ TEST(PF11_the_echo_goes_down_with_the_faders)
 		click = soft ? 0.15 : 0.9;
 		for(int k = 0; k < 4; k++) {
 			/* a soft kit that is nearly down is less than the send's leveller lifts */
-			const double want = 20 * log10(fmin(down[k] / 0.72, 1)), under = !soft ? 1.5 : (k < 3) ? 2.0 : 9.0;
+			const double want = 20 * log10(fmin(down[k] / 0.72, 1)), under = (!soft || (k < 3)) ? 1.5 : 9.0;
 			perfFx_drop();
 			perfFx_set(PERFFX_DUB, 40);
-			const double there = level(down[k], 1, 12);
+			const double first = level(down[k], 1, 4), there = level(down[k], 1, 12);
 			perfFx_drop();
 			perfFx_set(PERFFX_DUB, 40);
-			const double full = level(1, 1, 12), soon = level(down[k], 1, 5), later = level(down[k], 1, 12);
-			printf("hats %.2f, faders at %.2f: %.1f dB, in the play %.1f after 4 s, %.1f after 12\n", click, down[k], dB(there, full),
-				dB(soon, full), dB(later, full));
+			const double full = level(1, 1, 12), soon = level(down[k], 1, 8), later = level(down[k], 1, 12);
+			printf("hats %.2f, faders at %.2f: %.1f dB, %.1f in the knob's first 4 s, in the play %.1f after 6 s, %.1f after 12\n", click,
+				down[k], dB(there, full), dB(first, full), dB(soon, full), dB(later, full));
 			ASSERT_TRUE(dB(there, full) < want + 1.5 && dB(there, full) > want - under);
-			ASSERT_TRUE(dB(soon, full) < want + 3.0 && dB(soon, full) > want - under);
+			ASSERT_NEAR(dB(first, there), 0.0, 2.5);	/* from the first seconds of the knob's on */
+			/* they count a second late on the way down, all but closed ones some seconds */
+			ASSERT_TRUE(dB(soon, full) < want + ((k < 3) ? 3.0 : 9.0) && dB(soon, full) > want - under);
 			ASSERT_TRUE(dB(later, full) < want + 1.5 && dB(later, full) > want - under);
-			ASSERT_NEAR(dB(level(1, 1, 5), full), 0.0, 1.0);	/* and it is back at once */
+			ASSERT_NEAR(dB(level(1, 1, 5), full), 0.0, 1.5);	/* and it is back at once */
 		}
 	}
-	/* all of them down: it plays on alone, as with everything muted; and it is as loud as before when they come back */
-	click = 0.9;
-	double alone[2];
-	for(int muted = 0; muted < 2; muted++) {
+	/* it steps back for what is loud in the mix, and for the same with the faders half way */
+	double steady[2] = { 0, 0 };
+	for(int half = 0; half < 2; half++) {
+		const double up = half ? 0.5 : 1;
 		perfFx_drop();
-		perfFx_set(PERFFX_DUB, 100);
-		const double full = level(1, 1, 12);
-		fader = 0;
-		perfFx_mix(muted ? 1.f : 0.f, 0);
-		listen(6);
-		alone[muted] = addMs;
-		ASSERT_NEAR(dB(level(1, 1, 5), full), 0.0, 2.0);
+		perfFx_set(PERFFX_DUB, 10);		/* so little of it that the tape does not level it */
+		for(int k = 0; k < 9000; k++) {
+			noise((int)(26000 * up));
+			perfFx_mix((float)up, k % 345 == 0, 0);
+			perfFx_process(a, b, N);
+			for(int i = 0; (k > 6000) && (i < 2 * N); i++)
+				steady[half] += ((double)a[i] - a0[i]) * ((double)a[i] - a0[i]);
+		}
 	}
-	printf("the echo alone, the faders down against all muted: %.1f dB\n", dB(alone[0], alone[1]));
-	ASSERT_NEAR(dB(alone[0], alone[1]), 0.0, 0.5);
+	printf("in a loud mix that does not stop, faders at 0.50: %.1f dB\n", dB(steady[1], steady[0]));
+	ASSERT_NEAR(dB(steady[1], steady[0]), 20 * log10(0.5 / 0.72), 1.0);
 	/* a knob opened for one hit finds it there: the first is as loud as one after many */
 	double first = 0, later = 0;
-	fader = 1;
-	perfFx_mix(1, 0);
+	fader = kickFader = 1;
 	click = 0.45;
-	for(int k = 0; k < 6; k++) {
+	for(int k = 0; k < 16; k++) {
 		perfFx_drop();
 		first += thrown();
 		perfFx_set(PERFFX_DUB, 1);
@@ -423,15 +436,91 @@ TEST(PF12_the_echo_goes_on_under_the_filter)
 		ASSERT_TRUE(dB(shut, open) > (soft ? -6.0 : -4.0) && dB(shut, open) < 1.5);	/* 0.13 had as much of it */
 		ASSERT_NEAR(dB(again, open), 0.0, 1.0);
 	}
+	/* also when the knob was turned up while the last of what played before rang out: that is no kit's loudness */
 	click = 0.6;
+	for(int rings = 0; rings < 2; rings++) {
+		perfFx_drop();
+		perfFx_set(PERFFX_DUB, 64);
+		for(int k = 0; rings && (k < 700); k++) {
+			noise(200);
+			perfFx_process(a, b, N);
+		}
+		const double begun = level(1, 0.15, 12), full = level(1, 1, 12);
+		printf("begun under the filter%s %+.1f dB\n", rings ? " after a tail" : "", dB(begun, full));
+		ASSERT_TRUE(dB(begun, full) > -4.0 && dB(begun, full) < 1.5);
+	}
+	/* a soft hat was all there was until the filter closed, and the rest came in under it: as loud as what that leaves of it */
 	perfFx_drop();
 	perfFx_set(PERFFX_DUB, 64);
-	const double begun = level(1, 0.15, 12), open = level(1, 1, 12);
-	printf("begun under the filter %+.1f dB\n", dB(begun, open));
-	ASSERT_TRUE(dB(begun, open) > -4.0 && dB(begun, open) < 1.5);
-	perfFx_mix(1, 0);
-	kick = 0.5;
-	click = 0.15;
+	click = 0.02;
+	kick = 0;
+	level(1, 1, 12);
+	click = 0.6;
+	kick = 0.05;
+	const double came = level(1, 0.15, 12), full = level(1, 1, 12);
+	printf("come in under the filter %+.1f dB\n", dB(came, full));
+	ASSERT_TRUE(dB(came, full) > 20 * log10(0.15) && dB(came, full) < 1.5);
+}
+
+/** the echo in the second second after a hand has taken the faders down, the kick's too or not, or muted it all at once where
+ * the hand began */
+enum { PULLED, KICK_LEFT, MUTED };
+static double after(double bars, int how)
+{
+	const double was[2] = { kick, click };
+	const int n = (int)(bars * 2.0 * FS / N);
+	perfFx_drop();
+	perfFx_set(PERFFX_DUB, 64);
+	now = 0;
+	level(1, 1, 12);
+	if(how == MUTED)
+		kick = click = 0;
+	for(int i = 0; i < n; i++) {
+		const double up = 1.0 - (i + 1.0) / n;		/* a fader's volume is its place squared */
+		if(how != MUTED)
+			fader = up * up;
+		if(how == PULLED)
+			kickFader = fader;
+		beat(now++);
+		perfFx_process(a, b, N);
+	}
+	listen(2.0);
+	kick = was[0];
+	click = was[1];
+	fader = kickFader = 1;
+	return addMs;
+}
+
+TEST(PF13_what_rings_in_it_stays_when_the_faders_go_down)
+{
+	/* LICHOMAT v0.14: they are before the echo, as with a desk's send. Taken down in a beat, a bar or two they leave more of it
+	 * than a mute where the hand began, for they fed it meanwhile; and nothing louder than it was */
+	double more[3], loud[3];
+	kick = 0.2;
+	click = 0.6;
+	for(int k = 0; k < 3; k++) {
+		static const double bars[3] = { 0.25, 1, 2 };
+		more[k] = dB(after(bars[k], PULLED), after(bars[k], MUTED));
+		loud[k] = dB(after(bars[k], PULLED), after(0, MUTED));
+		printf("down in %.2f bars: %+.1f dB against a mute where that began, %+.1f against one where it ends\n", bars[k], more[k], loud[k]);
+	}
+	for(int k = 0; k < 3; k++)
+		ASSERT_TRUE(more[k] > 1.0 && loud[k] < 1.5);
+	/* the kick left in: its own tick goes on in the echo, as loud whether the rest was taken down or muted */
+	tick = 0.06;
+	perfFx_drop();
+	perfFx_set(PERFFX_DUB, 64);
+	now = 0;
+	level(1, 1, 12);
+	fader = 0;
+	listen(24.0);
+	const double down = addMs;
+	level(1, 1, 24);
+	click = 0;
+	listen(24.0);
+	printf("the kick alone, the rest down against muted: %.1f dB, against the mix %.1f\n", dB(down, addMs), dB(addMs, dryMs));
+	ASSERT_NEAR(dB(down, addMs), 0.0, 1.0);
+	ASSERT_TRUE(dB(addMs, dryMs) > -25.0);
 }
 
 TEST(PF9_the_echo_stays_on_its_output)

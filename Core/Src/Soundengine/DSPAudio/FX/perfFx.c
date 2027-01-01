@@ -53,9 +53,9 @@ static struct
 	/* what the echo hears */
 	uint8_t hearOn;
 	float hp1, hp2, hp3, hp4;
-	float env, sendEnv, sendGain;		/* the mix's peak; the echo's send, and its leveller */
-	float fade, kit, loud, level;		/* the faders, as slow as the send; how loud the kit is without them, the kick
-						 * aside; what they make of the echo, and all that together */
+	float env, sendEnv, sendTo, sendGain;	/* the mix's peak; the echo's send, and its leveller, where it goes and is */
+	float fade, kit, level;			/* the faders; how loud the kit is without them, 0 not known yet, and what
+						 * that makes of the echo */
 	float kick, kickMax, ref;		/* the bottom's peak, its loudest of the last seconds; the mix's mean square */
 
 	uint8_t echoOn, clear;			/* the parts of a cut line that still hold it */
@@ -773,12 +773,16 @@ static void pfx_dirt(Chan *c, const int16_t *o, float *x, uint32_t n, float k0, 
 
 /* ---- the echo ------------------------------------------------------------------------------------- */
 
-static float pfx_fader = 1.f;			/* the loudest of what plays, the kick aside */
-static uint8_t pfx_filtered;			/* the DJ filter has some of the mix */
+#define PFX_FADE 0.999f				/* a block of the faders on their way down, for the echo; */
+#define PFX_ALL 0.72f				/* from this volume, 85 % of their way up, it has all of what there is */
 
-void perfFx_mix(float fader, uint8_t filtered)
+static float pfx_fader = 1.f;			/* the loudest of what plays */
+static uint8_t pfx_played, pfx_filtered;	/* something was struck in this block; the DJ filter has some of the mix */
+
+void perfFx_mix(float fader, uint8_t struck, uint8_t filtered)
 {
 	pfx_fader = fader;
+	pfx_played = struck;
 	pfx_filtered = filtered;
 }
 
@@ -802,26 +806,22 @@ static float pfx_hear(const float *mid, float *src, uint32_t n)
 		src[i] = u;
 	}
 	s.hp1 = hp1; s.hp2 = hp2; s.hp3 = hp3; s.hp4 = hp4;
-	/* levelled: a quiet hat reaches the echo as loud as a stab, whatever the kit; silence is not raised */
 	s.sendEnv = fmaxf(srcPeak, s.sendEnv * 0.994f);
 	s.env = fmaxf(peak, s.env * 0.985f);
-	/* v0.14: and how loud the echo is to be: as the kit, and down with the faders, or it stands over the groove. The mix does
-	 * not tell that: under the DJ filter there is less and less of it, and then above all the echo is to go on. So the kit's
-	 * loudness counts without the faders, and only while the filter is open; and what those do is their own way, from
-	 * 85 % of it up all there. With every one of them down both hold, and the echo plays on alone */
-	if(pfx_fader > 0.01f)
-	{
-		const float loud = fminf(pfx_fader * (1.f / 0.72f), 1.f);
-		s.fade = fmaxf(pfx_fader, s.fade * 0.994f);
-		s.loud += ((loud > s.loud) ? 0.05f : 0.002f) * (loud - s.loud);
-		const float kit = fminf(s.sendEnv / s.fade, 1.f);
-		if(!pfx_filtered)
-			s.kit += ((kit > s.kit) ? 0.05f : (kit > 0.1f * s.kit) ? 0.0006f : 0.00003f) * (kit - s.kit);
-		else if(s.kit <= 0.f)
-			s.kit = 0.4f;		/* it begins under the filter: a kit like most */
-	}
-	/* the same number as in the send's leveller, so that it follows a soft kit, and the faders, one to one */
-	s.level = (fminf(s.kit, 0.4f) * s.loud + 0.03f) * (1.f / 0.43f);
+	/* v0.14: the faders are before the echo, as with a send of the desk's: what goes in goes down with them, or it would stand
+	 * over the groove, and what rings in it stays. They count a second late on the way down: a hand that takes the groove away
+	 * leaves the echo at its loudest */
+	if(pfx_fader >= 0.f)
+		s.fade = fmaxf(fmaxf(pfx_fader, 0.01f), s.fade * PFX_FADE);
+	const float kit = fminf(s.sendEnv / s.fade, 1.f);
+	/* levelled as if they were all the way up: a quiet hat reaches the echo as loud as a stab, whatever the kit, and what the DJ
+	 * filter leaves as loud as all of it; silence is not raised */
+	s.sendTo = fminf(0.55f / (kit + 0.03f), 9.f) / fmaxf(s.fade, PFX_ALL);
+	/* and the echo is as loud as the kit: the same number. Its hits tell that while the filter is open, and under it only what
+	 * is louder; until then it is a kit like most */
+	if(pfx_filtered ? ((s.kit > 0.f) && (kit > s.kit)) : (pfx_played || (s.kit > 0.f)))
+		s.kit = (kit > s.kit) ? kit : s.kit + ((kit > 0.1f * s.kit) ? 0.0006f : 0.00003f) * (kit - s.kit);
+	s.level += 0.02f * ((fminf((s.kit > 0.f) ? s.kit : 0.4f, 0.4f) + 0.03f) * (1.f / 0.43f) - s.level);
 	/* the kick, from the bottom alone and against its own loudest: hats do not hold the loop down */
 	s.kick = fmaxf(low, s.kick * 0.96f);
 	s.kickMax = fmaxf(fmaxf(low, s.kickMax * 0.9998f), 0.02f);
@@ -886,7 +886,7 @@ static void __attribute__((noinline)) IN_ITCM_RAM pfx_echo(const float *in, floa
 	const float dl = (sinf(s.lfo1) - l0) * 2.f * n1, df = (sinf(s.lfo2) - f0) * 2.f * n1;
 	const float da = wow * (dl + 0.12f * df), db = -wow * dl;
 	float pa = wow * (l0 + 0.12f * f0) + wow + 1.f, pb = wow + 2.f - wow * l0;
-	const float dLift = (fminf(0.55f / (s.sendEnv + 0.03f), 9.f) - s.sendGain) * n1;
+	const float dLift = (s.sendTo - s.sendGain) * n1;
 	float lift = s.sendGain, send = s.send, time = s.time, hp = s.loopHp, lp = s.loopLp, dec = s.decLp, dec2 = s.decLp2;
 	float peak = 0.f, d = s.loopD, upL = s.upL, upR = s.upR, e2 = 0.f, ear[N_MAX];
 	uint32_t at = s.w;
@@ -943,7 +943,7 @@ static void __attribute__((noinline)) IN_ITCM_RAM pfx_echo(const float *in, floa
 
 	/* the repeats step back while the mix hits and swell up between the hits; the loop may grow by itself, but
 	 * it stays under the mix's loud moments (s.ref) */
-	const float step1 = 1.5f * s.level * (1.f - 0.5f * clamp01(1.2f * s.env / s.level));
+	const float step1 = 1.5f * s.level * (1.f - 0.5f * clamp01(1.2f * s.env / (s.level * s.fade)));
 	e2 *= 0.5f * n1 * step1 * step1;
 	s.echoMs += ((e2 > s.echoMs) ? 0.02f : 0.004f) * (e2 - s.echoMs);
 	const float most = 0.4f * s.ref + 1e-6f;
@@ -1164,8 +1164,9 @@ void perfFx_process(int16_t *out1, int16_t *out2, uint32_t frames)
 			{
 				s.hearOn = 1;
 				s.hp1 = s.hp2 = s.hp3 = s.hp4 = s.env = s.sendEnv = s.kick = s.kickMax = s.ref = 0.f;
-				s.fade = s.kit = s.loud = 0.f;
-				s.sendGain = 1.f;
+				s.kit = 0.f;
+				s.fade = 0.01f;
+				s.sendGain = s.level = 1.f;
 			}
 			const float hit = pfx_hear(mid, src, frames);
 			pfx_echo(src, wet, frames, hit);
