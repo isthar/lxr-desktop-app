@@ -876,8 +876,9 @@ static void __attribute__((noinline)) IN_ITCM_RAM pfx_echo(const float *in, floa
 	const float n1 = 1.f / (float)n, dSend = (sendTo - s.send) * 2.f * n1;
 	const float cHp = onePole(170.f + 530.f * walk, FS_HALF), cLp = onePole(6500.f - 4000.f * k - 5000.f * walk, FS_HALF);
 	/* what the echo is fed goes through two low-passes: hats in it fill the gaps between the hits with hiss. It is as dark
-	 * or as bright as the bed is, at the colour's bright end what it was up to 0.13 */
-	const float cIn = onePole(2874.f * expf(1.3863f * (2.f * bed_colour() - 1.f)), FS_HALF);
+	 * or as bright as the bed is, and LICHOMAT v0.15: opens with the knob; and its two heads go further apart */
+	const float k2 = k * k, cIn = onePole(2874.f * expf(1.3863f * (2.f * bed_colour() - 1.f) + 0.5f * k), FS_HALF);
+	const float toL = 0.25f - 0.2f * k2, toR = 0.3f - 0.2f * k2;
 	const float wow = 3.f + 9.f * k;
 	/* the slow LFO and the flutter, stepped per block and drawn as lines */
 	const float l0 = sinf(s.lfo1), f0 = sinf(s.lfo2);
@@ -929,7 +930,7 @@ static void __attribute__((noinline)) IN_ITCM_RAM pfx_echo(const float *in, floa
 			if(++at == LINE) at = 0;
 			peak = fmaxf(peak, fabsf(t));
 			/* left the dotted repeat, right the straight one, each a little in the other ear */
-			const float outL = a[j] + 0.25f * b[j], outR = 0.85f * b[j] + 0.3f * a[j];
+			const float outL = a[j] + toL * b[j], outR = 0.85f * b[j] + toR * a[j];
 			const float mL = 0.5f * (upL + outL), mR = 0.5f * (upR + outR);
 			e2 += mL * mL + mR * mR;
 			e2 += outL * outL + outR * outR;
@@ -946,10 +947,10 @@ static void __attribute__((noinline)) IN_ITCM_RAM pfx_echo(const float *in, floa
 
 	/* the repeats step back while the mix hits and swell up between the hits; the loop may grow by itself, but
 	 * it stays under the mix's loud moments (s.ref) */
-	const float step1 = 1.5f * s.level * (1.f - 0.5f * clamp01(1.2f * s.env / (s.level * s.fade)));
+	const float step1 = (1.5f + 0.7f * k) * s.level * (1.f - 0.5f * clamp01(1.2f * s.env / (s.level * s.fade)));
 	e2 *= 0.5f * n1 * step1 * step1;
 	s.echoMs += ((e2 > s.echoMs) ? 0.02f : 0.004f) * (e2 - s.echoMs);
-	const float most = 0.4f * s.ref + 1e-6f;
+	const float most = (0.4f + 0.2f * k) * s.ref + 1e-6f;
 	const float to = step1 * ((s.echoMs > most) ? sqrtf(most / s.echoMs) : 1.f) * g_gain(PERFFX_DUB);
 	const float dw = (to - s.wet) * n1;
 	float gain = s.wet, pL = s.upL, pR = s.upR;
