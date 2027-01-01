@@ -406,7 +406,7 @@ if(TARGET test_perffx)
     target_compile_definitions(test_perffx PRIVATE _DEFAULT_SOURCE)
 endif()
 # LICHOMAT v0.11: the void with the kit's reverb and the DJ filter, all of them the real ones; v0.14: the bed in it
-seqc_add_test(test_void      IDS VO1 VO2 VO3 VO4 VO5 VO6 VO7 VO8 VO9 VO10 VO11 VO12 VO13 VO14 VO15 VO16 VO17 VO18 VO19 VO20 VO21 VO22 VO23 VO24 VO25 VO26 VO27 VO28 VO29 VO30 VO31 VO32 VO33 VO34 VO35 VO36 VO37 VO38 VO39 VO40 VO41 VO42 VO43 VO44 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/cpuMeter.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/atmo.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/bed.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/DjFilter.c ${ATMO_REVERB_SOURCES} ${ATMO_DSP_SOURCES})
+seqc_add_test(test_void      IDS VO1 VO2 VO3 VO4 VO5 VO6 VO7 VO8 VO9 VO10 VO11 VO12 VO13 VO14 VO15 VO16 VO17 VO18 VO19 VO20 VO21 VO22 VO23 VO24 VO25 VO26 VO27 VO28 VO29 VO30 VO31 VO32 VO33 VO34 VO35 VO36 VO37 VO38 VO39 VO40 VO41 VO42 VO43 VO44 VO45 VO46 EXTRA ${LXR_ROOT}/Core/Src/Soundengine/cpuMeter.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/atmo.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/bed.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/perfFx.c ${LXR_ROOT}/Core/Src/Soundengine/DSPAudio/FX/DjFilter.c ${ATMO_REVERB_SOURCES} ${ATMO_DSP_SOURCES})
 if(TARGET test_void)
     target_include_directories(test_void BEFORE PRIVATE stubs)
     target_include_directories(test_void SYSTEM PRIVATE ${LXR_ROOT}/Core/Inc)

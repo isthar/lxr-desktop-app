@@ -31,7 +31,8 @@
  * LICHOMAT v0.15: VO38 voi turns a bed that stays as it turns any other; VO39 the sounds and the key stay without the room
  * too; VO40 the sounds are as loud past a room that stays as in one that is open; VO41 an empty room is not kept;
  * VO42 the sounds are as loud wherever in a beat they begin; VO43 and they come in over a bed that stays;
- * VO44 the movement and the bright end together are no riser.
+ * VO44 the movement and the bright end together are no riser; VO45 a hand on voi while the
+ * change comes leaves the bed as loud as it was; VO46 one made of an intro's hats is made anew when the groove comes in.
  *
  * Copyright (C) 2026 Tomasz Krzywicki
  * SPDX-License-Identifier: GPL-3.0-only
@@ -1233,6 +1234,42 @@ TEST(VO44_mov_and_col_together_are_no_riser)
 	}
 	bed_set(BED_MOVE, 0);
 	bed_set(BED_COLOUR, BED_COLOUR_HOME);
+}
+
+TEST(VO45_a_hand_on_voi_while_the_change_comes)
+{
+	/* voi down from a tenth of a bar to two bars before another kit and up again half a bar after it; or up just before it: the bed
+	 * that stays is as loud as with the knob left alone. What is in the room came in over seconds, and not in that block */
+	static const struct { int from, at, back; } run[6] = { { 64, 2000, 64 }, { 64, 2862, 8 }, { 64, 2310, 8 }, { 64, 1620, 8 }, { 64, 240, 8 }, { 8, 2655, 64 } };
+	double was = 0, is, mix;
+	PLAY(plain, BEAT, 0, { 0, MIX, 1 });
+	for (int c = 0; c < 6; c++) {
+		PLAY(out, BEAT, 0, { -6000, VOID, run[c].from }, { -6000, SND, 28 }, { run[c].at, VOID, run[c].back }, { 3000, KIT, 1 }, { 3690, VOID, 64 });
+		ASSERT_TRUE(held[BLOCKS - 1] > 0.95);
+		loudness(4200, BLOCKS, &is, &mix);
+		if (c == 0)
+			was = dB(is);
+		printf("voi from %d to %d %.2f bars before the change: %+.1f dB\n", run[c].from, run[c].back, (3000 - run[c].at) / 1380., dB(is) - was);
+		ASSERT_TRUE(fabs(dB(is) - was) < 4);
+	}
+}
+
+TEST(VO46_a_bed_made_of_an_intro_s_hats)
+{
+	/* hats alone from the start, and with the next pattern all of the groove: the bed that stays was made for them and is not heard
+	 * under it, so the room is let go and is filled anew. After a break it stays: what it was made of was the groove */
+	double own, is, mix;
+	PLAY(plain, KICK, 0, { 0, MIX, 1 });
+	PLAY(out, KICK, 0, { -6000, VOID, 64 }, { -6000, KIT, 1 });
+	ear(4200, BLOCKS, &own, &mix);
+	PLAY(out, KICK, 0, { -6000, VOID, 64 }, { -6000, STAMP, 0 }, { 3000, STAMP, 1 }, { 3000, KIT, 1 });
+	ear(4200, BLOCKS, &is, &mix);
+	printf("from hats alone into the groove: %+.1f dB against the bed that the groove makes, held %.2f\n", dB(is) - dB(own), held[BLOCKS - 1]);
+	ASSERT_TRUE(held[BLOCKS - 1] < 0.02 && fabs(dB(is) - dB(own)) < 1);
+	PLAY(out, KICK, 0, { -6000, VOID, 64 }, { 1620, STAMP, 0 }, { 3000, STAMP, 1 }, { 3000, KIT, 1 });
+	ear(4200, BLOCKS, &is, &mix);
+	printf("from a break of a bar: %+.1f dB, held %.2f\n", dB(is) - dB(own), held[BLOCKS - 1]);
+	ASSERT_TRUE(held[BLOCKS - 1] > 0.95 && fabs(dB(is) - dB(own)) < 4);
 }
 
 TEST(VO25_narrow_at_the_bottom_and_wide_on_top)

@@ -328,6 +328,7 @@ void perfFx_drop(void)
 #define VOID_WIDE_HZ 350.f			/* background in the middle at the bottom, and wider than it is loud from 1 kHz on */
 #define VOID_STOOD 2.f				/* bars: a bed that has been up so long is one that stays over a change of kit or pattern */
 #define VOID_HEARD 1e-6f			/* -60 dB: a room that nothing has played into is none to hold */
+#define VOID_GREW 10.f				/* and one made by so much less than what plays now, in power, is not heard: it is let go */
 
 uint8_t perfFx_voidActive(void)
 {
@@ -361,7 +362,8 @@ static INDTCMZ struct
 {
 	float been, own;			/* the bars the bed has been up, and those the room has been its alone, to VOID_STOOD */
 	float side;				/* how far the room is held for it, slewed: the sounds go past it then, and the knob turns its return */
-	float let, last;			/* how much of the groove was let into that room; and in the last block */
+	float let, in;				/* how much of the groove was let into that room; and its mean square, which goes as v.mean does */
+	float from;				/* how loud the groove was that the bed was made from */
 	float lift;				/* what makes up for the moment it was caught at, as a gain less 1 */
 	uint8_t stays, room;			/* the bed is one from before a change; and so is what is in the room */
 	uint8_t voi;				/* voi is up */
@@ -381,10 +383,11 @@ void perfFx_groove(float kick, uint8_t struck, uint8_t running, double at, uint8
 	else if(((kit != keep.kit) || (pattern != keep.pattern)) && (keep.been >= VOID_STOOD))
 	{
 		keep.stays = 1;
+		keep.from = fminf(v.loud, 0.5f * v.mean / fmaxf(keep.in, 1e-4f));	/* hats are loud and give a room little */
 		if(keep.voi && !keep.room && (keep.own >= VOID_STOOD) && (v.loud > VOID_HEARD))
 		{
 			keep.room = 1;
-			keep.let = fmaxf(keep.last, 0.01f);
+			keep.let = sqrtf(fmaxf(keep.in, 0.0001f));
 		}
 	}
 	keep.kit = kit;
@@ -429,7 +432,7 @@ static void pfx_voidOff(void)
 	bed_chordClear();
 	bed_forget();
 	pfx_keepNot();
-	keep.lift = keep.side = 0.f;
+	keep.lift = keep.side = keep.in = 0.f;
 }
 
 /* a room that stays gathers more of the new groove than one that rings out: so it gets less of it until the old one has
@@ -485,10 +488,11 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 		else if(pfx_running)
 			keep.been = fminf(keep.been + went, VOID_STOOD);
 		keep.own = ((kit > 0.f) || (keep.been <= 0.f)) ? 0.f : fminf(keep.own + went, VOID_STOOD);
-		if(kit > 0.f)
+		const uint8_t grew = v.mixMs > VOID_GREW * keep.from;	/* the hats of an intro, and now all of it: key and score stay */
+		if((kit > 0.f) || grew)
 			keep.room = 0;		/* its own reverb needs it */
 		keep.side += 0.02f * ((float)keep.room - keep.side);
-		bed_keep(keep.stays);
+		bed_keep(keep.stays && !grew);
 	}
 	v.turn++;
 	bed_gate(pfx_at, pfx_running, &v.gate);
@@ -503,7 +507,10 @@ void perfFx_voidIn(int16_t *in, const int16_t *bus, const int16_t *out1, const i
 	const float part = fmaxf(v.groove, VOID_THIN / VOID_ROOM * bed_soundKnob() * v.sounds);
 	const uint8_t own = kit > 0.f;
 	const float toRoom = own ? mine / fmaxf(mine, kit) : 1.f, stay = pfx_stay(), toMix = toRoom * part * stay;
-	keep.last = part;
+	/* what is in the room came in over seconds: a hand that has voi down just while the change comes is not to be taken for it. Down
+	 * a little slower than up, as a room whose loop is held 5 dB under its mean takes that down */
+	if(!keep.room)
+		keep.in += (((v.free > 0.f) && (v.now < v.mean)) ? 0.00002f : (part * part < keep.in) ? 0.7f * VOID_SLOW : VOID_SLOW) * (part * part - keep.in);
 	const int32_t toKit = own ? (int32_t)(65536.f * stay) : 0, share = (own && (mine > kit)) ? (int32_t)(65536.f * kit / mine) : 65536;
 	if(!v.on)
 	{	/* its first block: the reverb had the kit's bus, or nothing */
