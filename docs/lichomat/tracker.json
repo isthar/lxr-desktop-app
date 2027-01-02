@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2027-01-01 23:25",
-    "phase": "Etap 5: 0.15 wydane",
-    "focus": "Nagrania z 0.15 czekają na Twój odsłuch; następna wersja złożona i w przeglądzie",
+    "updated": "2027-01-02 01:31",
+    "phase": "Etap 5: 0.15 wydane, z nagraniami",
+    "focus": "Następna wersja: naprawy po przeglądzie, potem obraz próbny",
     "branch": "v0.16-repairs",
     "head": "02abc14",
-    "next": "Ty: posłuchać nagrań i powiedzieć, czy idą na stronę 0.15. Ja: poprawki po przeglądzie, dokumenty, obraz próbny następnej wersji",
-    "updated_at": "2027-01-01T23:25:00+01:00",
-    "now": "W tle: czterech agentów próbuje zepsuć następną wersję, piąty naprawi to, co się potwierdzi, szósty sprawdzi naprawy"
+    "next": "Ja: naprawy po przeglądzie, dokumenty, obraz próbny następnej wersji. Ty: nic pilnego",
+    "updated_at": "2027-01-02T01:31:00+01:00",
+    "now": "W tle: ostatni z czterech agentów bada brzmienie i procesor następnej wersji, potem piąty naprawia, a szósty sprawdza naprawy"
   },
   "epics": [
     {
@@ -1618,9 +1618,9 @@
     {
       "id": "E10.39",
       "epic": "E10",
-      "status": "w toku",
-      "title": "Nagrania na właściwym składzie: kick, sub kick, sub bass, soczysty clap, perkusjonalia zamiast crasha, przygaszone CHH i OHH; bez cowbelli i kong. Trzy nowe kity i dziesięć nagrań z 0.15 gotowe, czekają na Twój odsłuch; potem siedem z nich na stronę wydania",
-      "updated": "2027-01-01"
+      "status": "zrobione",
+      "title": "Nagrania na właściwym składzie: kick, sub kick, sub bass, soczysty clap, perkusjonalia zamiast crasha, przygaszone CHH i OHH; bez cowbelli i kong. Trzy nowe kity; siedem nagrań z 0.15 jest na stronie wydania (2.01, po Twoim „tak”), trzy z głosami po kolei zostają u Ciebie",
+      "updated": "2027-01-02"
     },
     {
       "id": "E10.40",
@@ -5765,6 +5765,11 @@
       "n": 730,
       "at": "2027-01-01 23:25",
       "text": "E10.39: dziesięć nagrań z 0.15 na trzech nowych kitach czeka na Twój odsłuch w build/images/odsluch-0.15 razem z listą, czego słuchać. To render emulatora, nie nagranie z LXR. Tekst na stronę wydania z siedmioma z nich jest gotowy, wejdzie po Twoim „tak”. E10.40: poprawki trzech agentów złożone w jednej gałęzi, cała bramka testów przeszła. Przy nagraniach wyszło, że w 0.15 tło robi się o 3-5 dB głośniejsze, gdy kit zmienia się w przerwie bez kicku: naprawione, z testem. Czterech agentów próbuje teraz tę wersję zepsuć."
+    },
+    {
+      "n": 731,
+      "at": "2027-01-02 01:31",
+      "text": "E10.39: strona wydania 0.15 ma nagrania, po Twoim „tak”: set (2:56), zmiana kitu, zmiana projektu, voi, mov, col i dub, z krótkim opisem, czego słuchać. Opis czytało trzech agentów; poprawili miejsca, w których można było źle zrozumieć, kiedy tło zostaje, a kiedy jest zrobione od nowa. Linki i sumy sprawdzone po publikacji, README też wspomina o nagraniach. E10.40: trzech z czterech agentów skończyło przegląd następnej wersji; znaleźli kilka nowych błędów, żadnego ciężkiego, i kilka starych, przez które po wyłączeniu można stracić wzorzec albo projekt. Naprawa jest następna."
     }
   ]
 }
