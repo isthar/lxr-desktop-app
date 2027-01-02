@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2027-01-02 07:34",
-    "phase": "Etap 5: 0.15 wydane, 0.16 w naprawie",
-    "focus": "0.16: druga tura napraw, potem obraz próbny dla Ciebie",
+    "updated": "2027-01-02 11:40",
+    "phase": "Etap 5: 0.15 wydane, 0.16 przed próbą na LXR",
+    "focus": "0.16: ostatni przegląd, potem obraz próbny dla Ciebie",
     "branch": "v0.16-repairs",
-    "head": "6b81d42",
-    "next": "Ja: druga tura napraw, scalenie, obraz próbny 0.16. Ty: nic pilnego",
-    "updated_at": "2027-01-02T07:34:00+01:00",
-    "now": "W tle: jeden agent naprawia zapis na kartę, drugi głośność tła po breaku; potem scalenie i dwa przeglądy"
+    "head": "7ed5d32",
+    "next": "Ja: poprawki po przeglądzie i obraz próbny 0.16 z krótką listą, co sprawdzić. Ty: nic pilnego",
+    "updated_at": "2027-01-02T11:40:00+01:00",
+    "now": "W tle: ostatni przegląd 0.16 (karta, dźwięk, prawdziwy sprzęt, instrukcja krok po kroku, teksty)"
   },
   "epics": [
     {
@@ -1548,9 +1548,9 @@
     {
       "id": "E8.31",
       "epic": "E8",
-      "status": "w toku",
-      "title": "Modwerk: wpis LICHOMAT opisuje wydanie 0.15 (tło z własnego bitu, które zostaje przy zmianie wzorca, kitu i projektu) zamiast 0.12 ze scatterem; PR #3323 wysłany 1.01 po Twoim „tak”, czeka na scalenie po ich stronie",
-      "updated": "2027-01-01"
+      "status": "zrobione",
+      "title": "Modwerk: wpis LICHOMAT opisuje wydanie 0.15 (tło z własnego bitu, które zostaje przy zmianie wzorca, kitu i projektu) zamiast 0.12 ze scatterem; PR #3323 wysłany 1.01 po Twoim „tak”, scalony 2.01, wpis jest na modwerk.app",
+      "updated": "2027-01-02"
     },
     {
       "id": "E10.30",
@@ -1626,7 +1626,7 @@
       "id": "E10.40",
       "epic": "E10",
       "status": "w toku",
-      "title": "Wersja 0.16, same naprawy: zapis projektu nie nadpisuje oglądanego kitu, po włączeniu wraca właściwy projekt i wzorzec ze swoim kitem, nowy projekt jest naprawdę nowy, shuffle nie ginie, drv stopy zostaje, spokojniejsze potencjometry, tło po zmianie kitu w breaku nie jest za głośne; do tego wszystkie poprawki oficjalnego 1.8. Po przeglądzie naprawione 17 rzeczy, trwa druga tura (zapis projektu odporny na wyłączenie, głośność tła), potem obraz próbny",
+      "title": "Wersja 0.16, same naprawy: zapis projektu nie nadpisuje oglądanego kitu, po włączeniu wraca właściwy projekt i wzorzec ze swoim kitem, nowy projekt jest naprawdę nowy, shuffle nie ginie, drv stopy zostaje, spokojniejsze potencjometry, tło po zmianie kitu w breaku nie jest za głośne; do tego wszystkie poprawki oficjalnego 1.8. Dwie tury napraw skończone: wyłączenie w trakcie zapisu projektu niczego już nie kasuje, pełna karta od razu to mówi. Trwa ostatni przegląd, potem obraz próbny",
       "updated": "2027-01-02"
     }
   ],
@@ -5775,6 +5775,11 @@
       "n": 732,
       "at": "2027-01-02 07:34",
       "text": "E10.40: przegląd 0.16 skończony. Naprawione 17 rzeczy, wszystkie testy przechodzą (301 na hoście, 405 w emulatorze). Drugie spojrzenie znalazło trzy nowe błędy (wzorzec zapisany w innym slocie tuż przed wyłączeniem, tło za głośne po podkręceniu voi w breaku, krok, który zostaje „trzymany”) i to, że wyłączenie w trakcie zapisu projektu kasuje cały projekt; naprawia je druga tura. Instrukcja i notatki do 0.16 są napisane, kit RDZA zawsze brzmi jak na swoim demie."
+    },
+    {
+      "n": 733,
+      "at": "2027-01-02 11:40",
+      "text": "E8.31: Modwerk przyjął wpis o 0.15, scalony dziś o 10:22 i widoczny na modwerk.app. E10.40: druga tura napraw 0.16 skończona i scalona. Dwóch agentów próbowało tę wersję zepsuć: z karty nie dało się nic zgubić, choć prąd był odcinany w ponad 250 tysiącach chwil zapisu, a tło po zmianie kitu jest równiejsze niż w 0.15. Siedem drobnych rzeczy, które znaleźli, też jest naprawionych, każda z testem. Cała bramka zielona: 307 testów kodu i 405 emulatora. Pięciu agentów robi teraz ostatni przegląd."
     }
   ]
 }
