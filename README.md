@@ -65,7 +65,7 @@ Audio Unit are made from source for now.
 ## On the LXR-02
 
 The ready-made update file, `LXR_V2_LICHOMAT_0.15.img`, is in the
-[releases](https://github.com/isthar/lxr-desktop-app/releases).
+[releases](https://github.com/isthar/lxr-desktop-app/releases), with sound examples.
 
 Back up the SD card first. Copy the file to its top folder and delete any other `LXR*.img` there. Hold
 the encoder while switching the LXR on, until "LXR Updater" appears; after "Update OK!" it starts
