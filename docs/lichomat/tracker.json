@@ -1,13 +1,13 @@
 {
   "status": {
-    "updated": "2027-01-02 01:31",
-    "phase": "Etap 5: 0.15 wydane, z nagraniami",
-    "focus": "Następna wersja: naprawy po przeglądzie, potem obraz próbny",
+    "updated": "2027-01-02 07:34",
+    "phase": "Etap 5: 0.15 wydane, 0.16 w naprawie",
+    "focus": "0.16: druga tura napraw, potem obraz próbny dla Ciebie",
     "branch": "v0.16-repairs",
-    "head": "02abc14",
-    "next": "Ja: naprawy po przeglądzie, dokumenty, obraz próbny następnej wersji. Ty: nic pilnego",
-    "updated_at": "2027-01-02T01:31:00+01:00",
-    "now": "W tle: ostatni z czterech agentów bada brzmienie i procesor następnej wersji, potem piąty naprawia, a szósty sprawdza naprawy"
+    "head": "6b81d42",
+    "next": "Ja: druga tura napraw, scalenie, obraz próbny 0.16. Ty: nic pilnego",
+    "updated_at": "2027-01-02T07:34:00+01:00",
+    "now": "W tle: jeden agent naprawia zapis na kartę, drugi głośność tła po breaku; potem scalenie i dwa przeglądy"
   },
   "epics": [
     {
@@ -1626,8 +1626,8 @@
       "id": "E10.40",
       "epic": "E10",
       "status": "w toku",
-      "title": "Poprawki z oficjalnego 1.8 (14.12.2026), których jeszcze nie mamy: zapis projektu nie nadpisuje oglądanego kitu; kit wczytany z wzorcem gra z własnym drv stopy; nowy projekt ma własne tempo i MIDI; po włączeniu wzorzec wraca ze swoim kitem; spokojniejsze potencjometry. Do tego własna: tło nie robi się głośniejsze po zmianie kitu w przerwie. Złożone w jednej gałęzi, trwa przegląd",
-      "updated": "2027-01-01"
+      "title": "Wersja 0.16, same naprawy: zapis projektu nie nadpisuje oglądanego kitu, po włączeniu wraca właściwy projekt i wzorzec ze swoim kitem, nowy projekt jest naprawdę nowy, shuffle nie ginie, drv stopy zostaje, spokojniejsze potencjometry, tło po zmianie kitu w breaku nie jest za głośne; do tego wszystkie poprawki oficjalnego 1.8. Po przeglądzie naprawione 17 rzeczy, trwa druga tura (zapis projektu odporny na wyłączenie, głośność tła), potem obraz próbny",
+      "updated": "2027-01-02"
     }
   ],
   "milestones": [
@@ -5770,6 +5770,11 @@
       "n": 731,
       "at": "2027-01-02 01:31",
       "text": "E10.39: strona wydania 0.15 ma nagrania, po Twoim „tak”: set (2:56), zmiana kitu, zmiana projektu, voi, mov, col i dub, z krótkim opisem, czego słuchać. Opis czytało trzech agentów; poprawili miejsca, w których można było źle zrozumieć, kiedy tło zostaje, a kiedy jest zrobione od nowa. Linki i sumy sprawdzone po publikacji, README też wspomina o nagraniach. E10.40: trzech z czterech agentów skończyło przegląd następnej wersji; znaleźli kilka nowych błędów, żadnego ciężkiego, i kilka starych, przez które po wyłączeniu można stracić wzorzec albo projekt. Naprawa jest następna."
+    },
+    {
+      "n": 732,
+      "at": "2027-01-02 07:34",
+      "text": "E10.40: przegląd 0.16 skończony. Naprawione 17 rzeczy, wszystkie testy przechodzą (301 na hoście, 405 w emulatorze). Drugie spojrzenie znalazło trzy nowe błędy (wzorzec zapisany w innym slocie tuż przed wyłączeniem, tło za głośne po podkręceniu voi w breaku, krok, który zostaje „trzymany”) i to, że wyłączenie w trakcie zapisu projektu kasuje cały projekt; naprawia je druga tura. Instrukcja i notatki do 0.16 są napisane, kit RDZA zawsze brzmi jak na swoim demie."
     }
   ]
 }
